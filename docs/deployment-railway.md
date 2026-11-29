@@ -1,68 +1,71 @@
 # Railway deployment architecture
 
-**Status:** artifacts are complete and locally reviewable. No Railway service has
-been created or deployed from this working tree, and no production school data
-has been sent anywhere. A live release still needs the school's explicit
-authorization (REQ-32.18).
+**Status:** the repository ships exactly one production image,
+`packaging-online/Dockerfile`, and `railway.json` names it. That image is the one
+`tests/online-readiness.php` and the CI container job build, so the artifact the
+platform builds is the artifact the suite verifies. Deployment authorization
+(REQ-32.18) and the institutional approvals listed in `docs/decision-package.md`
+are still required before real school data may be loaded.
+
+The operational runbook — variables, first run, probes, recovery — is
+`packaging-online/README.md`. This page records the architecture and the
+platform-level decisions; it deliberately does not repeat the runbook, because
+two copies of the same procedure drift.
 
 ## 1. Service shape
 
 | Piece | Choice | Why |
 |---|---|---|
-| Application | one Docker image (`Dockerfile`) | PHP 8.2 + Apache, the runtime the application is actually written for; no build step is needed at request time |
-| Document root | `/var/www/html/public` | the front controller and `.htaccess` already live there |
-| Database | Railway PostgreSQL | the schema has a complete PostgreSQL migration tree and manifest (`database/migrations-pg`) |
-| Attachments | Railway volume mounted at `/var/www/html/storage` | a container filesystem is replaced on every deploy; without a volume every uploaded document disappears |
-| Migrations | applied by `docker/entrypoint.sh` | idempotent; a failed migration stops the container instead of serving a half-built schema |
-| Health | `/healthz` (liveness), `/readyz` (schema + database) | Railway restarts on liveness only, so a transient database incident does not create a restart loop |
+| Application | one image: `packaging-online/Dockerfile` | digest-pinned PHP 8.3 + Apache (Bookworm). `railway.json` sets `build.dockerfilePath` to this file and nothing else |
+| Runtime dependencies | `pdo_pgsql`, GD, ZIP, Intl, mbstring, cURL, OPcache | the PostgreSQL driver, upload re-encoding, XLSX export, formatting, string handling, storage calls and bytecode caching the code actually uses |
+| Vendor tree | rebuilt from `composer.lock` in a build stage | the deployed dependencies cannot silently disagree with the reviewed lock file |
+| Document root | `/var/www/html/public` | the front controller lives there; Apache is configured in `packaging-online/apache-nizam.conf` |
+| Database | Railway PostgreSQL, two roles | `DB_ADMIN_*` migrates; the application runs as `nizam_app` with grants and RLS policies |
+| Attachments and state | Railway volume at `/data` (`NIZAM_DATA_PATH`) | the container filesystem is replaced on every deploy; generated config, uploads, logs, sessions and backups must outlive it |
+| Migrations | `packaging-online/entrypoint.sh` → `database/migrate-pg.php` | runs under a database advisory lock; then `bin/schema-gate.php` proves the live catalog matches the manifest |
+| Health | `/healthz` (liveness), `/readyz` (config + database) | Railway restarts on liveness only, so a transient database incident does not create a restart loop |
 
-`railway.json` sets the Dockerfile builder, `/healthz` as the health check, one
-replica, and restart on failure.
+`railway.json` also sets one replica, a 120-second health timeout and restart on
+failure (5 attempts). A single replica is a real constraint: sessions are files
+on the volume, so a second replica would not share them.
 
-## 2. Environment variables
+## 2. Why there is only one Dockerfile
 
-Names are listed in `.env.example`; values belong in Railway → Variables (or a
-referenced secret store), never in the repository. `config/config.php` is
-generated at container start from these variables and removed from the image at
-build time.
+An earlier draft kept a second, simpler `Dockerfile` at the repository root.
+Railway built it once and the build failed on a missing `libpq-dev`, while CI
+built `packaging-online/Dockerfile` and passed — so the failing file was the one
+nobody tested. The root file and `docker/entrypoint.sh` were deleted; the
+runbook image is the only image, and `tests/online-readiness.php` asserts that
+`railway.json`, the CI workflow and the filesystem all name the same path.
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `DB_DRIVER` | yes (`pgsql`) | selects the PostgreSQL migration tree and driver |
-| `DB_HOST`, `DB_PORT` | yes | Railway database host and port |
-| `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | yes | database credentials |
-| `APP_TIMEZONE` | no | defaults to `Africa/Cairo` |
-| `MAIL_*` | no | outbound e-mail; disabled by default |
-| `SCHEDULED_BACKUP_TOKEN` | recommended | bearer token for the scheduled backup endpoint |
-| `TRUST_PROXY_HEADERS` | yes (`1`) | derives the client IP from Railway's edge for login throttling and audit |
-| `NIZAM_SKIP_MIGRATIONS` | no | `1` only after a controlled manual migration |
+## 3. Environment variables
+
+Names only; values live in Railway → Variables (or a referenced secret store).
+The full table with reference-variable forms is in `packaging-online/README.md`.
+
+- Database: `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` (`nizam_app`),
+  `DB_PASSWORD`; admin/migration role in `DB_ADMIN_*`.
+- Runtime: `NIZAM_DATA_PATH`, `NIZAM_MIGRATE_ON_START`, `NIZAM_DEBUG`,
+  `APP_TIMEZONE`, `TRUST_PROXY_HEADERS`.
+- Optional: SMTP (`SMTP_*`, `MAIL_FROM_*`) and `SCHEDULED_BACKUP_TOKEN` for the
+  GitHub-scheduled backup call.
 
 No secret may be written into `.env.example`, `config/config.example.php`, the
 Dockerfile, the image, logs or documentation.
 
-## 3. Persistent storage
-
-Create the volume **before** the first production start and mount it at
-`/var/www/html/storage`. It holds:
-
-- `storage/uploads` — learner/guardian documents and photographs;
-- `storage/logs` — application and PHP error logs;
-- `storage/sessions` — session files (a single replica; a future multi-replica
-  deployment must move sessions to a shared store);
-- `database/backups` — generated backup archives.
-
-Losing this volume means losing attachments even though the database survives.
-
 ## 4. Release procedure
 
-1. Build the image and run it against a **staging** PostgreSQL database and a
-   disposable volume. Confirm the sign-in page, `/healthz` and `/readyz`.
-2. Verify migrations: the container log must end with the migration runner's
-   success line and `/readyz` must return `ready` (a schema gap returns
-   `schema_pending:N`).
-3. Run the production smoke list in §6 against staging.
+The order is fixed by the release mandate: build, staging, then production.
+
+1. Build the image. CI does this on every push (`.github/workflows/ci.yml`,
+   job `container`); a local `docker build` must produce the same result.
+2. Deploy the exact commit to a **staging** environment with its own PostgreSQL
+   service and its own volume. Confirm the sign-in page, `/healthz` and
+   `/readyz`, and that the entrypoint's schema gate and production smoke passed.
+3. Run the smoke list against staging (Arabic and English, each role, an upload,
+   a PDF and an XLSX export, a backup, a restore).
 4. Take a database snapshot and note the volume state before the live release.
-5. Set the production variables, deploy, then repeat the smoke list on the live
+5. Set the production variables, deploy, repeat the smoke list on the live
    origin.
 6. Only after the school authorizes the release may real school data be
    imported (REQ-6.5) and staff accounts issued.
@@ -70,45 +73,30 @@ Losing this volume means losing attachments even though the database survives.
 ### Rollback
 
 - **Application:** redeploy the previous image tag; configuration lives in
-  variables, not the image.
-- **Database:** migrations are additive on this tree; a code rollback does not
+  variables and on the volume, not in the image.
+- **Database:** migrations on this tree are additive; a code rollback does not
   require a schema rollback. Restore from the pre-release snapshot only if a
   migration itself must be undone.
 - **Attachments:** the volume is independent of the image; a rollback does not
   touch it.
 
-## 5. Backup and recovery
+## 5. Health and readiness
 
-- `BackupService` produces one archive containing the database and every
-  attachment, verified before use; `storage/backups` is on the persistent
-  volume.
-- Schedule the existing `/scheduled/*` backup endpoint with
-  `SCHEDULED_BACKUP_TOKEN`; keep an independent copy outside Railway (the
-  volume and the database must not share a single failure domain).
-- RPO/RTO (REQ-T.3) are **not** approved. `docs/disaster-recovery.md` records the
-  runbook; the recovery objectives must be measured on the chosen Railway plan
-  and approved by the school before they are claimed.
+`/healthz` answers without touching the database, so an outage does not produce
+a restart loop. `/readyz` reports configuration plus a live query and returns
+`schema_pending:N` when the tracked migration count disagrees with the manifest;
+it is the endpoint to watch during and after a release.
 
-## 6. Production smoke list
+## 6. Known deployment limitations
 
-1. `/healthz` returns `ok`; `/readyz` returns `ready`.
-2. Sign in as an administrator; sign out; confirm the session is gone.
-3. Open `/dashboard`, `/students`, `/exams/{id}/sittings`,
-   `/attendance/policy`, `/portal/family` (guardian account).
-4. Upload one document and confirm it still exists after a redeploy.
-5. Create and download one report card (document pipeline).
-6. Confirm a signed-out request to a protected route redirects to sign-in and a
-   foreign-origin POST is refused (CSRF).
-7. Confirm `/storage/...` is not browsable and `config/config.php` is not served.
-
-## 7. Known deployment limitations
-
-- The image has not been built or run in this environment; only the source
-  artifacts and the local MySQL/PostgreSQL test paths are verified.
-- A single replica is assumed. Multi-replica operation needs shared sessions,
-  a shared cache and a deliberate review of scheduled tasks so a job does not
-  run on every replica.
+- A single replica is assumed. Multi-replica operation needs shared sessions, a
+  shared cache and a deliberate review of scheduled tasks so a job does not run
+  on every replica.
 - There is no managed object-storage adapter in this release; attachments rely
   on the mounted volume.
-- No live Railway deployment, custom domain or TLS certificate has been
-  configured. The school's release authorization (REQ-32.18) is still required.
+- `railway.json` is Railway's legacy "config as code" file. Railway announced
+  that existing files keep working until 2026-12-01 and now prefers
+  `.railway/railway.ts`; migrating the build/deploy settings is tracked as
+  release follow-up, not as a software defect.
+- The school's release authorization (REQ-32.18) and the remaining institutional
+  decisions are still required before production data is loaded.

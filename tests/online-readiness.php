@@ -242,6 +242,34 @@ onlineCheck(
 onlineCheck(str_contains($dockerfile, 'composer install'), 'Online vendor tree is rebuilt from composer.lock');
 onlineCheck(str_contains($dockerfile, 'opcache'), 'Production image enables OPcache');
 
+// One image, named in one place. A second, simpler Dockerfile at the repository
+// root was actually deployed by Railway once and failed on a missing libpq-dev:
+// the platform built a file that no test and no CI job ever built. These checks
+// make that divergence impossible to reintroduce silently.
+$railwayConfig = json_decode((string) file_get_contents($root . '/railway.json'), true);
+onlineCheck(
+    is_array($railwayConfig)
+        && ($railwayConfig['build']['dockerfilePath'] ?? null) === 'packaging-online/Dockerfile',
+    'railway.json builds the same image the suite verifies'
+);
+onlineCheck(
+    ($railwayConfig['deploy']['healthcheckPath'] ?? null) === '/healthz',
+    'railway.json health-checks the public liveness endpoint'
+);
+onlineCheck(
+    !file_exists($root . '/Dockerfile'),
+    'No second Dockerfile exists for the platform to pick instead'
+);
+$ciWorkflow = (string) file_get_contents($root . '/.github/workflows/ci.yml');
+onlineCheck(
+    str_contains($ciWorkflow, '--file packaging-online/Dockerfile'),
+    'CI builds the Railway image path'
+);
+onlineCheck(
+    str_contains($dockerfile, 'libpq-dev'),
+    'The image installs the PostgreSQL client headers pdo_pgsql needs'
+);
+
 $apacheConfig = (string) file_get_contents($root . '/packaging-online/apache-nizam.conf');
 onlineCheck(
     str_contains($apacheConfig, 'Header onsuccess unset X-Content-Type-Options'),

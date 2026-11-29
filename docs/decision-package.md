@@ -53,9 +53,9 @@ MySQL and PostgreSQL fresh-install/upgrade suites green; `docs/verification-evid
 |---|---|
 | **What is needed** | A written decision to deploy, naming the environment, the data to be loaded, the responsible operator and the date. |
 | **Why it is blocked** | This working tree has never been committed, pushed or deployed. No Docker runtime exists in the preparation environment, so no image was built here. A deployment is an institutional act, not an engineering default. |
-| **What is already built** | `Dockerfile`, `docker/entrypoint.sh` (generates config from environment, applies migrations, listens on `$PORT`), `railway.json` (Docker builder, `/healthz`, restart on failure, one replica), a complete PostgreSQL migration tree, `/healthz` and `/readyz`, and `docs/deployment-railway.md`. Static validation: JSON parses, required extensions and `EXPOSE 8080` present, all documented environment variables present in `.env.example`. |
+| **What is already built** | One production image, `packaging-online/Dockerfile` (digest-pinned PHP 8.3 + Apache, vendor rebuilt from `composer.lock`, OPcache, GD, Intl, ZIP, cURL, `pdo_pgsql`), `packaging-online/entrypoint.sh` (validates variables, migrates under an advisory lock, switches to the least-privilege `nizam_app` role, runs `bin/schema-gate.php` and `bin/production-smoke.php` before Apache), `railway.json` (`build.dockerfilePath` set to that image, `/healthz`, restart on failure, one replica), a complete PostgreSQL migration tree with manifest, `/healthz` and `/readyz`, and `docs/deployment-railway.md` with the runbook in `packaging-online/README.md`. Verified by `tests/online-readiness.php` and the CI `container` job, which build the same path. |
 | **What the school supplies** | The authorization and the operator's name. |
-| **Then** | Build the image in a Docker-capable environment, run the smoke list in `docs/deployment-railway.md`, and record the result. Do not load real data before the volume and backup token are in place. |
+| **Then** | Deploy the exact commit to staging, run the smoke list, then deploy production and record the result. Do not load real data before the volume, the runtime role password and the backup token are in place. |
 
 ## D-012a — Scope of medication/first-aid (`REQ-F.2`)
 

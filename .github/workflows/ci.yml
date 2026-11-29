@@ -76,6 +76,13 @@ jobs:
           ];
           PHP
 
+      - name: Install the disposable database schema
+        # Most suites create connection-local temporary tables, but a few read
+        # real reference tables (settings, grades, academic years). CI therefore
+        # installs the same schema a school install gets, instead of running the
+        # chain against an empty database.
+        run: php database/migrate.php
+
       - name: Lint first-party PHP
         run: find app bin database tests views -name '*.php' -print0 | xargs -0 -n1 php -l
 
