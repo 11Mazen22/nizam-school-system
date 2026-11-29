@@ -112,7 +112,8 @@
         "107_exam_sittings.sql",
         "108_attendance_policy.sql",
         "109_health_record_void.sql",
-        "110_executive_position_rank.sql"
+        "110_executive_position_rank.sql",
+        "111_executive_membership_fk.sql"
     ],
     "seeds": [
         "001_roles.sql",

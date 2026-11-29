@@ -58,9 +58,9 @@ CREATE TABLE executive_memberships (
   KEY idx_executive_membership_department (department_id, status),
   KEY idx_executive_membership_position (position_id),
   CONSTRAINT fk_executive_membership_user
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_executive_membership_teacher
-    FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE SET NULL ON UPDATE CASCADE,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_executive_membership_position
     FOREIGN KEY (position_id) REFERENCES executive_positions(id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_executive_membership_department
