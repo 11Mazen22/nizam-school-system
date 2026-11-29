@@ -32,13 +32,13 @@ $configured = count($positions) > 0 && $departmentsCount > 0 && $activeMembers >
             <div class="col-md-6"><label class="form-label" for="p-en-<?= (int) $position['id'] ?>"><?= e(__('executive.config.name_en')) ?></label><input class="form-control" id="p-en-<?= (int) $position['id'] ?>" name="name_en" value="<?= e($position['name_en']) ?>" required></div>
             <div class="col-md-6"><label class="form-label" for="p-ar-<?= (int) $position['id'] ?>"><?= e(__('executive.config.name_ar')) ?></label><input class="form-control" id="p-ar-<?= (int) $position['id'] ?>" name="name_ar" value="<?= e($position['name_ar']) ?>" required></div>
             <div class="col-md-4"><label class="form-label" for="p-code-<?= (int) $position['id'] ?>"><?= e(__('executive.config.code')) ?></label><input class="form-control" id="p-code-<?= (int) $position['id'] ?>" name="code" value="<?= e($position['code']) ?>" required pattern="[a-z][a-z0-9_]{1,39}"></div>
-            <div class="col-md-2"><label class="form-label" for="p-rank-<?= (int) $position['id'] ?>"><?= e(__('executive.config.rank')) ?></label><input class="form-control" type="number" id="p-rank-<?= (int) $position['id'] ?>" name="rank" min="1" max="999" value="<?= (int) $position['rank'] ?>"></div>
+            <div class="col-md-2"><label class="form-label" for="p-rank-<?= (int) $position['id'] ?>"><?= e(__('executive.config.rank')) ?></label><input class="form-control" type="number" id="p-rank-<?= (int) $position['id'] ?>" name="rank" min="1" max="999" value="<?= (int) $position['position_rank'] ?>"></div>
             <div class="col-md-3"><label class="form-check mt-4"><input class="form-check-input" type="checkbox" name="is_active" value="1" <?= (int) $position['is_active'] === 1 ? 'checked' : '' ?>><?= e(__('executive.config.active')) ?></label><label class="form-check"><input class="form-check-input" type="checkbox" name="is_executive" value="1" <?= (int) $position['is_executive'] === 1 ? 'checked' : '' ?>><?= e(__('executive.config.executive')) ?></label></div>
             <div class="col-md-3 d-grid align-self-end"><button class="btn btn-sm btn-primary" type="submit"><?= e(__('common.save')) ?></button></div>
           </form>
         </details></td>
         <td dir="ltr"><code><?= e($position['code']) ?></code></td>
-        <td dir="ltr"><?= (int) $position['rank'] ?></td>
+        <td dir="ltr"><?= (int) $position['position_rank'] ?></td>
         <td><span class="badge text-bg-<?= (int) $position['is_active'] === 1 ? 'success' : 'secondary' ?>"><?= e((int) $position['is_active'] === 1 ? __('executive.config.active') : __('executive.config.inactive')) ?></span></td>
       </tr>
     <?php endforeach; ?>

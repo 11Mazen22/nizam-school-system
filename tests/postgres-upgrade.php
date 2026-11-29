@@ -499,7 +499,7 @@ try {
     // ---------------------------------------------------- new modules on old data
     fwrite(STDOUT, "\nNew modules referencing pre-upgrade rows\n");
 
-    $positionId = insertRow($upgrade, "INSERT INTO executive_positions (code, name_en, name_ar, rank)
+    $positionId = insertRow($upgrade, "INSERT INTO executive_positions (code, name_en, name_ar, position_rank)
         VALUES ('UPG-POS', 'Upgrade Position', 'منصب الترقية', 10)");
     $departmentId = insertRow($upgrade, "INSERT INTO executive_departments (code, name_en, name_ar)
         VALUES ('UPG-DEPT', 'Upgrade Department', 'إدارة الترقية')");

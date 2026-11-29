@@ -31,7 +31,7 @@ final class ExecutiveRepository
         if ($activeOnly) {
             $sql .= ' WHERE is_active = 1';
         }
-        return $this->db->query($sql . ' ORDER BY rank ASC, name_en ASC')->fetchAll();
+        return $this->db->query($sql . ' ORDER BY position_rank ASC, name_en ASC')->fetchAll();
     }
 
     public function position(int $id): ?array
@@ -43,13 +43,13 @@ final class ExecutiveRepository
     {
         if ($id === null) {
             $stmt = $this->db->prepare(
-                'INSERT INTO executive_positions (code, name_en, name_ar, rank, is_executive, is_active) VALUES (:code, :en, :ar, :rank, :exec, :active)'
+                'INSERT INTO executive_positions (code, name_en, name_ar, position_rank, is_executive, is_active) VALUES (:code, :en, :ar, :rank, :exec, :active)'
             );
             $stmt->execute(['code' => $code, 'en' => $nameEn, 'ar' => $nameAr, 'rank' => $rank, 'exec' => $executive ? 1 : 0, 'active' => $active ? 1 : 0]);
             return (int) $this->db->lastInsertId();
         }
         $stmt = $this->db->prepare(
-            'UPDATE executive_positions SET code = :code, name_en = :en, name_ar = :ar, rank = :rank, is_executive = :exec, is_active = :active WHERE id = :id'
+            'UPDATE executive_positions SET code = :code, name_en = :en, name_ar = :ar, position_rank = :rank, is_executive = :exec, is_active = :active WHERE id = :id'
         );
         $stmt->execute(['code' => $code, 'en' => $nameEn, 'ar' => $nameAr, 'rank' => $rank, 'exec' => $executive ? 1 : 0, 'active' => $active ? 1 : 0, 'id' => $id]);
         return $id;
@@ -186,7 +186,7 @@ final class ExecutiveRepository
      */
     public function memberships(?string $status = 'active'): array
     {
-        $sql = "SELECT m.*, p.name_en AS position_name_en, p.name_ar AS position_name_ar, p.rank AS position_rank,
+        $sql = "SELECT m.*, p.name_en AS position_name_en, p.name_ar AS position_name_ar, p.position_rank AS position_rank,
                        d.name_en AS department_name_en, d.name_ar AS department_name_ar,
                        u.full_name AS user_name, u.username, u.email,
                        t.full_name AS teacher_name, t.teacher_code
@@ -200,7 +200,7 @@ final class ExecutiveRepository
             $sql .= ' WHERE m.status = :status';
             $params['status'] = $status;
         }
-        $sql .= ' ORDER BY p.rank ASC, COALESCE(u.full_name, t.full_name) ASC';
+        $sql .= ' ORDER BY p.position_rank ASC, COALESCE(u.full_name, t.full_name) ASC';
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -341,7 +341,7 @@ final class ExecutiveRepository
              LEFT JOIN users u ON u.id = m.user_id
              LEFT JOIN teachers t ON t.id = m.teacher_id
              WHERE m.status = 'active' AND (m.ends_on IS NULL OR m.ends_on >= CURRENT_DATE)
-             ORDER BY p.rank ASC, person_name ASC"
+             ORDER BY p.position_rank ASC, person_name ASC"
         )->fetchAll();
     }
 

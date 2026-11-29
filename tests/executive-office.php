@@ -614,7 +614,7 @@ try {
     // ------------------------------ Editing an existing membership
     // The edit path must apply the create-time guards, including the overlap
     // check with the row being edited excluded from its own conflict query.
-    $secondPositionId = (int) $db->query("SELECT id FROM executive_positions WHERE id <> {$positionId} ORDER BY rank, id LIMIT 1")->fetchColumn();
+    $secondPositionId = (int) $db->query("SELECT id FROM executive_positions WHERE id <> {$positionId} ORDER BY position_rank, id LIMIT 1")->fetchColumn();
     check($secondPositionId > 0, 'a second position template is available for the membership edit tests');
     $otherSecond = $executive->saveMembership(null, $otherStaffId, null, $secondPositionId, $departmentId, date('Y-m-d', strtotime('-5 days')), null, 'active', 'Second concurrent appointment');
     $editedStart = date('Y-m-d', strtotime('-30 days'));

@@ -63,7 +63,7 @@ final class ExecutiveMeetingRepository
              LEFT JOIN users u ON u.id = m.user_id
              LEFT JOIN teachers t ON t.id = m.teacher_id
              WHERE a.meeting_id = :id
-             ORDER BY p.rank ASC, person_name ASC"
+             ORDER BY p.position_rank ASC, person_name ASC"
         );
         $stmt->execute(['id' => $meetingId]);
         return $stmt->fetchAll();

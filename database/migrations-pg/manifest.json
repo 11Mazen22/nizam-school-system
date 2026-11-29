@@ -111,7 +111,8 @@
         "106_baccalaureate_exceptions.sql",
         "107_exam_sittings.sql",
         "108_attendance_policy.sql",
-        "109_health_record_void.sql"
+        "109_health_record_void.sql",
+        "110_executive_position_rank.sql"
     ],
     "seeds": [
         "001_roles.sql",

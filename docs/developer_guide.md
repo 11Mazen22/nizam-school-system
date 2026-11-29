@@ -179,8 +179,8 @@ php tests/postgres-workflows.php
 | Roles | 19 |
 | Permissions | 133 |
 | Permission modules | 40 |
-| MySQL migration files | 105 (highest 109; intentional gaps 037, 038, 039, 040, 060, 061) |
-| PostgreSQL migration files | 111 (001-109) |
+| MySQL migration files | 106 (highest 110; intentional gaps 037, 038, 039, 040, 060, 061) |
+| PostgreSQL migration files | 112 (001-110) |
 | Base tables | 188 |
 | Language keys (per locale) | 6925 |
 <!-- inventory:end -->

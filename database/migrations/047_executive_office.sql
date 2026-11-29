@@ -12,14 +12,14 @@ CREATE TABLE executive_positions (
   code         VARCHAR(40)  NOT NULL,
   name_en      VARCHAR(80)  NOT NULL,
   name_ar      VARCHAR(80)  NOT NULL,
-  rank         SMALLINT UNSIGNED NOT NULL DEFAULT 100,
+  `rank`       SMALLINT UNSIGNED NOT NULL DEFAULT 100,
   is_executive TINYINT(1)   NOT NULL DEFAULT 1,
   is_active    TINYINT(1)   NOT NULL DEFAULT 1,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_executive_position_code (code),
-  KEY idx_executive_position_order (is_active, rank)
+  KEY idx_executive_position_order (is_active, `rank`)
 ) ENGINE=InnoDB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE executive_departments (
@@ -335,9 +335,9 @@ SELECT r.id, p.id FROM roles r JOIN permissions p
 WHERE r.code = 'auditor' AND p.code IN ('executive.view', 'executive.decisions.view', 'executive.meetings.view', 'executive.correspondence.view', 'executive.reports.view');
 
 -- Suggested, fully editable position templates. No membership is created.
-INSERT INTO executive_positions (code, name_en, name_ar, rank, is_executive, is_active)
+INSERT INTO executive_positions (code, name_en, name_ar, `rank`, is_executive, is_active)
 SELECT * FROM (
-  SELECT 'principal' AS code, 'Principal' AS name_en, 'مدير المدرسة' AS name_ar, 10 AS rank, 1 AS is_executive, 1 AS is_active
+  SELECT 'principal' AS code, 'Principal' AS name_en, 'مدير المدرسة' AS name_ar, 10 AS `rank`, 1 AS is_executive, 1 AS is_active
   UNION ALL SELECT 'deputy', 'Deputy Principal', 'وكيل المدرسة', 20, 1, 1
   UNION ALL SELECT 'executive_coordinator', 'Executive Office Coordinator', 'منسق المكتب التنفيذي', 30, 1, 1
   UNION ALL SELECT 'executive_secretary', 'Executive Secretary', 'أمين سر المكتب التنفيذي', 40, 1, 1
