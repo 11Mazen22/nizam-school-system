@@ -217,6 +217,27 @@ final class EnrollmentRepository
     }
 
     /**
+     * The roster a class-scoped write may target: students genuinely enrolled
+     * in that class for that academic year. One query for attendance, weekly
+     * assessments and homework, so a roster can never mean two things.
+     *
+     * @return list<array{id:int|string,student_code:string,full_name:string}>
+     */
+    public function studentsForClass(int $classId, int $academicYearId): array
+    {
+        $stmt = Database::connection()->prepare(
+            "SELECT s.id, s.student_code, s.full_name
+             FROM student_enrollments e
+             JOIN students s ON s.id = e.student_id
+             WHERE e.class_id = :class AND e.academic_year_id = :year
+               AND e.status IN ('active', 'repeated')
+             ORDER BY s.full_name ASC, s.student_code ASC"
+        );
+        $stmt->execute(['class' => $classId, 'year' => $academicYearId]);
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
      * Active students enrolled in a specific class, with student details.
      * Used to populate the attendance mark sheet.
      * @return array<int, array<string,mixed>>

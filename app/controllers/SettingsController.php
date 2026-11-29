@@ -9,9 +9,13 @@ use App\Database;
 use App\Flash;
 use App\Repositories\SchoolRepository;
 use App\Request;
+use App\Response;
 use App\Services\ActivityLogger;
 use App\Services\AcademicRulesService;
 use App\Services\LocaleService;
+use App\Services\RecoveryConsoleKitService;
+use App\Services\RecoveryConsoleTokenService;
+use App\Services\RecoverySettingsService;
 use App\Services\SchoolSettingsService;
 use App\Services\SettingsAuditService;
 use App\Services\SettingsService;
@@ -20,6 +24,7 @@ use App\Services\UploadService;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;
+use Throwable;
 
 /**
  * Nizam -- §Q/§O-21: Settings grouped into five screens (Profile,
@@ -285,6 +290,7 @@ final class SettingsController extends Controller
                 'academic.attendance_critical_separate' => SettingsService::get('academic.attendance_critical_separate', $defaults['critical_separate']),
                 'academic.year_work_completion_percent' => SettingsService::get('academic.year_work_completion_percent', 60),
             ],
+            'guardianReadiness' => (bool) SettingsService::get('academic.guardian_readiness_visible', false),
         ]);
     }
 
@@ -332,11 +338,15 @@ final class SettingsController extends Controller
                 'error' => $error, 'expectedWeeklyCapacity' => $capacity,
                 'studentIdPattern' => $studentPattern, 'teacherIdPattern' => $teacherPattern,
                 'rules' => $rules,
+                'guardianReadiness' => $request->post('guardian_readiness_visible') === '1',
             ]);
             return;
         }
 
         $changes = [];
+        // A policy toggle, not a number: the guardian sees the Baccalaureate
+        // explanation only when the school switches it on.
+        $guardianReadiness = $request->post('guardian_readiness_visible') === '1';
         foreach ([
             'academic.expected_weekly_capacity' => $capacity,
             'academic.student_id_pattern' => $studentPattern,
@@ -347,6 +357,14 @@ final class SettingsController extends Controller
                 $changes[$key] = ['old' => $old, 'new' => $value];
                 SettingsService::set($key, $value, is_int($value) ? 'int' : 'string');
             }
+        }
+        $oldGuardianReadiness = (bool) SettingsService::get('academic.guardian_readiness_visible', false);
+        if ($oldGuardianReadiness !== $guardianReadiness) {
+            $changes['academic.guardian_readiness_visible'] = [
+                'old' => $oldGuardianReadiness ? 'on' : 'off',
+                'new' => $guardianReadiness ? 'on' : 'off',
+            ];
+            SettingsService::set('academic.guardian_readiness_visible', $guardianReadiness, 'bool');
         }
         SettingsAuditService::record('academic_rules', $changes, 'Academic and attendance rules updated');
         AcademicRulesService::reload();
@@ -425,12 +443,33 @@ final class SettingsController extends Controller
     // -------------------------------------------------------- Security
     public function security(Request $request): void
     {
-        $this->view('settings/security', [
+        // A newly issued console code is shown exactly once, then removed.
+        // Flash messages auto-dismiss (and are the wrong shape for a secret),
+        // so this travels as its own session value and is rendered in place.
+        $issued = $_SESSION['recovery_console_issued'] ?? null;
+        unset($_SESSION['recovery_console_issued']);
+
+        $this->view('settings/security', $this->securityData([
+            'consoleIssued' => is_array($issued) ? $issued : null,
+        ]));
+    }
+
+    /** @return array<string,mixed> */
+    private function securityData(array $overrides = []): array
+    {
+        return array_merge([
             'error' => null,
             'loginMaxAttempts' => SettingsService::get('security.login_max_attempts', 5),
             'lockoutMinutes' => SettingsService::get('security.lockout_minutes', 15),
             'sessionTimeoutMinutes' => SettingsService::get('security.session_timeout_minutes', 60),
-        ]);
+            'siteCode' => RecoverySettingsService::siteCode(),
+            'recoverUrl' => RecoverySettingsService::recoverUrl(),
+            'supportPhone' => RecoverySettingsService::supportPhone(),
+            'supportEmail' => RecoverySettingsService::supportEmail(),
+            'consoleAvailable' => RecoveryConsoleTokenService::available(),
+            'consoleStatus' => RecoveryConsoleTokenService::status(),
+            'consoleIssued' => null,
+        ], $overrides);
     }
 
     public function saveSecurity(Request $request): void
@@ -438,6 +477,8 @@ final class SettingsController extends Controller
         $maxAttempts = (int) ($request->post('login_max_attempts', '') ?: 0);
         $lockoutMinutes = (int) ($request->post('lockout_minutes', '') ?: 0);
         $sessionTimeout = (int) ($request->post('session_timeout_minutes', '') ?: 0);
+        $supportPhone = trim((string) ($request->post('recovery_support_phone', '') ?: ''));
+        $supportEmail = trim((string) ($request->post('recovery_support_email', '') ?: ''));
 
         // Sane bounds, not arbitrary ones: below the floor and the control
         // stops being usable (a 1-attempt lockout locks out typos, a 1-minute
@@ -450,13 +491,21 @@ final class SettingsController extends Controller
             $error = __('settings.error.lockout_range');
         } elseif ($sessionTimeout < 5 || $sessionTimeout > 480) {
             $error = __('settings.error.timeout_range');
+        } elseif (mb_strlen($supportPhone) > 30 || preg_match('/[^0-9+()\-.\s]/', $supportPhone) === 1) {
+            $error = __('settings.error.support_phone');
+        } elseif ($supportEmail !== '' && filter_var($supportEmail, FILTER_VALIDATE_EMAIL) === false) {
+            $error = __('settings.error.email');
         }
 
         if ($error !== null) {
-            $this->view('settings/security', [
-                'error' => $error, 'loginMaxAttempts' => $maxAttempts,
-                'lockoutMinutes' => $lockoutMinutes, 'sessionTimeoutMinutes' => $sessionTimeout,
-            ]);
+            $this->view('settings/security', $this->securityData([
+                'error' => $error,
+                'loginMaxAttempts' => $maxAttempts,
+                'lockoutMinutes' => $lockoutMinutes,
+                'sessionTimeoutMinutes' => $sessionTimeout,
+                'supportPhone' => $supportPhone,
+                'supportEmail' => $supportEmail,
+            ]));
             return;
         }
 
@@ -472,9 +521,101 @@ final class SettingsController extends Controller
                 SettingsService::set($key, $value, 'int');
             }
         }
+        foreach ([
+            RecoverySettingsService::SUPPORT_PHONE_KEY => $supportPhone,
+            RecoverySettingsService::SUPPORT_EMAIL_KEY => $supportEmail,
+        ] as $key => $value) {
+            $old = (string) (SettingsService::get($key, '') ?? '');
+            if ($old !== $value) {
+                $changes[$key] = ['old' => $old, 'new' => $value];
+                SettingsService::set($key, $value, 'string');
+            }
+        }
         SettingsAuditService::record('security', $changes, 'Security settings updated');
         Flash::set('success', __('settings.saved'));
         $this->redirect('/settings/security');
+    }
+
+    /**
+     * Issue the bearer code used by the portable console's API mode.
+     * Rotating the code immediately invalidates the previous one.
+     */
+    public function issueConsoleToken(Request $request): void
+    {
+        try {
+            $result = RecoveryConsoleTokenService::issue(
+                isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null
+            );
+        } catch (Throwable) {
+            $result = ['status' => 'unavailable'];
+        }
+
+        if ($result['status'] !== 'ok') {
+            Flash::error(__('settings.recovery.console_unavailable_flash'));
+            $this->redirect('/settings/security');
+            return;
+        }
+
+        $_SESSION['recovery_console_issued'] = [
+            'token' => $result['token'],
+            'expires_at' => $result['expires_at'],
+        ];
+        Flash::success(__('settings.recovery.console_issued'));
+        $this->redirect('/settings/security');
+    }
+
+    public function revokeConsoleToken(Request $request): void
+    {
+        RecoveryConsoleTokenService::revoke();
+        // SettingsAuditService::record() intentionally no-ops on an empty
+        // change set, and a revocation is not a field change, so log it
+        // directly with the same audit trail shape.
+        ActivityLogger::log(
+            'settings.update',
+            'settings',
+            null,
+            'Recovery Console code revoked',
+            [
+                'area' => 'security',
+                'time' => date('Y-m-d H:i:s'),
+                'actor' => (string) ($_SESSION['username'] ?? ''),
+            ]
+        );
+        Flash::success(__('settings.recovery.console_revoked'));
+        $this->redirect('/settings/security');
+    }
+
+    /**
+     * The same portable kit bin/build-recovery-console.php writes, streamed as
+     * a ZIP. It carries the restricted database login name and no password:
+     * grants-mysql.sql / grants-postgres.sql create that account, so the
+     * download never contains credentials stronger than the console needs.
+     */
+    public function downloadConsoleKit(Request $request): void
+    {
+        try {
+            $bytes = RecoveryConsoleKitService::archiveBytes([
+                'site_code' => RecoverySettingsService::siteCode(),
+                'base_url' => $this->requestBaseUrl($request),
+            ]);
+        } catch (Throwable) {
+            Flash::error(__('settings.recovery.kit_error'));
+            $this->redirect('/settings/security');
+            return;
+        }
+
+        Response::noStore();
+        Response::downloadFile($bytes, 'nizam-recovery-console.zip', 'application/zip');
+    }
+
+    private function requestBaseUrl(Request $request): string
+    {
+        $host = $request->host();
+        if ($host === '' || preg_match('/^[A-Za-z0-9.\-:\[\]]+$/', $host) !== 1) {
+            $host = '127.0.0.1:8099';
+        }
+
+        return ($request->isSecure() ? 'https://' : 'http://') . $host;
     }
 
     // ---------------------------------------------------------- Backup

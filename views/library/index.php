@@ -9,6 +9,12 @@ ob_start(); ?>
       <?= icon('clipboard-list') ?>
       <span><?= e(__('library.borrows_desk')) ?></span>
     </a>
+    <?php if (hasPermission('library.view')): ?>
+      <a href="/library/reservations" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+        <?= icon('clock') ?>
+        <span><?= e(__('library.reservations_title')) ?></span>
+      </a>
+    <?php endif; ?>
     <?php if (hasPermission('library.manage')): ?>
       <a href="/library/create" class="btn btn-primary d-inline-flex align-items-center gap-2">
         <?= icon('plus') ?>

@@ -11,6 +11,8 @@ use App\Repositories\AcademicYearRepository;
 use App\Repositories\GradeRepository;
 use App\Request;
 use App\Services\AcademicConfigService;
+use App\Services\AcademicPolicySnapshotService;
+use App\Services\AcademicRulesService;
 
 /**
  * Nizam -- Settings -> Academic Structure, Terms and Grading.
@@ -190,6 +192,9 @@ final class AcademicConfigController extends Controller
             'scales'   => $scales,
             'selected' => $selected,
             'bands'    => $selected !== null ? $this->config->bands((int) $selected['id']) : [],
+            'policyHistory' => (new AcademicPolicySnapshotService())->recentWithReplay(10),
+            'policyVersion' => AcademicRulesService::policyVersion(),
+            'policyEffectiveNow' => AcademicRulesService::isEffectiveOn(date('Y-m-d')),
         ]);
     }
 
@@ -308,6 +313,7 @@ final class AcademicConfigController extends Controller
             'scales'  => [],
             'selected' => null,
             'bands'   => [],
+            'policyHistory' => [],
         ]);
     }
 }

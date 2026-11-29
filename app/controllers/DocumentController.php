@@ -10,6 +10,7 @@ use App\Logger;
 use App\Request;
 use App\Response;
 use App\Services\ActivityLogger;
+use App\Services\DataClassificationService;
 use App\Services\Documents\BulkExportJob;
 use App\Services\Documents\DocumentEngine;
 use App\Services\Documents\ExportFormat;
@@ -47,6 +48,7 @@ final class DocumentController extends Controller
     public function __construct(
         private readonly DocumentEngine $engine = new DocumentEngine(),
         private readonly BulkExportJob $jobs = new BulkExportJob(),
+        private readonly DataClassificationService $classification = new DataClassificationService(),
     ) {
     }
 
@@ -300,6 +302,19 @@ final class DocumentController extends Controller
             return false;
         }
 
+        // REQ-O.1: the document's own classification is a second gate. A
+        // `restricted` document needs `data.manage` on top of the module
+        // permission its screen already requires.
+        $level = $this->engine->type($key)->classification();
+        if (!$this->classification->allows($level)) {
+            if ($json) {
+                $this->json(['error' => __('document.errors.forbidden'), 'code' => 'classification_forbidden'], 403);
+                return false;
+            }
+            ErrorHandler::renderForbidden();
+            return false;
+        }
+
         return true;
     }
 
@@ -307,11 +322,11 @@ final class DocumentController extends Controller
     private function params(Request $request): array
     {
         $params = [];
-        foreach ($_GET as $name => $value) {
-            if (in_array((string) $name, self::RESERVED, true) || !is_scalar($value)) {
+        foreach ($request->queryAll() as $name => $value) {
+            if (in_array($name, self::RESERVED, true)) {
                 continue;
             }
-            $params[(string) $name] = (string) $value;
+            $params[$name] = $value;
         }
 
         return $params;

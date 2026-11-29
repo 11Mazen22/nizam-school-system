@@ -5,7 +5,27 @@
 Nizam is a modular PHP school-management system for students, guardians,
 teachers, attendance, examinations, timetables, admissions, finance, HR,
 transport, library, welfare, reports, notifications, audit logs, and guarded
-backup/restore. It supports two first-class deployment targets:
+backup/restore. It also carries the day-to-day academic record — weekly,
+monthly and classroom assessments with per-student outcomes and an audit
+trail; homework from draft through publishing, attachments and review;
+rubric-scored projects; support plans; and a versioned Baccalaureate
+readiness model that reports completion against a published policy instead of
+inventing a mark. Classroom-performance rubrics, a unified school calendar,
+timetable rooms with a coverage report, an admissions waiting list with a
+document checklist, and fee applicability with a repeatable billing run build
+on those foundations.
+
+Staff-facing surfaces share one permission catalogue and one print pipeline:
+every printable screen routes through a review tab (page count, signatures,
+watermark, compact mode, zoom) before the browser print dialog can open, and
+every export is permission-checked server-side. Settings includes a full role
+governance screen (`/settings/roles`) with a permission matrix, role creation
+and copy-from, while the Executive Office has its own filtered audit viewer.
+Portals are identity-scoped: a teacher sees their own classes, a student their
+own record, and a guardian their own children; only a `users.manage` holder
+can switch identity. The interface is Arabic-first RTL with a complete English
+LTR mirror, hand-authored SVG icons, and no runtime CDN. It supports two
+first-class deployment targets:
 
 - **Online:** Railway container + Railway PostgreSQL + persistent application
   volume, with automatic HTTPS and GitHub Actions maintenance.
@@ -75,6 +95,11 @@ Useful focused commands:
 ```bash
 php tests/online-readiness.php
 php tests/http/run.php
+php tests/baccalaureate-readiness.php
+php tests/roles-governance.php
+php tests/weekly-assessments.php
+php tests/homework.php
+php tests/finance-applicability.php
 composer validate --strict
 composer audit --locked
 ```
@@ -205,7 +230,17 @@ teacher printed, or a teacher already booked elsewhere in the same period), and
 database and reports `schema_pending:N` when migrations are missing. Run
 `php database/migrate.php` (MySQL) or `php database/migrate-pg.php`
 (PostgreSQL) before serving new code.
-- **Admin recovery:** run `php bin/recover-admin.php` on a trusted host; the
-  one-time code is hashed in the database and expires after 20 minutes.
+- **Admin recovery:** managers use the standalone **Admin Recovery Center**
+  (`resources/recovery-center/`, `RecoveryCenter.cmd`) with a printed
+  `NZM-…` Recovery Card, or the in-app `/recover` page. Owners/technicians can
+  run `php bin/recover-admin.php` on a trusted host; that 20-character
+  operator code is hashed in the database, expires after **60 minutes**, and is
+  entered at `/setup/recover-admin` — not in the card field. The CLI now prints
+  the database target and site code so a wrong-database mistake is visible.
+  See `RECOVERY_ARCHITECTURE.md`, `RECOVERY_IMPLEMENTATION_STATUS.md`, and
+  `RECOVERY_CAPABILITY_MATRIX.md`.
 
 Additional product and engineering documentation lives under `docs/`.
+`docs/developer_guide.md` is the canonical architecture and inventory document:
+its measured block is regenerated from the live tree and database by
+`tests/docs-consistency.php`.

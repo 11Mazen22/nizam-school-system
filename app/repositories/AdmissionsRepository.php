@@ -9,6 +9,12 @@ use PDO;
 
 final class AdmissionsRepository
 {
+    /** The pipeline stages, in order. Mirrors the enum in 019. */
+    public const STATUSES = [
+        'inquiry', 'application', 'review', 'assessment', 'decision',
+        'offer', 'enrolled', 'waitlisted', 'rejected',
+    ];
+
     public function all(?string $status = null): array
     {
         $sql = 'SELECT a.*, g.name_en AS grade_name_en, g.name_ar AS grade_name_ar,

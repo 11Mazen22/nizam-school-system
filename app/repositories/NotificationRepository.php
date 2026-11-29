@@ -30,6 +30,111 @@ final class NotificationRepository
         return (int) $pdo->lastInsertId();
     }
 
+    /**
+     * Create the notification for a standing condition, or revive it.
+     *
+     * `dedupe_key` identifies the condition (plan 42 overdue for review on
+     * 2026-11-01), so the same condition cannot produce a second row. When the
+     * condition ended earlier the row was resolved; the same key becoming
+     * actionable again reopens that row instead of stacking a new one.
+     *
+     * @return bool true when the notification was created or revived
+     */
+    public function upsertOnce(int $userId, string $dedupeKey, string $titleEn, string $titleAr, string $bodyEn, string $bodyAr, ?string $link, string $category = 'system', string $priority = 'normal'): bool
+    {
+        $pdo = Database::connection();
+
+        $reopen = $pdo->prepare(
+            'UPDATE notifications
+             SET resolved_at = NULL, is_read = 0, created_at = NOW(),
+                 title_en = :ten, title_ar = :tar, body_en = :ben, body_ar = :bar,
+                 link = :lnk, category = :cat, priority = :pri
+             WHERE user_id = :uid AND dedupe_key = :key AND resolved_at IS NOT NULL'
+        );
+        $reopen->execute([
+            'uid' => $userId,
+            'key' => $dedupeKey,
+            'ten' => $titleEn,
+            'tar' => $titleAr,
+            'ben' => $bodyEn,
+            'bar' => $bodyAr,
+            'lnk' => $link,
+            'cat' => $category,
+            'pri' => $priority,
+        ]);
+        if ($reopen->rowCount() > 0) {
+            return true;
+        }
+
+        $insert = $pdo->prepare(
+            $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
+                ? 'INSERT INTO notifications (user_id, category, priority, title_en, title_ar, body_en, body_ar, link, dedupe_key)
+                   VALUES (:uid, :cat, :pri, :ten, :tar, :ben, :bar, :lnk, :key)
+                   ON CONFLICT DO NOTHING'
+                : 'INSERT INTO notifications (user_id, category, priority, title_en, title_ar, body_en, body_ar, link, dedupe_key)
+                   VALUES (:uid, :cat, :pri, :ten, :tar, :ben, :bar, :lnk, :key)
+                   ON DUPLICATE KEY UPDATE id = id'
+        );
+        $insert->execute([
+            'uid' => $userId,
+            'cat' => $category,
+            'pri' => $priority,
+            'ten' => $titleEn,
+            'tar' => $titleAr,
+            'ben' => $bodyEn,
+            'bar' => $bodyAr,
+            'lnk' => $link,
+            'key' => $dedupeKey,
+        ]);
+
+        return $insert->rowCount() > 0;
+    }
+
+    /**
+     * Mark conditions of this prefix as no longer current.
+     *
+     * @param list<string> $keys
+     */
+    public function resolveKeys(int $userId, array $keys): int
+    {
+        $keys = array_values(array_filter($keys, static fn ($k): bool => is_string($k) && $k !== ''));
+        if ($keys === []) {
+            return 0;
+        }
+        $placeholders = implode(',', array_fill(0, count($keys), '?'));
+        $stmt = Database::connection()->prepare(
+            "UPDATE notifications SET resolved_at = NOW(), is_read = 1
+             WHERE user_id = ? AND resolved_at IS NULL AND dedupe_key IN ({$placeholders})"
+        );
+        $stmt->execute(array_merge([$userId], $keys));
+
+        return $stmt->rowCount();
+    }
+
+    /** @return list<string> still-current condition keys for one user */
+    public function openKeys(int $userId, string $prefix): array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT dedupe_key FROM notifications
+             WHERE user_id = :uid AND resolved_at IS NULL AND dedupe_key LIKE :prefix'
+        );
+        $stmt->execute(['uid' => $userId, 'prefix' => $prefix]);
+
+        return array_values(array_filter($stmt->fetchAll(PDO::FETCH_COLUMN)));
+    }
+
+    /** @return list<int> users holding a still-current condition of this prefix */
+    public function ownersWithOpen(string $prefix): array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT DISTINCT user_id FROM notifications
+             WHERE resolved_at IS NULL AND dedupe_key LIKE :prefix'
+        );
+        $stmt->execute(['prefix' => $prefix]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     /** Unread count for the bell badge. */
     public function unreadCount(int $userId): int
     {

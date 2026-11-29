@@ -14,12 +14,13 @@
  * -- never a simulated percentage.
  */
 ?>
-<div class="modal fade n-doc-modal" id="nDocPreviewModal" tabindex="-1" aria-hidden="true" aria-labelledby="nDocPreviewTitle">
+<div class="modal fade n-doc-modal n-doc-review" id="nDocPreviewModal" tabindex="-1" aria-hidden="true" aria-labelledby="nDocPreviewTitle">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <header class="n-doc-head">
         <span class="n-doc-head-icon" aria-hidden="true"><?= icon('file-text') ?></span>
         <div class="n-doc-head-copy">
+          <span class="n-doc-head-eyebrow"><?= e(__('document.review.eyebrow')) ?></span>
           <h2 class="n-doc-head-title" id="nDocPreviewTitle" data-doc-preview-title><?= e(__('document.preview_title')) ?></h2>
           <p class="n-doc-head-meta" data-doc-preview-meta><?= e(__('document.preview_hint_short')) ?></p>
         </div>
@@ -44,10 +45,39 @@
         </button>
       </header>
 
+      <div class="n-doc-toolbar" role="toolbar" aria-label="<?= e(__('document.review.toolbar')) ?>">
+        <div class="n-doc-toolgroup" role="group" aria-label="<?= e(__('document.review.pages')) ?>">
+          <button type="button" class="n-doc-tool" data-doc-page="prev" aria-label="<?= e(__('document.preview.previous')) ?>" title="<?= e(__('document.preview.previous')) ?>">
+            <?= icon('chevron-left', 'n-icon-sm n-flip-rtl') ?>
+          </button>
+          <span class="n-doc-page-label" data-doc-page-label dir="ltr">1 / 1</span>
+          <button type="button" class="n-doc-tool" data-doc-page="next" aria-label="<?= e(__('document.preview.next')) ?>" title="<?= e(__('document.preview.next')) ?>">
+            <?= icon('chevron-right', 'n-icon-sm n-flip-rtl') ?>
+          </button>
+        </div>
+
+        <span class="n-doc-tool-sep" aria-hidden="true"></span>
+
+        <div class="n-doc-toolgroup" role="group" aria-label="<?= e(__('document.review.zoom')) ?>">
+          <button type="button" class="n-doc-tool" data-doc-zoom="out" aria-label="<?= e(__('document.preview.zoom_out')) ?>" title="<?= e(__('document.preview.zoom_out')) ?>">−</button>
+          <output class="n-doc-zoom-level" data-doc-zoom-level>100%</output>
+          <button type="button" class="n-doc-tool" data-doc-zoom="in" aria-label="<?= e(__('document.preview.zoom_in')) ?>" title="<?= e(__('document.preview.zoom_in')) ?>">+</button>
+          <button type="button" class="n-doc-tool n-doc-tool--label" data-doc-zoom="fit"><?= e(__('document.preview.fit')) ?></button>
+        </div>
+
+        <span class="n-doc-toolbar-note"><?= e(__('document.review.hint')) ?></span>
+      </div>
+
       <div class="n-doc-stage">
         <div class="n-doc-loading" data-doc-loading>
-          <span class="n-doc-spinner" aria-hidden="true"></span>
-          <span><?= e(__('document.loading')) ?></span>
+          <div class="n-doc-skeleton" aria-hidden="true">
+            <span class="n-doc-skeleton-bar n-doc-skeleton-bar--head"></span>
+            <span class="n-doc-skeleton-bar n-doc-skeleton-bar--title"></span>
+            <span class="n-doc-skeleton-bar"></span>
+            <span class="n-doc-skeleton-bar n-doc-skeleton-bar--short"></span>
+            <span class="n-doc-skeleton-block"></span>
+          </div>
+          <span class="n-doc-loading-text"><span class="n-doc-spinner" aria-hidden="true"></span><?= e(__('document.loading')) ?></span>
         </div>
 
         <div class="n-doc-frame-wrap" data-doc-frame-wrap>
@@ -64,27 +94,12 @@
             <?= icon('refresh', 'n-icon-sm') ?><span><?= e(__('common.retry')) ?></span>
           </button>
         </div>
-
-        <div class="n-doc-zoombar" role="toolbar" aria-label="<?= e(__('document.preview_title')) ?>">
-          <button type="button" data-doc-zoom="out" aria-label="<?= e(__('document.preview.zoom_out')) ?>">−</button>
-          <output class="n-doc-zoom-level" data-doc-zoom-level>100%</output>
-          <button type="button" data-doc-zoom="in" aria-label="<?= e(__('document.preview.zoom_in')) ?>">+</button>
-          <span class="n-doc-zoom-sep" aria-hidden="true"></span>
-          <button type="button" class="n-doc-zoom-fit" data-doc-zoom="fit"><?= e(__('document.preview.fit')) ?></button>
-          <span class="n-doc-zoom-sep" aria-hidden="true"></span>
-          <button type="button" data-doc-page="prev" aria-label="<?= e(__('document.preview.previous')) ?>">
-            <?= icon('chevron-left', 'n-icon-sm') ?>
-          </button>
-          <span class="n-doc-page-label" data-doc-page-label dir="ltr">1 / 1</span>
-          <button type="button" data-doc-page="next" aria-label="<?= e(__('document.preview.next')) ?>">
-            <?= icon('chevron-right', 'n-icon-sm') ?>
-          </button>
-        </div>
       </div>
 
       <footer class="n-doc-foot">
         <p class="n-doc-foot-hint"><?= e(__('document.print_hint')) ?></p>
         <div class="n-doc-foot-actions">
+          <span class="n-doc-foot-label"><?= e(__('document.download_as')) ?></span>
           <div class="n-doc-downloads" role="group" aria-label="<?= e(__('document.download_as')) ?>">
             <button type="button" class="n-doc-download" data-doc-format="pdf" title="<?= e(__('document.format.pdf')) ?>">
               <?= icon('file-text', 'n-icon-sm') ?><span>PDF</span>

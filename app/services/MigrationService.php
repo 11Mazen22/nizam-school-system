@@ -26,6 +26,61 @@ final class MigrationService
     /** @return array{applied: string[], alreadyApplied: string[], failure: ?array{migration: string, statement: string, error: string}} */
     public function run(PDO $pdo, string $migrationsDir): array
     {
+        // Two application instances can boot at the same time -- a rolling
+        // deploy, a restart overlap, or the online entrypoint racing a manual
+        // migration. Without a lock both read the same "already applied" list
+        // and both try to run the next migration; one then fails on a
+        // duplicate table or duplicate migrations row. The lock is keyed by
+        // the migration directory, is held for the whole run, and is released
+        // by the finally block (and by the connection closing if the process
+        // dies). It is advisory, so it costs nothing when there is no
+        // contention.
+        $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $key = md5(realpath($migrationsDir) ?: $migrationsDir);
+        $lockName = 'nizam_migrations_' . $key;
+        $held = false;
+
+        if ($driver === 'pgsql') {
+            $pdo->exec('SELECT pg_advisory_lock(hashtext(' . $pdo->quote($lockName) . '))');
+            $held = true;
+        } elseif ($driver === 'mysql') {
+            $acquired = (int) $pdo->query(
+                'SELECT GET_LOCK(' . $pdo->quote($lockName) . ', 60)'
+            )->fetchColumn();
+            if ($acquired !== 1) {
+                return [
+                    'applied' => [],
+                    'alreadyApplied' => [],
+                    'failure' => [
+                        'migration' => '(migration lock)',
+                        'statement' => 'GET_LOCK',
+                        'error' => 'Another process is running migrations and did not finish within 60 seconds.',
+                    ],
+                ];
+            }
+            $held = true;
+        }
+
+        try {
+            return $this->runLocked($pdo, $migrationsDir);
+        } finally {
+            if ($held) {
+                try {
+                    if ($driver === 'pgsql') {
+                        $pdo->exec('SELECT pg_advisory_unlock(hashtext(' . $pdo->quote($lockName) . '))');
+                    } elseif ($driver === 'mysql') {
+                        $pdo->query('SELECT RELEASE_LOCK(' . $pdo->quote($lockName) . ')');
+                    }
+                } catch (PDOException) {
+                    // Releasing is best-effort; the connection close releases it.
+                }
+            }
+        }
+    }
+
+    /** @return array{applied: string[], alreadyApplied: string[], failure: ?array{migration: string, statement: string, error: string}} */
+    private function runLocked(PDO $pdo, string $migrationsDir): array
+    {
         $this->bootstrapMigrationsTable($pdo);
 
         $applied = [];

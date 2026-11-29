@@ -8,6 +8,11 @@ $title ??= __("app.import");
 $action ??= "";
 $templateUrl ??= "";
 $modalId ??= "importModal";
+// REQ-26.2: a generic import form always opens the dry run first. A custom
+// action (e.g. the exam score importer) keeps its own preview contract.
+if (preg_match('#^/import/[a-z]+$#', (string) $action) === 1) {
+    $action .= '/preview';
+}
 ?>
 <div class="modal fade" id="<?= e($modalId) ?>" tabindex="-1" aria-labelledby="<?= e($modalId) ?>Label" aria-hidden="true">
   <div class="modal-dialog">

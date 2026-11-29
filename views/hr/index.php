@@ -5,6 +5,10 @@ $activeNav = 'hr';
 ob_start(); ?>
 <p class="n-hero-sub"><?= e(__('hr.subtitle')) ?></p>
 <?php $pageSubtitleHtml = (string) ob_get_clean(); ob_start(); ?>
+<a href="/hr/contracts" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2 me-2">
+      <?= icon('briefcase') ?>
+      <span><?= e(__('hr.contracts_link')) ?></span>
+    </a>
 <a href="/hr/leaves" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
       <?= icon('calendar') ?>
       <span><?= e(__('hr.leave_management')) ?></span>

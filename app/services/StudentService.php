@@ -31,7 +31,7 @@ final class StudentService
     ) {
     }
 
-    /** @throws RuntimeException 'no_active_year'|'wrong_scope'|'year_closed' */
+    /** @throws RuntimeException 'no_active_year'|'wrong_scope'|'year_closed'|'possible_duplicate' */
     public function create(
         string $fullName,
         ?string $gender,
@@ -42,12 +42,21 @@ final class StudentService
         ?string $address,
         ?string $notes,
         int $gradeId,
-        ?int $classId
+        ?int $classId,
+        bool $duplicateAcknowledged = false
     ): int {
         $yearId = AcademicYearContext::activeYearId();
         if ($yearId === null) {
             throw new RuntimeException('no_active_year');
         }
+
+        // REQ-6.4: an existing learner with the same name and a second
+        // identifier (date of birth, or the same phone when no birth date was
+        // given) is almost certainly the same child. The officer must see the
+        // match and acknowledge it before a second record is written.
+        (new DuplicatePersonService())->assertStudentUnique(
+            $fullName, $dateOfBirth, $phone, $guardianPhone, $duplicateAcknowledged
+        );
         // §I.4: a closed year rejects every enrollment write. Defense in
         // depth -- AcademicYearService::close() doesn't itself require the
         // year to be inactive first, so "active" and "closed" can coexist.
@@ -107,8 +116,15 @@ final class StudentService
         ?string $address,
         ?string $notes,
         ?int $classId = null,
-        ?int $gradeId = null
+        ?int $gradeId = null,
+        bool $duplicateAcknowledged = false
     ): void {
+        // REQ-6.4: renaming a learner onto an existing identity is the same
+        // duplicate as creating one, so the edit path carries the same guard.
+        (new DuplicatePersonService())->assertStudentUnique(
+            $fullName, $dateOfBirth, $phone, $guardianPhone, $duplicateAcknowledged, $id
+        );
+
         if ($gradeId !== null) {
             $yearId = AcademicYearContext::activeYearId();
             if ($yearId === null || $this->years->isClosed($yearId)) {
@@ -192,9 +208,9 @@ final class StudentService
         if ($yearId !== null && $this->years->isClosed($yearId)) {
             throw new RuntimeException('year_closed');
         }
-        $pdo = Database::connection();
-        $pdo->beginTransaction();
-        try {
+        // Savepoint-aware: archive() is also called from StudentExitService
+        // inside an exit transaction, so a bare beginTransaction would throw.
+        DbTransaction::run(function () use ($id, $yearId): void {
             $this->students->setStatus($id, 'archived');
 
             if ($yearId !== null) {
@@ -203,11 +219,7 @@ final class StudentService
                     $this->enrollments->closeStatus((int) $enrollment['id'], 'withdrawn');
                 }
             }
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            $pdo->rollBack();
-            throw $e;
-        }
+        });
         ActivityLogger::log('student.archive', 'students', $id, null);
     }
 
@@ -223,26 +235,19 @@ final class StudentService
         }
 
         $yearId = AcademicYearContext::activeYearId();
-        $pdo = Database::connection();
-        $pdo->beginTransaction();
-        try {
+        // Closed years remain historical. In an open year, archive()'s
+        // withdrawal is reversible and must not leave a restored student
+        // missing from their class roster. Savepoint-aware for the same reason
+        // as archive().
+        DbTransaction::run(function () use ($id, $yearId): void {
             $this->students->setStatus($id, 'active');
-            // Closed years remain historical. In an open year, archive()'s
-            // withdrawal is reversible and must not leave a restored student
-            // missing from their class roster.
             if ($yearId !== null && !$this->years->isClosed($yearId)) {
                 $enrollment = $this->enrollments->forStudentInYear($id, $yearId);
                 if ($enrollment !== null && $enrollment['status'] === 'withdrawn') {
                     $this->enrollments->reopenToActive((int) $enrollment['id']);
                 }
             }
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
-        }
+        });
         ActivityLogger::log('student.restore', 'students', $id, null);
     }
 

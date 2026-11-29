@@ -1,0 +1,317 @@
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+/**
+ * REQ-A.1 -- the institutional map and process inventory.
+ *
+ * "Every process traced to a capability or NA" is checked against the real
+ * router, not a spreadsheet: every registered route is parsed out of
+ * `public/index.php`, its controller method is confirmed by reflection, its
+ * permission is confirmed against the live catalogue, its module gate is
+ * confirmed against the installed module list, and every route that is
+ * deliberately open is named with the reason it is open. Nothing may be
+ * unclassified.
+ *
+ * The map itself is generated into `docs/institutional-map.md`:
+ *
+ *     php tests/institutional-map.php --write
+ *
+ * and the test fails when the committed map has drifted from the live tree.
+ */
+
+require dirname(__DIR__) . '/app/bootstrap.php';
+restore_exception_handler();
+
+use App\Database;
+
+$root = dirname(__DIR__);
+$write = in_array('--write', $argv ?? [], true);
+$passed = 0;
+$failed = 0;
+
+function check(bool $condition, string $label, string $detail = ''): void
+{
+    global $passed, $failed;
+    if ($condition) {
+        $passed++;
+        fwrite(STDOUT, "  ok    {$label}\n");
+
+        return;
+    }
+    $failed++;
+    fwrite(STDOUT, "  FAIL  {$label}" . ($detail === '' ? '' : " ({$detail})") . ")\n");
+}
+
+/**
+ * Routes that are not school processes. Each is open for a stated, structural
+ * reason, and each reason must still be guarded inside its controller.
+ *
+ * @var array<string,string>
+ */
+const OPEN_ROUTES = [
+    '/setup' => 'installation wizard, reachable only while the school is not installed',
+    '/setup/database' => 'installation wizard, reachable only while the school is not installed',
+    '/setup/schema' => 'installation wizard, reachable only while the school is not installed',
+    '/setup/school' => 'installation wizard, reachable only while the school is not installed',
+    '/setup/year' => 'installation wizard, reachable only while the school is not installed',
+    '/setup/admin' => 'installation wizard, reachable only while the school is not installed',
+    '/setup/complete' => 'installation wizard, reachable only while the school is not installed',
+    '/setup/recover-admin' => 'administrator recovery, reachable only while the school is not installed',
+    '/setup/recover-admin/reset' => 'administrator recovery, reachable only while the school is not installed',
+    '/login' => 'authentication entry point',
+    '/login/mfa' => 'second authentication factor',
+    '/login/mfa/cancel' => 'abandon a pending second factor',
+    '/recover' => 'self-service account recovery, rate-limited and token-based',
+    '/recover/username' => 'self-service account recovery, rate-limited and token-based',
+    '/recover/reset' => 'self-service account recovery, rate-limited and token-based',
+    '/recovery-console/api' => 'local recovery console, shared-secret guarded in the controller',
+    '/backups/scheduled' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
+    '/scheduled/birthdays' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
+    '/scheduled/executive-reminders' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
+    '/scheduled/year-rollover' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
+    '/scheduled/cleanup' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
+    '/scheduled/test-notification' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
+    '/logo' => 'public school logo, no personal data',
+    '/portal' => 'role hub that redirects the signed-in user to their own workspace',
+];
+
+fwrite(STDOUT, "Institutional map and process inventory (REQ-A.1)\n");
+fwrite(STDOUT, str_repeat('=', 70) . "\n");
+
+$routerSource = (string) file_get_contents($root . '/public/index.php');
+$routerLines = preg_split('/\r\n|\n/', $routerSource) ?: [];
+
+/** @var list<array{verb:string,path:string,controller:string,method:string,permissions:list<string>,executive:string,authenticated:bool,modules:list<string>}> $routes */
+$routes = [];
+$unparsed = [];
+foreach ($routerLines as $number => $line) {
+    if (!preg_match('/\$router->(get|post)\(\s*\'([^\']+)\'\s*,\s*\[([A-Za-z0-9_\\\\]+)::class\s*,\s*\'([A-Za-z0-9_]+)\'\]/', $line, $m)) {
+        if (str_contains($line, '$router->get(') || str_contains($line, '$router->post(')) {
+            $unparsed[] = ($number + 1) . ': ' . trim($line);
+        }
+        continue;
+    }
+
+    $permissions = [];
+    if (preg_match_all('/requiresPermission\(\'([^\']+)\'\)/', $line, $pm)) {
+        $permissions = $pm[1];
+    }
+    $executive = '';
+    if (preg_match('/ExecutiveAuthorityMiddleware::requires\(\'([^\']+)\'\)/', $line, $em)) {
+        $executive = $em[1];
+    }
+    $modules = [];
+    if (preg_match_all('/ModuleGateMiddleware::for\(\'([^\']+)\'\)/', $line, $mm)) {
+        $modules = $mm[1];
+    }
+
+    $routes[] = [
+        'verb' => strtoupper($m[1]),
+        'path' => $m[2],
+        'controller' => $m[3],
+        'method' => $m[4],
+        'permissions' => $permissions,
+        'executive' => $executive,
+        'authenticated' => str_contains($line, 'requiresAuth()'),
+        'modules' => $modules,
+    ];
+}
+
+check($unparsed === [], 'Every router call is machine-readable', implode('; ', $unparsed));
+check(count($routes) > 500, 'The live route table was read in full', (string) count($routes));
+
+$permissionsInDb = [];
+foreach (Database::connection()->query('SELECT code FROM permissions') as $row) {
+    $permissionsInDb[(string) $row['code']] = true;
+}
+$modulesInDb = [];
+foreach (Database::connection()->query('SELECT module_key FROM installed_modules') as $row) {
+    $modulesInDb[(string) $row['module_key']] = true;
+}
+
+$unknownPermissions = [];
+$unknownModules = [];
+$badHandlers = [];
+$open = [];
+foreach ($routes as $route) {
+    $class = str_contains($route['controller'], '\\')
+        ? $route['controller']
+        : 'App\\Controllers\\' . $route['controller'];
+    if (!class_exists($class) || !method_exists($class, $route['method'])) {
+        $badHandlers[] = $route['verb'] . ' ' . $route['path'] . ' -> ' . $route['controller'] . '::' . $route['method'];
+    }
+    foreach ($route['permissions'] as $permission) {
+        if (!isset($permissionsInDb[$permission])) {
+            $unknownPermissions[] = $route['path'] . ' -> ' . $permission;
+        }
+    }
+    if ($route['executive'] !== '' && !isset($permissionsInDb[$route['executive']])) {
+        $unknownPermissions[] = $route['path'] . ' -> ' . $route['executive'];
+    }
+    foreach ($route['modules'] as $module) {
+        if (!isset($modulesInDb[$module])) {
+            $unknownModules[] = $route['path'] . ' -> ' . $module;
+        }
+    }
+    if ($route['permissions'] === [] && $route['executive'] === '' && !$route['authenticated']) {
+        $open[] = $route['path'];
+    }
+}
+
+check($badHandlers === [], 'Every process resolves to a real controller method', implode('; ', $badHandlers));
+check($unknownPermissions === [], 'Every process is governed by a real permission', implode('; ', $unknownPermissions));
+check($unknownModules === [], 'Every module-gated process names an installed module', implode('; ', $unknownModules));
+
+sort($open);
+$open = array_values(array_unique($open));
+$declaredOpen = array_keys(OPEN_ROUTES);
+sort($declaredOpen);
+check($open === $declaredOpen,
+    'Every open route is a declared non-process, and nothing else is open',
+    'found: ' . implode(', ', $open));
+
+// A declared open route must still be protected by its own controller logic.
+$openGuards = [
+    '/setup' => ['SetupController', 'SetupStatusService'],
+    '/setup/recover-admin' => ['SetupController', 'SetupStatusService'],
+    '/login' => ['AuthController', 'login'],
+    '/recover' => ['RecoveryController', ''],
+    '/recovery-console/api' => ['RecoveryConsoleApiController', 'RecoveryConsoleTokenService'],
+    '/backups/scheduled' => ['BackupController', 'ScheduledTokenGuard'],
+    '/scheduled/birthdays' => ['ScheduledController', 'ScheduledTokenGuard'],
+    '/logo' => ['SettingsController', 'logo'],
+    '/portal' => ['PortalController', 'user_id'],
+];
+foreach ($openGuards as $path => [$controller, $needle]) {
+    $source = (string) file_get_contents($root . '/app/controllers/' . $controller . '.php');
+    check($needle === '' || str_contains($source, $needle),
+        "The open route {$path} is guarded inside {$controller}", $needle);
+}
+
+// Every non-abstract controller is reachable: no capability lives without a process.
+$controllerFiles = glob($root . '/app/controllers/*.php') ?: [];
+$routed = [];
+foreach ($routes as $route) {
+    $routed[$route['controller']] = true;
+}
+$orphans = [];
+$abstract = [];
+foreach ($controllerFiles as $file) {
+    $name = basename($file, '.php');
+    $source = (string) file_get_contents($file);
+    if (preg_match('/abstract\s+class/', $source) === 1) {
+        $abstract[] = $name;
+        continue;
+    }
+    if (!isset($routed[$name]) && !isset($routed['App\\Controllers\\' . $name])) {
+        $orphans[] = $name;
+    }
+}
+check($orphans === [], 'Every controller is reachable from the route table', implode(', ', $orphans));
+check(count($controllerFiles) - count($abstract) === count(array_unique(array_column($routes, 'controller'))),
+    'The routed capabilities and the controller files agree',
+    (count($controllerFiles) - count($abstract)) . ' controllers, ' . count(array_unique(array_column($routes, 'controller'))) . ' routed');
+
+// ---------------------------------------------------------------- the map
+$byController = [];
+foreach ($routes as $route) {
+    $byController[$route['controller']][] = $route;
+}
+ksort($byController);
+
+$capability = static function (string $controller): string {
+    $name = str_contains($controller, '\\') ? substr($controller, strrpos($controller, '\\') + 1) : $controller;
+    $name = preg_replace('/Controller$/', '', $name) ?? $name;
+
+    return trim((string) preg_replace('/(?<!^)[A-Z]/', ' $0', $name));
+};
+
+$lines = [];
+$lines[] = '# Institutional map and process inventory';
+$lines[] = '';
+$lines[] = 'Generated from the live router, controller tree, permission catalogue and installed';
+$lines[] = 'modules by `tests/institutional-map.php`. Do not edit by hand: run';
+$lines[] = '`php tests/institutional-map.php --write`.';
+$lines[] = '';
+$lines[] = 'Every registered route is traced to the controller that owns it, the permission that';
+$lines[] = 'governs it and the module that gates it. Routes that are deliberately open are listed';
+$lines[] = 'separately with the reason they are open; the test fails if a new route is neither';
+$lines[] = 'guarded nor declared.';
+$lines[] = '';
+$lines[] = '| Measure | Value |';
+$lines[] = '| --- | --- |';
+$lines[] = '| Capabilities (routed controllers) | ' . count($byController) . ' |';
+$lines[] = '| Processes (registered routes) | ' . count($routes) . ' |';
+$lines[] = '| GET processes | ' . count(array_filter($routes, static fn (array $r): bool => $r['verb'] === 'GET')) . ' |';
+$lines[] = '| POST processes | ' . count(array_filter($routes, static fn (array $r): bool => $r['verb'] === 'POST')) . ' |';
+$lines[] = '| Governed by a named permission | ' . count(array_filter($routes, static fn (array $r): bool => $r['permissions'] !== [] || $r['executive'] !== '')) . ' |';
+$lines[] = '| Authenticated, no narrower permission | ' . count(array_filter($routes, static fn (array $r): bool => $r['permissions'] === [] && $r['executive'] === '' && $r['authenticated'])) . ' |';
+$lines[] = '| Open by design (declared) | ' . count($open) . ' |';
+$lines[] = '';
+$lines[] = '## Capability inventory';
+$lines[] = '';
+$lines[] = '| Capability | Owner controller | Processes | Authorization | Module gate |';
+$lines[] = '| --- | --- | --- | --- | --- |';
+foreach ($byController as $controller => $list) {
+    $permissions = [];
+    $executive = [];
+    $modules = [];
+    foreach ($list as $route) {
+        foreach ($route['permissions'] as $permission) {
+            $permissions[$permission] = true;
+        }
+        if ($route['executive'] !== '') {
+            $executive[$route['executive']] = true;
+        }
+        foreach ($route['modules'] as $module) {
+            $modules[$module] = true;
+        }
+    }
+    $governance = [];
+    if ($permissions !== []) {
+        $keys = array_keys($permissions);
+        sort($keys);
+        $governance[] = '`' . implode('`, `', $keys) . '`';
+    }
+    if ($executive !== []) {
+        $keys = array_keys($executive);
+        sort($keys);
+        $governance[] = 'executive authority `' . implode('`, `', $keys) . '`';
+    }
+    if ($governance === []) {
+        $governance[] = 'authenticated role';
+    }
+    $moduleList = $modules === [] ? '—' : '`' . implode('`, `', array_keys($modules)) . '`';
+    $lines[] = '| ' . $capability($controller) . ' | `' . $controller . '` | ' . count($list)
+        . ' | ' . implode('; ', $governance) . ' | ' . $moduleList . ' |';
+}
+$lines[] = '';
+$lines[] = '## Routes that are not school processes';
+$lines[] = '';
+$lines[] = '| Route | Why it is open |';
+$lines[] = '| --- | --- |';
+foreach ($declaredOpen as $path) {
+    $lines[] = '| `' . $path . '` | ' . OPEN_ROUTES[$path] . ' |';
+}
+$lines[] = '';
+
+$map = implode("\n", $lines) . "\n";
+$target = $root . '/docs/institutional-map.md';
+if ($write) {
+    file_put_contents($target, $map);
+    fwrite(STDOUT, "  wrote docs/institutional-map.md\n");
+} else {
+    $current = is_file($target) ? (string) file_get_contents($target) : '';
+    check($current === $map, 'docs/institutional-map.md matches the live tree',
+        'run php tests/institutional-map.php --write');
+}
+
+fwrite(STDOUT, "\n" . str_repeat('=', 70) . "\n");
+fwrite(STDOUT, "Institutional map: {$passed} passed, {$failed} failed.\n");
+exit($failed === 0 ? 0 : 1);

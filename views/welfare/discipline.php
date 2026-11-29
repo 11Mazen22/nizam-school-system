@@ -68,10 +68,11 @@ use App\Middleware\CsrfMiddleware;
             <th><?= e(__('students.full_name')) ?></th>
             <th><?= e(__('welfare.type')) ?></th>
             <th><?= e(__('welfare.severity')) ?></th>
+            <th><?= e(__('welfare.status')) ?></th>
             <th><?= e(__('welfare.title')) ?></th>
             <th><?= e(__('welfare.action_taken')) ?></th>
             <th><?= e(__('welfare.reported_by')) ?></th>
-            <?php if (hasPermission('welfare.manage')): ?><th class="text-end"><?= e(__('common.actions')) ?></th><?php endif; ?>
+            <th class="text-end"><?= e(__('common.actions')) ?></th>
           </tr>
         </thead>
         <tbody>
@@ -85,18 +86,13 @@ use App\Middleware\CsrfMiddleware;
               <td><a href="/students/<?= (int)$row['student_id'] ?>" class="fw-semibold text-decoration-none"><?= e($row['full_name']) ?></a></td>
               <td><span class="badge bg-<?= $typeClass ?>"><?= e(__('welfare.type_' . $row['type'])) ?></span></td>
               <td><span class="badge bg-<?= $sevClass ?>"><?= e(__('welfare.severity_' . $row['severity'])) ?></span></td>
-              <td><?= e($row['title']) ?></td>
+              <td><span class="badge bg-<?= ['reported' => 'secondary', 'assessed' => 'info', 'responded' => 'primary', 'resolved' => 'success', 'reviewed' => 'success', 'voided' => 'danger'][$row['status']] ?? 'secondary' ?>"><?= e(__('welfare.status_' . $row['status'])) ?></span></td>
+              <td><a href="/welfare/discipline/<?= (int) $row['id'] ?>" class="text-decoration-none"><?= e($row['title']) ?></a></td>
               <td class="text-muted small"><?= e($row['action_taken'] ?? '—') ?></td>
               <td class="text-muted small"><?= e($row['reporter_name'] ?? '—') ?></td>
-              <?php if (hasPermission('welfare.manage')): ?>
-                <td class="text-end">
-                  <form method="post" action="/welfare/discipline/<?= (int)$row['id'] ?>/delete" class="d-inline"
-                        data-confirm="<?= e(__('welfare.confirm_delete')) ?>">
-                    <?= CsrfMiddleware::field() ?>
-                    <button type="submit" class="btn btn-sm btn-outline-danger"><?= icon('trash') ?></button>
-                  </form>
-                </td>
-              <?php endif; ?>
+              <td class="text-end">
+                <a class="btn btn-sm btn-outline-secondary" href="/welfare/discipline/<?= (int) $row['id'] ?>" aria-label="<?= e(__('common.view')) ?>"><?= icon('eye') ?></a>
+              </td>
             </tr>
           <?php endforeach; ?>
         </tbody>

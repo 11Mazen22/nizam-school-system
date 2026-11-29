@@ -17,6 +17,25 @@ use App\Middleware\CsrfMiddleware;
 
 <?php if ($error !== null): ?><div class="alert alert-danger"><?= icon('alert-circle', 'n-icon-lg flex-shrink-0') ?><span><?= e($error) ?></span></div><?php endif; ?>
 
+<?php if (!empty($duplicateCandidates)): ?>
+  <div class="alert alert-warning">
+    <div class="fw-semibold mb-2"><?= icon('alert-triangle', 'n-icon-lg flex-shrink-0') ?><span><?= e(__('students.duplicate_candidates')) ?></span></div>
+    <ul class="mb-2 small">
+      <?php foreach ($duplicateCandidates as $candidate): ?>
+        <li>
+          <a href="/students/<?= (int) $candidate['id'] ?>"><?= e((string) $candidate['full_name']) ?></a>
+          <span class="text-body-secondary" dir="ltr"><?= e((string) ($candidate['code'] ?? '')) ?></span>
+          — <?= e(__('students.duplicate_reason.' . (string) $candidate['match_reason'])) ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" value="1" id="duplicate_ack" name="duplicate_ack" required>
+      <label class="form-check-label" for="duplicate_ack"><?= e(__('students.duplicate_ack')) ?></label>
+    </div>
+  </div>
+<?php endif; ?>
+
 <div class="n-form-workspace">
   <form method="post" action="<?= $isEdit ? '/students/' . (int) $student['id'] : '/students' ?>" enctype="multipart/form-data" data-unsaved-guard data-loading-submit>
     <?= CsrfMiddleware::field() ?>

@@ -17,10 +17,12 @@ final class TimetableRepository
     {
         $stmt = Database::connection()->prepare(
             'SELECT t.*, sub.name_en AS subject_en, sub.name_ar AS subject_ar,
-                    tea.full_name AS teacher_name
+                    tea.full_name AS teacher_name, r.code AS room_code,
+                    r.name_en AS room_en, r.name_ar AS room_ar, r.capacity AS room_capacity
              FROM timetables t
              JOIN subjects  sub ON sub.id = t.subject_id
              LEFT JOIN teachers tea ON tea.id = t.teacher_id
+             LEFT JOIN rooms r ON r.id = t.room_id
              WHERE t.class_id = :class AND t.academic_year_id = :year
              ORDER BY t.day_of_week ASC, t.period_number ASC'
         );
@@ -52,6 +54,18 @@ final class TimetableRepository
     }
 
     /**
+     * Where a lesson happens. NULL is a real answer here: a printed grid often
+     * does not say, and inventing a room would put a class in a lab it never
+     * booked.
+     */
+    public function setRoom(int $id, ?int $roomId): void
+    {
+        Database::connection()->prepare(
+            'UPDATE timetables SET room_id = :room WHERE id = :id'
+        )->execute(['room' => $roomId, 'id' => $id]);
+    }
+
+    /**
      * Every slot a teacher actually teaches, with the class it belongs to --
      * the teacher's own timetable document. One query for the whole week
      * rather than one per class.
@@ -63,12 +77,14 @@ final class TimetableRepository
         $stmt = Database::connection()->prepare(
             'SELECT t.*, sub.name_en AS subject_en, sub.name_ar AS subject_ar,
                     tea.full_name AS teacher_name, c.name AS class_name,
-                    g.name_en AS grade_name_en, g.name_ar AS grade_name_ar
+                    g.name_en AS grade_name_en, g.name_ar AS grade_name_ar,
+                    r.code AS room_code, r.name_en AS room_en, r.name_ar AS room_ar
              FROM timetables t
              JOIN subjects sub ON sub.id = t.subject_id
              JOIN teachers tea ON tea.id = t.teacher_id
              JOIN classes  c   ON c.id  = t.class_id
              JOIN grades   g   ON g.id  = c.grade_id
+             LEFT JOIN rooms r ON r.id  = t.room_id
              WHERE t.teacher_id = :teacher AND t.academic_year_id = :year
              ORDER BY t.day_of_week ASC, t.period_number ASC'
         );

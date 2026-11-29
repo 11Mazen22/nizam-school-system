@@ -1,45 +1,288 @@
 {
-  "version": 1,
-  "description": "Egyptian secondary education rules, configurable per academic year and track. Grade levels follow the grades.sort_order ladder: 1 = First Secondary (Grade 10), 2 = Second Secondary (Grade 11), 3 = Third Secondary (Grade 12).",
-  "grade_levels": {
-    "1": { "code": "GRADE_10", "name_ar": "الصف الأول الثانوي", "name_en": "First Secondary Grade" },
-    "2": { "code": "GRADE_11", "name_ar": "الصف الثاني الثانوي", "name_en": "Second Secondary Grade" },
-    "3": { "code": "GRADE_12", "name_ar": "الصف الثالث الثانوي", "name_en": "Third Secondary Grade" }
-  },
-  "tracks": {
-    "GENERAL_SECONDARY": { "name_ar": "ثانوية عامة", "name_en": "General Secondary" },
-    "BACCALAUREATE": { "name_ar": "بكالوريا", "name_en": "Baccalaureate" }
-  },
-  "grade_tracks": {
-    "2026/2027": {
-      "1": ["GENERAL_SECONDARY", "BACCALAUREATE"],
-      "2": ["GENERAL_SECONDARY", "BACCALAUREATE"],
-      "3": ["GENERAL_SECONDARY"]
+    "version": 2,
+    "effective_from": "2026-08-01",
+    "effective_to": null,
+    "description": "Egyptian secondary education rules, configurable per academic year and track. Grade levels follow the grades.sort_order ladder: 1 = First Secondary (Grade 10), 2 = Second Secondary (Grade 11), 3 = Third Secondary (Grade 12). Pathway definitions are matched against the class pathway label, so a school controls its own grouping names without changing code.",
+    "grade_levels": {
+        "1": {
+            "code": "GRADE_10",
+            "name_ar": "الصف الأول الثانوي",
+            "name_en": "First Secondary Grade"
+        },
+        "2": {
+            "code": "GRADE_11",
+            "name_ar": "الصف الثاني الثانوي",
+            "name_en": "Second Secondary Grade"
+        },
+        "3": {
+            "code": "GRADE_12",
+            "name_ar": "الصف الثالث الثانوي",
+            "name_en": "Third Secondary Grade"
+        }
     },
-    "2027/2028": {
-      "1": ["GENERAL_SECONDARY", "BACCALAUREATE"],
-      "2": ["GENERAL_SECONDARY", "BACCALAUREATE"],
-      "3": ["GENERAL_SECONDARY", "BACCALAUREATE"]
+    "tracks": {
+        "PRIMARY": {
+            "name_ar": "المرحلة الابتدائية",
+            "name_en": "Primary Stage"
+        },
+        "PREPARATORY": {
+            "name_ar": "المرحلة الإعدادية",
+            "name_en": "Preparatory Stage"
+        },
+        "GENERAL_SECONDARY": {
+            "name_ar": "ثانوية عامة",
+            "name_en": "General Secondary"
+        },
+        "BACCALAUREATE": {
+            "name_ar": "بكالوريا",
+            "name_en": "Baccalaureate"
+        }
+    },
+    "grade_tracks": {
+        "2026/2027": {
+            "1": [
+                "GENERAL_SECONDARY",
+                "BACCALAUREATE"
+            ],
+            "2": [
+                "GENERAL_SECONDARY",
+                "BACCALAUREATE"
+            ],
+            "3": [
+                "GENERAL_SECONDARY"
+            ]
+        },
+        "2027/2028": {
+            "1": [
+                "GENERAL_SECONDARY",
+                "BACCALAUREATE"
+            ],
+            "2": [
+                "GENERAL_SECONDARY",
+                "BACCALAUREATE"
+            ],
+            "3": [
+                "GENERAL_SECONDARY",
+                "BACCALAUREATE"
+            ]
+        }
+    },
+    "default_grade_tracks": [
+        "GENERAL_SECONDARY",
+        "BACCALAUREATE"
+    ],
+    "class_prefixes": {
+        "A": 1,
+        "B": 2,
+        "C": 3
+    },
+    "pathways": {
+        "2": [
+            {
+                "code": "MED_LIFE",
+                "name_ar": "مسار الطب وعلوم الحياة",
+                "name_en": "Medicine and Life Sciences",
+                "track": "BACCALAUREATE",
+                "match": [
+                    "مسار الطب"
+                ],
+                "options_ar": [
+                    "الفيزياء",
+                    "الرياضيات"
+                ],
+                "options_en": [
+                    "Physics",
+                    "Mathematics"
+                ]
+            },
+            {
+                "code": "ENG_CS",
+                "name_ar": "مسار الهندسة وعلوم الحاسب",
+                "name_en": "Engineering and Computer Science",
+                "track": "BACCALAUREATE",
+                "match": [
+                    "مسار هندسة",
+                    "مسار الهندسة"
+                ],
+                "options_ar": [
+                    "الكيمياء",
+                    "البرمجة والذكاء الاصطناعي"
+                ],
+                "options_en": [
+                    "Chemistry",
+                    "Programming and Artificial Intelligence"
+                ]
+            },
+            {
+                "code": "BUSINESS",
+                "name_ar": "مسار الأعمال",
+                "name_en": "Business",
+                "track": "BACCALAUREATE",
+                "match": [
+                    "مسار أعمال",
+                    "مسار الأعمال"
+                ],
+                "options_ar": [
+                    "المحاسبة",
+                    "إدارة الأعمال"
+                ],
+                "options_en": [
+                    "Accounting",
+                    "Business Administration"
+                ]
+            },
+            {
+                "code": "ARTS_HUM",
+                "name_ar": "مسار الآداب والفنون",
+                "name_en": "Arts and Humanities",
+                "track": "BACCALAUREATE",
+                "match": [
+                    "مسار الآداب",
+                    "مسار الاداب"
+                ],
+                "options_ar": [
+                    "علم النفس",
+                    "اللغة الأجنبية الثانية"
+                ],
+                "options_en": [
+                    "Psychology",
+                    "Second Foreign Language"
+                ]
+            }
+        ],
+        "3": [
+            {
+                "code": "MED_LIFE_ADV",
+                "name_ar": "مسار الطب وعلوم الحياة",
+                "name_en": "Medicine and Life Sciences",
+                "track": "BACCALAUREATE",
+                "match": [
+                    "مسار الطب"
+                ],
+                "options_ar": [
+                    "الأحياء المتقدمة",
+                    "الكيمياء المتقدمة"
+                ],
+                "options_en": [
+                    "Advanced Biology",
+                    "Advanced Chemistry"
+                ]
+            },
+            {
+                "code": "ENG_CS_ADV",
+                "name_ar": "مسار الهندسة وعلوم الحاسب",
+                "name_en": "Engineering and Computer Science",
+                "track": "BACCALAUREATE",
+                "match": [
+                    "مسار هندسة",
+                    "مسار الهندسة"
+                ],
+                "options_ar": [
+                    "الرياضيات المتقدمة",
+                    "الفيزياء المتقدمة"
+                ],
+                "options_en": [
+                    "Advanced Mathematics",
+                    "Advanced Physics"
+                ]
+            },
+            {
+                "code": "BUSINESS_ADV",
+                "name_ar": "مسار الأعمال",
+                "name_en": "Business",
+                "track": "BACCALAUREATE",
+                "match": [
+                    "مسار أعمال",
+                    "مسار الأعمال"
+                ],
+                "options_ar": [
+                    "الاقتصاد المتقدم",
+                    "الرياضيات"
+                ],
+                "options_en": [
+                    "Advanced Economics",
+                    "Mathematics"
+                ]
+            },
+            {
+                "code": "ARTS_HUM_ADV",
+                "name_ar": "مسار الآداب والفنون",
+                "name_en": "Arts and Humanities",
+                "track": "BACCALAUREATE",
+                "match": [
+                    "مسار الآداب",
+                    "مسار الاداب"
+                ],
+                "options_ar": [
+                    "الجغرافيا المتقدمة",
+                    "الإحصاء"
+                ],
+                "options_en": [
+                    "Advanced Geography",
+                    "Statistics"
+                ]
+            }
+        ]
+    },
+    "eligibility": {
+        "gate_scope": "weekly_monthly_per_subject",
+        "counted_statuses": [
+            "scored"
+        ],
+        "scope_note_ar": "المادة الثامنة تنص حرفيًا على إنجاز 60% من الأداءات والتقييمات الأسبوعية والشهرية لكل مادة، ثم توزّع 100 درجة على ستة مكوّنات. لذلك يُحسب شرط الدخول من الأسبوعي والشهري، ويُعرض استكمال المكوّنات الستة بجانبه للرقابة المدرسية. يمكن للمدرسة تحويل الشرط إلى المكوّنات الستة من إعدادات السياسة لأن الصياغة تحتمل التفسيرين.",
+        "scope_note_en": "Article 8 names 'weekly and monthly performances and assessments' literally, then distributes 100 marks across six components. The first-sitting condition is therefore calculated from weekly and monthly work, with the six-component completion shown alongside for school oversight. The school may switch the gate to all six components in policy settings because the wording admits both readings."
+    },
+    "final_result": {
+        "subject_count": 6,
+        "marks_per_subject": 100,
+        "total": 600,
+        "policy_source": "Egyptian Ministerial Decree No. 150 of 2026: each subject is marked out of 100, all attempts are recorded, the highest mark in each subject counts and the final total is 600",
+        "attempt_scope": "same_year",
+        "attempt_scope_options": [
+            "same_year",
+            "all_years"
+        ],
+        "attempt_scope_note_ar": "المادة 7 تنص على حفظ جميع المحاولات واحتساب أعلى درجة في كل مادة، لكنها لا تحسم ما إذا كانت أفضل درجة من عام سابق تُحتسب في عام الإعادة. القيمة الافتراضية same_year تحتسب محاولات العام الدراسي الحالي فقط؛ ويمكن تحويلها إلى all_years عند صدور تفسير رسمي.",
+        "attempt_scope_note_en": "Article 7 preserves every attempt and counts the highest mark per subject, but it does not settle whether a best mark from an earlier year carries into a repeat year. The default same_year counts only attempts whose exam belongs to the current year; switch to all_years once an official explanation exists."
+    },
+    "attendance": {
+        "min_attendance_percent": 85,
+        "truancy_statuses": [
+            "absent"
+        ],
+        "attended_statuses": [
+            "present",
+            "late",
+            "excused"
+        ],
+        "warning": {
+            "consecutive_absences": 10,
+            "separate_absences": 20
+        },
+        "critical": {
+            "consecutive_absences": 15,
+            "separate_absences": 30
+        }
+    },
+    "year_work": {
+        "enabled_tracks": [
+            "BACCALAUREATE"
+        ],
+        "disabled_grade_levels_by_year": {
+            "2026/2027": [
+                3
+            ]
+        },
+        "completion_requirement_percent": 60,
+        "policy_source": "Egyptian Ministerial Decree No. 150 of 2026, Article 8",
+        "monthly_grouping": "calendar_month",
+        "weights": {
+            "project": 15,
+            "weekly_assessment": 20,
+            "homework_classwork": 15,
+            "behavior_attendance": 10,
+            "first_monthly_assessment": 20,
+            "second_monthly_assessment": 20
+        }
     }
-  },
-  "default_grade_tracks": ["GENERAL_SECONDARY", "BACCALAUREATE"],
-  "class_prefixes": { "A": 1, "B": 2, "C": 3 },
-  "attendance": {
-    "min_attendance_percent": 85,
-    "truancy_statuses": ["absent"],
-    "attended_statuses": ["present", "late", "excused"],
-    "warning": { "consecutive_absences": 10, "separate_absences": 20 },
-    "critical": { "consecutive_absences": 15, "separate_absences": 30 }
-  },
-  "year_work": {
-    "enabled_tracks": ["BACCALAUREATE"],
-    "disabled_grade_levels_by_year": { "2026/2027": [3] },
-    "completion_requirement_percent": 60,
-    "weights": {
-      "weekly_assessment": 40,
-      "monthly_assessment": 20,
-      "class_work": 20,
-      "homework": 20
-    }
-  }
 }

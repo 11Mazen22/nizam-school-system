@@ -91,6 +91,55 @@ try {
     $registry = new DocumentRegistry();
     $engine = new DocumentEngine();
 
+    // Executive documents read a real record by id; without one the export
+    // has nothing to prove, so the fixture creates its own inside the
+    // transaction that always rolls back.
+    $pdo->prepare(
+        'INSERT INTO executive_decisions (reference, subject, body, status, issued_on, created_at, updated_at)
+         VALUES (:ref, :subject, :body, :status, :issued, NOW(), NOW())'
+    )->execute([
+        'ref' => 'FIXTURE-DEC-1',
+        'subject' => 'قرار اختباري',
+        'body' => 'نص القرار الاختباري لفحص المخرج.',
+        'status' => 'approved',
+        'issued' => date('Y-m-d'),
+    ]);
+    $decisionId = (int) $pdo->lastInsertId();
+
+    $pdo->prepare(
+        'INSERT INTO executive_correspondence (reference, direction, subject, doc_date, status, body, created_at, updated_at)
+         VALUES (:ref, :direction, :subject, :doc_date, :status, :body, NOW(), NOW())'
+    )->execute([
+        'ref' => 'FIXTURE-COR-1',
+        'direction' => 'incoming',
+        'subject' => 'مراسلة اختبارية',
+        'doc_date' => date('Y-m-d'),
+        'status' => 'registered',
+        'body' => 'نص المراسلة الاختبارية.',
+    ]);
+    $correspondenceId = (int) $pdo->lastInsertId();
+
+    // The Baccalaureate readiness sheet is scoped to a Baccalaureate class;
+    // the ordinary class above is not one, so the fixture supplies one with a
+    // real third-year pathway and an enrolled learner.
+    // In 2026/2027 the Baccalaureate runs in the second secondary year; the
+    // grade-tracks matrix adds the third year only in 2027/2028. The fixture
+    // therefore uses grade 2, the year the policy actually enables here.
+    $grade3 = (int) $pdo->query('SELECT id FROM grades WHERE sort_order = 2 ORDER BY id LIMIT 1')->fetchColumn();
+    $pdo->exec("DELETE e FROM student_enrollments e JOIN students s ON s.id = e.student_id WHERE s.student_code = 'QA-DOC-BACC'");
+    $pdo->exec("DELETE FROM students WHERE student_code = 'QA-DOC-BACC'");
+    $pdo->exec("DELETE FROM classes WHERE name = 'QA-DOC-BACC'");
+    $pdo->exec("INSERT INTO classes (grade_id, academic_year_id, name, pathway_ar, is_active)
+                 VALUES ({$grade3}, {$yearId}, 'QA-DOC-BACC', 'مسار الطب - أحياء', 1)");
+    $bacClassId = (int) $pdo->lastInsertId();
+    $pdo->exec("INSERT INTO students (student_code, full_name, gender, date_of_birth, religion, status)
+                 VALUES ('QA-DOC-BACC', 'QA Document Baccalaureate', 'm', '2008-05-05', 'muslim', 'active')");
+    $bacStudentId = (int) $pdo->lastInsertId();
+    $pdo->exec("INSERT INTO student_enrollments (student_id, academic_year_id, grade_id, class_id, enrollment_date, status, academic_track)
+                 VALUES ({$bacStudentId}, {$yearId}, {$grade3}, {$bacClassId}, '2026-09-01', 'active', 'BACCALAUREATE')");
+    $checkClass = (int) $pdo->query('SELECT grade_id FROM classes WHERE id = ' . $bacClassId)->fetchColumn();
+    $check($checkClass === $grade3, 'The Baccalaureate fixture class sits in the year the policy enables');
+
     $params = [
         'students' => ['class_id' => $classId],
         'student' => ['id' => $studentId],
@@ -108,20 +157,35 @@ try {
         'timetable-gaps' => [],
         'timetable-covers' => ['date' => date('Y-m-d')],
         'promotion' => ['source' => (string) $yearId, 'target' => (string) $targetYearId],
+        'baccalaureate-readiness' => ['class_id' => $bacClassId],
+        'calendar' => ['sources' => 'exams,events', 'from' => date('Y-m-01'), 'to' => date('Y-m-t')],
+        'executive-decision' => ['id' => (string) $decisionId],
+        'executive-correspondence' => ['id' => (string) $correspondenceId],
+        'executive-report' => ['from' => date('Y-m-01'), 'to' => date('Y-m-t')],
     ];
+    // The registry order is the register of record; compare as sets so a
+    // newly added type fails loudly here instead of crashing mid-run.
+    $registered = $registry->keys();
+    $covered = array_keys($params);
+    sort($registered);
+    sort($covered);
+    $check($covered === $registered, 'Every registered document type has a tested real/fixture case');
 
     echo 'Registered document keys: ' . count($registry->keys()) . "\n";
-    $check(array_keys($params) === $registry->keys(), 'Every registered document type has a tested real/fixture case');
-
     foreach ($registry->keys() as $key) {
         echo "\n{$key}\n";
-        $documentParams = $params[$key];
+        $documentParams = $params[$key] ?? [];
         // ZIP is only meaningful where the document exposes a real bulk scope;
         // a single-subject report card has no collection to archive.
-        $type = $registry->make($key);
-        $formats = $type->formats();
-        if ($type->bulkScopes($documentParams) !== []) {
-            $formats[] = 'zip';
+        try {
+            $type = $registry->make($key);
+            $formats = $type->formats();
+            if ($type->bulkScopes($documentParams) !== []) {
+                $formats[] = 'zip';
+            }
+        } catch (Throwable $exception) {
+            $check(false, "{$key}: " . $exception->getMessage());
+            continue;
         }
         $formats = array_values(array_unique($formats));
         foreach ($formats as $format) {

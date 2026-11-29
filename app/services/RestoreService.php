@@ -8,6 +8,7 @@ use App\Database;
 use PDO;
 use RuntimeException;
 use Throwable;
+use ZipArchive;
 
 /**
  * Nizam -- §I.3 restore engine (§Q "RestoreService | validate, execute").
@@ -70,7 +71,7 @@ final class RestoreService
      * manifest summary so an administrator can confirm the archive before the
      * irreversible step.
      *
-     * @return array{schema_version:int,format_version:string,table_count:int,record_count:int,dialect:?string}
+     * @return array{schema_version:int,format_version:string,table_count:int,record_count:int,files_count:int,dialect:?string}
      */
     public function inspect(string $filepath): array
     {
@@ -102,6 +103,7 @@ final class RestoreService
             'format_version' => $format,
             'table_count' => (int) $tableCount,
             'record_count' => (int) $recordCount,
+            'files_count' => (int) ($verified['archive']['files_count'] ?? 0),
             'dialect' => $dialect,
         ];
     }
@@ -152,10 +154,21 @@ final class RestoreService
                 $this->runStructuralChecks($pdo);
             }
 
+            // The attachment tree is restored only after the database replay
+            // and its structural checks have succeeded: a half-restored school
+            // is worse than an untouched one. A failure here is reported as a
+            // restore failure, because rows that point at missing files are
+            // not a usable state either.
+            $filesRestored = 0;
+            if (($validated['archive']['files_count'] ?? 0) > 0) {
+                $filesRestored = $this->restoreFiles($filepath);
+            }
+
             ActivityLogger::log('backup.restore', 'backups', $preRestore['id'], 'Database restored from uploaded backup', [
                 'actor' => (string) ($_SESSION['username'] ?? ''),
                 'safety_snapshot' => $preRestore['filename'],
                 'source_file' => basename($filepath),
+                'files_restored' => $filesRestored,
                 'time' => date('Y-m-d H:i:s'),
             ]);
         } catch (Throwable $e) {
@@ -299,5 +312,73 @@ final class RestoreService
         if ($badAssignment) {
             throw new RuntimeException('structural_bad_assignment');
         }
+    }
+
+    /**
+     * Extracts the attachment tree of a backup container into the local
+     * uploads directory. Every entry is re-checked here rather than trusted
+     * from the archive: a name containing `..`, an absolute component or a
+     * NUL byte is skipped, so a crafted archive can never write outside
+     * storage/uploads. Files are written through a temporary sibling and
+     * renamed, so a failed write does not leave a truncated attachment in
+     * place of a good one.
+     *
+     * @return int number of files written
+     */
+    public function restoreFiles(string $filepath): int
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($filepath) !== true) {
+            throw new RuntimeException('restore_files_failed');
+        }
+
+        $root = BackupService::uploadsRoot();
+        $restored = 0;
+        try {
+            for ($index = 0; $index < $zip->numFiles; $index++) {
+                $name = $zip->getNameIndex($index);
+                if (!is_string($name) || !str_starts_with($name, 'files/') || str_ends_with($name, '/')) {
+                    continue;
+                }
+                $relative = str_replace('\\', '/', substr($name, strlen('files/')));
+                if ($relative === '' || str_contains($relative, '..') || str_contains($relative, "\0")) {
+                    continue;
+                }
+                $segments = explode('/', $relative);
+                foreach ($segments as $segment) {
+                    if ($segment === '' || $segment === '.' || $segment === '..') {
+                        continue 2;
+                    }
+                }
+
+                $target = $root . '/' . $relative;
+                $directory = dirname($target);
+                if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+                    throw new RuntimeException('restore_files_failed');
+                }
+
+                $bytes = $zip->getFromIndex($index);
+                if ($bytes === false) {
+                    throw new RuntimeException('restore_files_failed');
+                }
+                $temporary = $target . '.restoring';
+                if (file_put_contents($temporary, $bytes) === false) {
+                    @unlink($temporary);
+                    throw new RuntimeException('restore_files_failed');
+                }
+                if (is_file($target)) {
+                    @unlink($target);
+                }
+                if (!rename($temporary, $target)) {
+                    @unlink($temporary);
+                    throw new RuntimeException('restore_files_failed');
+                }
+                $restored++;
+            }
+        } finally {
+            $zip->close();
+        }
+
+        return $restored;
     }
 }

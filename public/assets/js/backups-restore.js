@@ -57,13 +57,15 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(function (data) {
           validated = true;
-          status(
+          var summary =
             (preflight.dataset.ready || 'Backup validated') + ' · ' +
             (data.table_count || 0) + ' ' + (preflight.dataset.tables || 'tables') + ' · ' +
             (data.record_count || 0) + ' ' + (preflight.dataset.records || 'records') + ' · ' +
-            (preflight.dataset.schema || 'schema') + ' ' + (data.schema_version || '-'),
-            true
-          );
+            (preflight.dataset.schema || 'schema') + ' ' + (data.schema_version || '-');
+          if (data.files_count > 0) {
+            summary += ' · ' + data.files_count + ' ' + (preflight.dataset.files || 'files');
+          }
+          status(summary, true);
           sync();
         })
         .catch(function (error) {

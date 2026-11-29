@@ -22,6 +22,7 @@ final class ExamService
     public function __construct(
         private readonly ExamRepository $repo = new ExamRepository(),
         private readonly AcademicCalculationService $calculator = new AcademicCalculationService(),
+        private readonly ExamRetakeService $retakes = new ExamRetakeService(),
     ) {
     }
 
@@ -51,8 +52,16 @@ final class ExamService
         ActivityLogger::log('exam.update', 'exams', $id, "Exam '{$nameEn}' updated");
     }
 
+    /**
+     * REQ-32.8: an exam that already carries marks or retake attempts is part of
+     * the record. Deleting it would take the learners' results with it, so it is
+     * refused; the exam is deactivated instead and stops being offered.
+     */
     public function deleteExam(int $id): void
     {
+        if ($this->repo->hasRecordedResults($id)) {
+            throw new RuntimeException('has_results');
+        }
         $this->repo->delete($id);
         ActivityLogger::log('exam.delete', 'exams', $id, null);
     }
@@ -63,7 +72,7 @@ final class ExamService
      * Bulk-save scores for an exam+class from the grade-entry form.
      * $scores = [ studentId => ['subject_id' => int, 'score' => float|null, 'notes' => string|null] ]
      */
-    public function saveScores(int $examId, int $classId, array $scores, ?int $userId): void
+    public function saveScores(int $examId, int $classId, array $scores, ?int $userId, ?string $reason = null): void
     {
         $exam = $this->repo->find($examId);
         if ($exam === null) {
@@ -106,21 +115,55 @@ final class ExamService
             $validated[] = [(int) $studentId, $subjectId, $score, $notes];
         }
 
-        $pdo = Database::connection();
-        $pdo->beginTransaction();
-        try {
+        // A change to an already recorded sitting is a correction: it needs a
+        // reason and leaves its own record. The comparison is against the first
+        // sitting (base_score), never against a retake-selected result, so a
+        // retake can never make the sheet's own mark look changed.
+        $existing = $this->repo->currentBaseScores($examId);
+        $changes = [];
+        foreach ($validated as [$studentId, $subjectId, $score, $notes]) {
+            $key = $studentId . ':' . $subjectId;
+            if (!array_key_exists($key, $existing)) {
+                continue;
+            }
+            $old = $existing[$key];
+            $changed = $old === null
+                ? $score !== null
+                : ($score === null || abs($old - $score) > 0.001);
+            if ($changed) {
+                $changes[] = [$studentId, $subjectId, $old, $score];
+            }
+        }
+
+        $reason = $reason === null ? '' : trim($reason);
+        if ($changes !== [] && mb_strlen($reason) < 5) {
+            throw new RuntimeException('correction_reason_required');
+        }
+        if (mb_strlen($reason) > 500) {
+            throw new RuntimeException('correction_reason_required');
+        }
+
+        DbTransaction::run(function () use ($validated, $changes, $examId, $classId, $userId, $reason): void {
             foreach ($validated as [$studentId, $subjectId, $score, $notes]) {
                 $this->repo->upsertScore($examId, $studentId, $subjectId, $score, $notes, $userId);
+                // The sheet records the first sitting. A retake selected a
+                // different effective result, so recompute it from the evidence
+                // rather than letting the typed value overwrite it.
+                $this->repo->setBaseScore($examId, $studentId, $subjectId, $score);
+                $this->retakes->recompute($examId, $studentId, $subjectId, $userId);
+            }
+            foreach ($changes as [$studentId, $subjectId, $old, $score]) {
+                $this->repo->logCorrection($examId, $studentId, $subjectId, $old, $score, $reason, $userId);
             }
             ActivityLogger::log('exam.scores_saved', 'exams', $examId,
                 sprintf('Scores saved for exam #%d, class #%d', $examId, $classId));
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
-        }
+        });
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function corrections(int $examId, ?int $studentId = null): array
+    {
+        return $this->repo->correctionsFor($examId, $studentId);
     }
 
     // ── Reporting ────────────────────────────────────────────────────────────

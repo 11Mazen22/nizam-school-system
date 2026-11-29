@@ -314,14 +314,24 @@ final class SetupController extends Controller
         // Check ground truth: do ANY users exist?
         $pdo = Database::connection();
         $userCount = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
-        
+
+        // A code pasted on /recover is carried here in the session (never in
+        // the URL) so the person does not have to type it twice.
+        $prefill = strtoupper((string) preg_replace(
+            '/[^A-Za-z0-9]/',
+            '',
+            (string) ($_SESSION['recovery_operator_prefill'] ?? '')
+        ));
+        unset($_SESSION['recovery_operator_prefill']);
+
         if ($userCount > 0) {
             $recoveryStatus = RecoveryTokenService::pendingStatus();
             $this->view('setup/recover-admin-token', [
                 'error' => null,
                 'recoveryStatus' => $recoveryStatus['status'],
                 'tokenExpiresAt' => $recoveryStatus['expires_at'] ?? null,
-                'oldToken' => '',
+                'oldToken' => $prefill,
+                'operatorPrefilled' => $prefill !== '',
             ]);
             return;
         }
@@ -354,16 +364,9 @@ final class SetupController extends Controller
             $this->recoverTokenError(__('validation.required'), $token);
             return;
         }
-        if (strlen($password) < 8) {
-            $this->recoverTokenError(__('validation.password_length'), $token);
-            return;
-        }
-        if (strlen($password) > 128) {
-            $this->recoverTokenError(__('validation.password_too_long'), $token);
-            return;
-        }
-        if ($password !== $confirm) {
-            $this->recoverTokenError(__('validation.password_mismatch'), $token);
+        $policyError = \App\Services\PasswordPolicyService::validate($password, $confirm);
+        if ($policyError !== null) {
+            $this->recoverTokenError(\App\Services\PasswordPolicyService::message($policyError), $token);
             return;
         }
 

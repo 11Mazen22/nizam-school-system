@@ -50,6 +50,25 @@ final class ScheduledController extends Controller
     }
 
     /**
+     * Send Executive Office due-soon and overdue reminders. Idempotent: each
+     * task/threshold is recorded in executive_reminders, so a repeated or
+     * overlapping run does not send duplicates.
+     */
+    public function executiveReminders(Request $request): void
+    {
+        if (!$this->authenticate($request)) {
+            $this->jsonResponse(['error' => 'Unauthorized'], 401);
+            return;
+        }
+        $sent = (new \App\Services\ExecutiveService())->runReminders();
+        $this->jsonResponse([
+            'success' => true,
+            'reminders_sent' => $sent,
+            'time' => date('Y-m-d H:i:s'),
+        ]);
+    }
+
+    /**
      * Run daily birthday checks and notifications
      * Called by: GitHub Actions (daily at 08:00)
      */

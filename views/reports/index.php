@@ -10,10 +10,11 @@ ob_start(); ?>
 $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';
 
-$reportIcons = ['religion' => 'pie-chart', 'class-list' => 'clipboard-list', 'density' => 'grid', 'teachers-by-subject' => 'book', 'workload' => 'bar-chart', 'shortage' => 'alert-triangle'];
+$reportIcons = ['religion' => 'pie-chart', 'class-list' => 'clipboard-list', 'density' => 'grid', 'teachers-by-subject' => 'book', 'workload' => 'bar-chart', 'shortage' => 'alert-triangle', 'weekly-assessments' => 'clipboard-check'];
 $groups = [
     'reports.category_students' => ['religion', 'class-list', 'density'],
     'reports.category_staff' => ['teachers-by-subject', 'workload', 'shortage'],
+    'reports.category_academic' => ['weekly-assessments'],
 ];
 ?>
 

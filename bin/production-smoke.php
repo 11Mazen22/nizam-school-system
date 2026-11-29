@@ -22,6 +22,7 @@ use App\Repositories\ModuleRepository;
 use App\Repositories\TransportRepository;
 use App\Services\BackupService;
 use App\Services\DashboardStatsService;
+use App\Services\SchemaContractService;
 
 try {
     $pdo = Database::connection();
@@ -32,10 +33,9 @@ try {
         throw new RuntimeException('unexpected runtime database role');
     }
 
-    $migrationCount = (int) $pdo->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
-    $expectedMigrations = count(glob(dirname(__DIR__) . '/database/migrations-pg/*.sql') ?: []);
-    if ($migrationCount !== $expectedMigrations) {
-        throw new RuntimeException("migration count mismatch ({$migrationCount}/{$expectedMigrations})");
+    $schemaErrors = SchemaContractService::liveErrors($pdo, dirname(__DIR__));
+    if ($schemaErrors !== []) {
+        throw new RuntimeException('schema contract: ' . implode('; ', array_slice($schemaErrors, 0, 5)));
     }
 
     // Simulate an administrator's read permissions so DashboardStatsService

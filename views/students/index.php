@@ -11,6 +11,7 @@ ob_start(); ?>
       <?php if ($canCreate): ?><a class="btn btn-outline-secondary" href="/students/import/roster"><?= icon('file-text') ?><?= e(__('roster.short')) ?></a><button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#importModal"><?= icon('upload') ?><span><?= e(__('app.import')) ?></span></button><?php endif; ?>
       <?php if (hasPermission('students.edit')): ?><a class="btn btn-outline-secondary" href="/students/export/enrichment"><?= icon('download') ?><?= e(__('students.enrichment_template')) ?></a><?php endif; ?>
       <?php if (hasPermission('students.promote')): ?><a href="/students/promotion" class="btn btn-outline-primary"><?= icon('trending-up') ?><span><?= e(__('promotion.title')) ?></span></a><?php endif; ?>
+      <a href="/students/exits" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"><?= icon('logout') ?><span><?= e(__('students.exits_title')) ?></span></a>
       <?php if ($canCreate): ?><a href="/students/create" class="btn btn-primary"><?= icon('plus') ?><span><?= e(__('students.add')) ?></span></a><?php endif; ?>
 <?php
 // The register exports exactly the filters currently applied on screen.

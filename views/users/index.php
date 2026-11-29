@@ -1,5 +1,8 @@
 <?php
 /** @var array $users @var array $roles */
+$recoveryStatuses ??= [];
+$recoveryAvailable ??= false;
+$siteCode ??= '';
 $pageTitle = __('users.title');
 $activeNav = 'users';
 $pageScripts = ['/assets/js/users.js'];
@@ -83,6 +86,7 @@ use App\Middleware\CsrfMiddleware;
                   <th><?= e(__('users.role')) ?></th>
                   <th><?= e(__('users.last_login')) ?></th>
                   <th><?= e(__('academic_years.status')) ?></th>
+                  <th><?= e(__('users.recovery_status')) ?></th>
                   <th class="text-end n-stack-hide"><?= e(__('common.actions')) ?></th>
                 </tr>
               </thead>
@@ -99,7 +103,7 @@ use App\Middleware\CsrfMiddleware;
                       </div>
                     </td>
                     <td data-label="<?= e(__('users.email')) ?>" class="text-muted small">
-                      <?= e($user['email'] ?? '—') ?>
+                      <?= e($user['email'] ?? 'â€”') ?>
                     </td>
                     <td data-label="<?= e(__('users.role')) ?>">
                       <?= e(currentLocale() === 'ar' ? $user['role_name_ar'] : $user['role_name_en']) ?>
@@ -114,6 +118,16 @@ use App\Middleware\CsrfMiddleware;
                         <span class="badge text-bg-secondary"><?= e(__('common.status_archived')) ?></span>
                       <?php endif; ?>
                     </td>
+                    <td data-label="<?= e(__('users.recovery_status')) ?>">
+                      <?php $card = $recoveryStatuses[(int) $user['id']] ?? null; ?>
+                      <?php if (!$recoveryAvailable): ?>
+                        <span class="badge text-bg-warning" title="<?= e(__('users.error.recovery_unavailable')) ?>"><?= e(__('users.card_unavailable')) ?></span>
+                      <?php elseif ($card !== null): ?>
+                        <span class="badge text-bg-success" dir="ltr"><?= e($card['key_prefix']) ?></span>
+                      <?php else: ?>
+                        <span class="badge text-bg-light text-muted"><?= e(__('users.card_none')) ?></span>
+                      <?php endif; ?>
+                    </td>
                     <td class="text-end text-nowrap" data-label="<?= e(__('common.actions')) ?>">
                       <button type="button" class="btn btn-sm btn-outline-secondary"
                          data-user-edit
@@ -121,29 +135,79 @@ use App\Middleware\CsrfMiddleware;
                          data-user-username="<?= e($user['username']) ?>"
                          data-user-full-name="<?= e($user['full_name']) ?>"
                          data-user-email="<?= e($user['email'] ?? '') ?>"
-                         data-user-role="<?= e($user['role_code']) ?>">
+                         data-user-role="<?= e($user['role_code']) ?>"
+                         aria-label="<?= e(__('common.edit') . ' â€” ' . $user['username']) ?>"
+                         title="<?= e(__('common.edit')) ?>">
                         <?= icon('edit') ?>
-                        <span class="d-none d-lg-inline ms-1"><?= e(__('common.edit')) ?></span>
+                        <span class="d-none d-xxl-inline ms-1"><?= e(__('common.edit')) ?></span>
                       </button>
                       <?php if ((int) $user['is_active'] === 1): ?>
                         <form method="post" action="/users/<?= (int) $user['id'] ?>/archive" class="d-inline"
                               data-confirm="<?= e(__('common.confirm_archive')) ?>">
                           <?= CsrfMiddleware::field() ?>
-                          <button type="submit" class="btn btn-sm btn-outline-danger">
+                          <button type="submit" class="btn btn-sm btn-outline-danger"
+                                  aria-label="<?= e(__('common.archive') . ' â€” ' . $user['username']) ?>"
+                                  title="<?= e(__('common.archive')) ?>">
                             <?= icon('archive') ?>
-                            <span class="d-none d-lg-inline ms-1"><?= e(__('common.archive')) ?></span>
+                            <span class="d-none d-xxl-inline ms-1"><?= e(__('common.archive')) ?></span>
                           </button>
                         </form>
                       <?php else: ?>
                         <form method="post" action="/users/<?= (int) $user['id'] ?>/restore" class="d-inline"
                               data-confirm="<?= e(__('common.confirm_restore')) ?>">
                           <?= CsrfMiddleware::field() ?>
-                          <button type="submit" class="btn btn-sm btn-outline-success">
+                          <button type="submit" class="btn btn-sm btn-outline-success"
+                                  aria-label="<?= e(__('common.restore') . ' â€” ' . $user['username']) ?>"
+                                  title="<?= e(__('common.restore')) ?>">
                             <?= icon('unarchive') ?>
-                            <span class="d-none d-lg-inline ms-1"><?= e(__('common.restore')) ?></span>
+                            <span class="d-none d-xxl-inline ms-1"><?= e(__('common.restore')) ?></span>
                           </button>
                         </form>
                       <?php endif; ?>
+                      <div class="dropdown d-inline-block">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown"
+                                data-bs-boundary="viewport" aria-expanded="false"
+                                aria-label="<?= e(__('users.security_actions')) ?>">
+                          <?= icon('shield') ?>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                          <li><h6 class="dropdown-header"><?= e(__('users.security_actions')) ?></h6></li>
+                          <li>
+                            <form method="post" action="/users/<?= (int) $user['id'] ?>/reset-password"
+                                  data-confirm="<?= e(__('users.confirm_reset_password')) ?>">
+                              <?= CsrfMiddleware::field() ?>
+                              <button type="submit" class="dropdown-item d-flex align-items-center gap-2">
+                                <?= icon('refresh', 'n-icon-sm') ?>
+                                <span><?= e(__('users.reset_password')) ?></span>
+                              </button>
+                            </form>
+                          </li>
+                          <?php if ($recoveryAvailable): ?>
+                            <li>
+                              <form method="post" action="/users/<?= (int) $user['id'] ?>/recovery-card"
+                                    data-confirm="<?= e($card !== null ? __('users.confirm_replace_card') : __('users.confirm_issue_card')) ?>">
+                                <?= CsrfMiddleware::field() ?>
+                                <button type="submit" class="dropdown-item d-flex align-items-center gap-2">
+                                  <?= icon('shield-check', 'n-icon-sm') ?>
+                                  <span><?= e($card !== null ? __('users.replace_card') : __('users.issue_card')) ?></span>
+                                </button>
+                              </form>
+                            </li>
+                            <?php if ($card !== null): ?>
+                              <li>
+                                <form method="post" action="/users/<?= (int) $user['id'] ?>/recovery-card/revoke"
+                                      data-confirm="<?= e(__('users.confirm_revoke_card')) ?>">
+                                  <?= CsrfMiddleware::field() ?>
+                                  <button type="submit" class="dropdown-item d-flex align-items-center gap-2 text-danger">
+                                    <?= icon('x-circle', 'n-icon-sm') ?>
+                                    <span><?= e(__('users.revoke_card')) ?></span>
+                                  </button>
+                                </form>
+                              </li>
+                            <?php endif; ?>
+                          <?php endif; ?>
+                        </ul>
+                      </div>
                     </td>
                   </tr>
                 <?php endforeach; ?>

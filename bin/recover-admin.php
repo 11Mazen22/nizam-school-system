@@ -23,6 +23,7 @@ if (PHP_SAPI !== 'cli') {
 
 require dirname(__DIR__) . '/app/bootstrap.php';
 
+use App\Services\RecoverySettingsService;
 use App\Services\RecoveryTokenService;
 
 /** Prevent stored names from emitting terminal control sequences. */
@@ -154,14 +155,40 @@ try {
 
     $minutes = (int) (RecoveryTokenService::TTL_SECONDS / 60);
 
+    // A recovery code is written to one database. If the operator is looking
+    // at a different installation (a copy, a staging tree, an older packaged
+    // build), the page will say "no active code" and the two will disagree.
+    // Printing the exact target and the site code the page shows makes that
+    // mismatch visible before anyone starts typing a password.
+    $databaseLine = 'unknown';
+    $siteCode = '';
+    try {
+        $databaseConfig = require dataPath() . '/config/config.php';
+        if (is_array($databaseConfig)) {
+            $databaseLine = sprintf(
+                '%s://%s:%d/%s',
+                (string) ($databaseConfig['driver'] ?? 'mysql'),
+                (string) ($databaseConfig['host'] ?? '127.0.0.1'),
+                (int) ($databaseConfig['port'] ?? 3306),
+                (string) ($databaseConfig['database'] ?? '')
+            );
+        }
+        $siteCode = RecoverySettingsService::siteCode();
+    } catch (Throwable) {
+        // The code itself is already issued; this context is best effort.
+    }
+
     fwrite(STDOUT, "\n============================================================\n");
     fwrite(STDOUT, "Administrator access recovery\n");
     fwrite(STDOUT, "============================================================\n");
-    fwrite(STDOUT, 'Account:  ' . terminalText($issued['full_name']) . "\n");
-    fwrite(STDOUT, 'Username: ' . terminalText($issued['username']) . "\n");
-    fwrite(STDOUT, "Code:     {$issued['token']}\n");
+    fwrite(STDOUT, 'Account:   ' . terminalText($issued['full_name']) . "\n");
+    fwrite(STDOUT, 'Username:  ' . terminalText($issued['username']) . "\n");
+    fwrite(STDOUT, 'Code:      ' . $issued['token'] . "\n");
+    fwrite(STDOUT, 'Database:  ' . $databaseLine . "\n");
+    fwrite(STDOUT, 'Site code: ' . ($siteCode !== '' ? $siteCode : '(not set in Settings > Security)') . "\n");
     fwrite(STDOUT, "\nValid for {$minutes} minutes and usable once.\n");
     fwrite(STDOUT, "Open /setup/recover-admin, paste the code, and set a new password.\n");
+    fwrite(STDOUT, "The page must show the same site code above, or it is reading a different database.\n");
     fwrite(STDOUT, "The sign-in page will remember and show the username after reset.\n");
     exit(0);
 } catch (Throwable $e) {

@@ -186,6 +186,10 @@ final class LibraryRepository
             );
             $up->execute(['id' => $borrow['book_id']]);
 
+            // The returned copy goes to the head of the reservation queue, if
+            // anybody is waiting for this title.
+            $this->promoteNext((int) $borrow['book_id'], $pdo);
+
             if ($ownsTransaction) {
                 $pdo->commit();
             }
@@ -195,5 +199,284 @@ final class LibraryRepository
             }
             throw $e;
         }
+    }
+
+    // ------------------------------------------------------------ reservations
+
+    /**
+     * Every reservation with the names needed to read it, plus its place in the
+     * queue. A ready reservation is at the front of that book's queue.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function allReservations(?string $status = null): array
+    {
+        $sql = 'SELECT r.*, bk.title AS book_title, bk.author AS book_author,
+                       s.full_name AS student_name, s.student_code,
+                       t.full_name AS teacher_name, t.teacher_code,
+                       (SELECT COUNT(*) FROM library_reservations q
+                         WHERE q.book_id = r.book_id
+                           AND q.status IN (\'waiting\', \'ready\')
+                           AND (q.reserved_at < r.reserved_at
+                                OR (q.reserved_at = r.reserved_at AND q.id < r.id))) + 1 AS queue_position
+                FROM library_reservations r
+                JOIN library_books bk ON bk.id = r.book_id
+                LEFT JOIN students s ON s.id = r.student_id
+                LEFT JOIN teachers t ON t.id = r.teacher_id';
+        $params = [];
+        if ($status !== null) {
+            $sql .= ' WHERE r.status = :status';
+            $params['status'] = $status;
+        }
+        $sql .= ' ORDER BY FIELD(r.status, \'ready\', \'waiting\', \'fulfilled\', \'cancelled\'),
+                           r.reserved_at ASC, r.id ASC';
+
+        $stmt = Database::connection()->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function findReservation(int $id): ?array
+    {
+        $stmt = Database::connection()->prepare('SELECT * FROM library_reservations WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function borrowerExists(string $type, int $id): bool
+    {
+        $table = $type === 'teacher' ? 'teachers' : 'students';
+        $stmt = Database::connection()->prepare('SELECT 1 FROM ' . $table . ' WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /** The id of an active (waiting or ready) reservation for the same person and title. */
+    public function activeReservationId(int $bookId, string $borrowerType, ?int $studentId, ?int $teacherId): ?int
+    {
+        $sql = 'SELECT id FROM library_reservations
+                 WHERE book_id = :book AND borrower_type = :type AND status IN (\'waiting\', \'ready\')';
+        $params = ['book' => $bookId, 'type' => $borrowerType];
+        if ($borrowerType === 'teacher') {
+            $sql .= ' AND teacher_id = :teacher';
+            $params['teacher'] = $teacherId;
+        } else {
+            $sql .= ' AND student_id = :student';
+            $params['student'] = $studentId;
+        }
+        $sql .= ' LIMIT 1';
+
+        $stmt = Database::connection()->prepare($sql);
+        $stmt->execute($params);
+        $id = $stmt->fetchColumn();
+
+        return $id === false ? null : (int) $id;
+    }
+
+    /**
+     * Records a reservation. If a copy is free right now it is held immediately
+     * (status ready) and removed from the lendable stock; otherwise the
+     * reservation waits its turn. Locking the book row makes two simultaneous
+     * reservations for the last copy produce one hold and one waiter.
+     *
+     * @throws \RuntimeException book_not_found
+     */
+    public function recordReservation(int $bookId, string $borrowerType, ?int $studentId, ?int $teacherId, ?string $note, string $at): int
+    {
+        $pdo = Database::connection();
+        $ownsTransaction = !$pdo->inTransaction();
+        if ($ownsTransaction) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            $lock = $pdo->prepare('SELECT id, available_copies FROM library_books WHERE id = :id FOR UPDATE');
+            $lock->execute(['id' => $bookId]);
+            $book = $lock->fetch();
+            if ($book === false) {
+                throw new \RuntimeException('book_not_found');
+            }
+
+            $ready = (int) $book['available_copies'] > 0;
+            $id = Database::insert(
+                $pdo,
+                'INSERT INTO library_reservations (
+                    book_id, borrower_type, student_id, teacher_id, reserved_at, status, ready_at, note
+                 ) VALUES (
+                    :book, :type, :student, :teacher, :at, :status, :ready_at, :note
+                 )',
+                [
+                    'book' => $bookId,
+                    'type' => $borrowerType,
+                    'student' => $borrowerType === 'student' ? $studentId : null,
+                    'teacher' => $borrowerType === 'teacher' ? $teacherId : null,
+                    'at' => $at,
+                    'status' => $ready ? 'ready' : 'waiting',
+                    'ready_at' => $ready ? $at : null,
+                    'note' => $note,
+                ]
+            );
+
+            if ($ready) {
+                $pdo->prepare('UPDATE library_books SET available_copies = available_copies - 1 WHERE id = :id AND available_copies > 0')
+                    ->execute(['id' => $bookId]);
+            }
+
+            if ($ownsTransaction) {
+                $pdo->commit();
+            }
+
+            return $id;
+        } catch (\Throwable $e) {
+            if ($ownsTransaction && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Cancels a waiting or ready reservation. A ready one returns its held copy
+     * to the shelf, and that copy then goes to the next person waiting.
+     *
+     * @throws \RuntimeException reservation_not_found|reservation_already_closed
+     */
+    public function cancelReservation(int $id, string $at): void
+    {
+        $pdo = Database::connection();
+        $ownsTransaction = !$pdo->inTransaction();
+        if ($ownsTransaction) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            $stmt = $pdo->prepare('SELECT * FROM library_reservations WHERE id = :id FOR UPDATE');
+            $stmt->execute(['id' => $id]);
+            $reservation = $stmt->fetch();
+            if ($reservation === false) {
+                throw new \RuntimeException('reservation_not_found');
+            }
+            if (!in_array((string) $reservation['status'], ['waiting', 'ready'], true)) {
+                throw new \RuntimeException('reservation_already_closed');
+            }
+
+            $pdo->prepare('UPDATE library_reservations SET status = \'cancelled\', cancelled_at = :at WHERE id = :id')
+                ->execute(['at' => $at, 'id' => $id]);
+
+            if ((string) $reservation['status'] === 'ready') {
+                $pdo->prepare('UPDATE library_books SET available_copies = available_copies + 1 WHERE id = :id AND available_copies < total_copies')
+                    ->execute(['id' => $reservation['book_id']]);
+                $this->promoteNext((int) $reservation['book_id'], $pdo);
+            }
+
+            if ($ownsTransaction) {
+                $pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($ownsTransaction && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Turns a ready reservation into a real loan. The copy was already removed
+     * from the lendable stock when it was held, so this inserts the loan without
+     * touching the count again; `library_borrows` stays the single record of
+     * what a borrower actually has.
+     *
+     * @throws \RuntimeException reservation_not_found|reservation_not_ready
+     */
+    public function fulfilReservation(int $id, string $dueDate, string $at): int
+    {
+        $pdo = Database::connection();
+        $ownsTransaction = !$pdo->inTransaction();
+        if ($ownsTransaction) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            $stmt = $pdo->prepare('SELECT * FROM library_reservations WHERE id = :id FOR UPDATE');
+            $stmt->execute(['id' => $id]);
+            $reservation = $stmt->fetch();
+            if ($reservation === false) {
+                throw new \RuntimeException('reservation_not_found');
+            }
+            if ((string) $reservation['status'] !== 'ready') {
+                throw new \RuntimeException('reservation_not_ready');
+            }
+
+            $borrowId = Database::insert(
+                $pdo,
+                'INSERT INTO library_borrows (
+                    book_id, borrower_type, student_id, teacher_id, borrow_date, due_date, status, created_at
+                 ) VALUES (
+                    :book, :type, :student, :teacher, :today, :due, :status, :now
+                 )',
+                [
+                    'book' => $reservation['book_id'],
+                    'type' => $reservation['borrower_type'],
+                    'student' => $reservation['student_id'],
+                    'teacher' => $reservation['teacher_id'],
+                    'today' => substr($at, 0, 10),
+                    'due' => $dueDate,
+                    'status' => 'borrowed',
+                    'now' => $at,
+                ]
+            );
+
+            $pdo->prepare(
+                'UPDATE library_reservations
+                    SET status = \'fulfilled\', fulfilled_at = :at, fulfilled_borrow_id = :borrow
+                  WHERE id = :id'
+            )->execute(['at' => $at, 'borrow' => $borrowId, 'id' => $id]);
+
+            if ($ownsTransaction) {
+                $pdo->commit();
+            }
+
+            return $borrowId;
+        } catch (\Throwable $e) {
+            if ($ownsTransaction && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Gives a free copy to the earliest waiter for this title. Called after a
+     * return or after a held copy is released. The book row is locked by the
+     * caller's transaction, and the copy predicate keeps the stock honest.
+     */
+    private function promoteNext(int $bookId, \PDO $pdo): void
+    {
+        $available = $pdo->prepare('SELECT available_copies FROM library_books WHERE id = :id');
+        $available->execute(['id' => $bookId]);
+        if ((int) $available->fetchColumn() < 1) {
+            return;
+        }
+
+        $next = $pdo->prepare(
+            'SELECT id FROM library_reservations
+              WHERE book_id = :book AND status = \'waiting\'
+              ORDER BY reserved_at ASC, id ASC
+              LIMIT 1 FOR UPDATE'
+        );
+        $next->execute(['book' => $bookId]);
+        $reservationId = $next->fetchColumn();
+        if ($reservationId === false) {
+            return;
+        }
+
+        $pdo->prepare('UPDATE library_reservations SET status = \'ready\', ready_at = :at WHERE id = :id')
+            ->execute(['at' => date('Y-m-d H:i:s'), 'id' => $reservationId]);
+        $pdo->prepare('UPDATE library_books SET available_copies = available_copies - 1 WHERE id = :id AND available_copies > 0')
+            ->execute(['id' => $bookId]);
     }
 }

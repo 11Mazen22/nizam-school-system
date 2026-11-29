@@ -1,0 +1,755 @@
+/* Executive Office -- calendar, activity timeline and print layout.
+   Deliberately small: all cards, tables, forms, badges and empty states use
+   the platform's existing design-system components. */
+
+.n-context-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.n-exec-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--bs-border-color);
+  border-radius: .75rem;
+  overflow: hidden;
+  background: var(--bs-body-bg);
+}
+
+.n-exec-calendar-head {
+  padding: .55rem .5rem;
+  font-size: .78rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--bs-secondary-color);
+  background: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.n-exec-calendar-cell {
+  min-height: 112px;
+  padding: .4rem;
+  border-inline-end: 1px solid var(--bs-border-color);
+  border-bottom: 1px solid var(--bs-border-color);
+  overflow: hidden;
+}
+
+.n-exec-calendar-cell:nth-child(7n) {
+  border-inline-end: 0;
+}
+
+.n-exec-calendar-cell.is-empty {
+  background: var(--bs-tertiary-bg);
+}
+
+.n-exec-calendar-cell.is-today {
+  background: rgba(var(--bs-primary-rgb), .06);
+  box-shadow: inset 0 0 0 2px rgba(var(--bs-primary-rgb), .35);
+}
+
+.n-exec-calendar-day {
+  display: flex;
+  justify-content: flex-end;
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--bs-secondary-color);
+  margin-bottom: .25rem;
+}
+
+.n-exec-event {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  margin-bottom: .2rem;
+  padding: .15rem .3rem;
+  border-radius: .3rem;
+  font-size: .72rem;
+  line-height: 1.3;
+  text-decoration: none;
+  color: var(--bs-body-color);
+  background: var(--bs-tertiary-bg);
+  border-inline-start: 3px solid var(--bs-secondary);
+}
+
+.n-exec-event svg {
+  width: .85rem;
+  height: .85rem;
+  flex: 0 0 auto;
+}
+
+.n-exec-event span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.n-exec-event-meeting { border-inline-start-color: var(--bs-primary); }
+.n-exec-event-task { border-inline-start-color: var(--bs-warning); }
+.n-exec-event-decision { border-inline-start-color: var(--bs-success); }
+.n-exec-event-request { border-inline-start-color: var(--bs-info); }
+
+.n-exec-legend {
+  display: inline-block;
+  width: .7rem;
+  height: .7rem;
+  border-radius: .15rem;
+  background: var(--bs-secondary);
+}
+
+.n-activity-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.n-activity-timeline > li {
+  position: relative;
+  display: flex;
+  gap: .65rem;
+  padding: 0 0 1rem 0;
+}
+
+.n-activity-timeline > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .3rem;
+  top: .9rem;
+  bottom: 0;
+  width: 1px;
+  background: var(--bs-border-color);
+}
+
+.n-activity-dot {
+  flex: 0 0 auto;
+  width: .65rem;
+  height: .65rem;
+  margin-top: .35rem;
+  border-radius: 50%;
+  background: var(--bs-primary);
+  box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), .12);
+}
+
+@media (max-width: 767.98px) {
+  .n-exec-calendar-cell {
+    min-height: 74px;
+    padding: .25rem;
+  }
+
+  .n-exec-event span {
+    display: none;
+  }
+
+  .n-exec-event {
+    justify-content: center;
+  }
+}
+
+/* Executive navigation is deliberately two-level: five stable work areas,
+   then only the screens in the active area. This keeps fifteen capabilities
+   discoverable without presenting them as one unstructured wall. */
+.n-exec-subnav {
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .85rem;
+  background: var(--bs-body-bg);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.n-exec-nav-groups,
+.n-exec-subnav-track {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.n-exec-nav-groups {
+  padding: .45rem;
+  background: linear-gradient(180deg, #fff, var(--bs-tertiary-bg));
+}
+
+.n-exec-subnav-track {
+  flex: 1 1 auto;
+  padding: .35rem;
+}
+
+.n-exec-nav-groups::-webkit-scrollbar,
+.n-exec-subnav-track::-webkit-scrollbar {
+  height: 6px;
+}
+
+.n-exec-nav-groups::-webkit-scrollbar-thumb,
+.n-exec-subnav-track::-webkit-scrollbar-thumb {
+  background: var(--bs-border-color);
+  border-radius: 999px;
+}
+
+.n-exec-group {
+  flex: 1 1 0;
+  min-width: max-content;
+  min-height: 42px;
+  padding: .5rem .75rem;
+  border: 1px solid transparent;
+  border-radius: .65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  color: var(--bs-secondary-color);
+  font-size: .8rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.n-exec-group:hover,
+.n-exec-group:focus-visible { color: var(--bs-body-color); background: #fff; border-color: var(--bs-border-color); }
+.n-exec-group.active { color: var(--bs-primary); background: #fff; border-color: rgba(var(--bs-primary-rgb), .24); box-shadow: 0 2px 7px rgba(15, 23, 42, .06); }
+.n-exec-group svg { width: 1rem; height: 1rem; }
+.n-exec-group:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+
+.n-exec-context-row {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--bs-border-color);
+  background: #fff;
+}
+.n-exec-context-label {
+  flex: 0 0 auto;
+  margin-inline-start: .7rem;
+  padding-inline-end: .7rem;
+  border-inline-end: 1px solid var(--bs-border-color);
+  color: var(--bs-secondary-color);
+  font-size: .67rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.n-exec-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 40px;
+  padding: .45rem .7rem;
+  border-radius: .6rem;
+  color: var(--bs-secondary-color);
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.n-exec-tab svg {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+}
+
+.n-exec-tab:hover,
+.n-exec-tab:focus-visible {
+  color: var(--bs-body-color);
+  background: var(--bs-tertiary-bg);
+}
+
+.n-exec-tab.active {
+  color: #fff;
+  background: var(--bs-primary);
+}
+
+.n-exec-tab:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+.n-exec-authority-card {
+  border-inline-start: 4px solid var(--bs-success);
+}
+
+@media (max-width: 575.98px) {
+  .n-exec-subnav {
+    margin-inline: -.25rem;
+    border-radius: .65rem;
+  }
+  .n-exec-nav-groups { padding: .3rem; }
+  .n-exec-group {
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: .42rem .6rem;
+    font-size: .74rem;
+  }
+  .n-exec-context-row { display: block; }
+  .n-exec-context-label {
+    display: block;
+    margin: 0;
+    padding: .35rem .6rem 0;
+    border: 0;
+  }
+
+  .n-exec-tab {
+    min-height: 38px;
+    padding: .4rem .55rem;
+    font-size: .78rem;
+  }
+
+  .n-exec-tab svg {
+    width: .9rem;
+    height: .9rem;
+  }
+}
+
+/* Organisation chart: departments nested by parent, people inside them.
+   Drawn with nested lists and CSS only -- no JavaScript, no canvas, so it
+   prints and renders identically in both directions. */
+.n-org-chart {
+  overflow-x: auto;
+  padding-bottom: .5rem;
+  scrollbar-width: thin;
+}
+
+.n-org-tree,
+.n-org-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.n-org-tree {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  min-width: min-content;
+}
+
+.n-org-node {
+  min-width: 0;
+}
+
+.n-org-card {
+  min-width: 15rem;
+  max-width: 24rem;
+  padding: .6rem .75rem;
+  border: 1px solid var(--bs-border-color);
+  border-inline-start: 3px solid var(--bs-primary);
+  border-radius: .65rem;
+  background: var(--bs-body-bg);
+}
+
+.n-org-card.is-inactive {
+  border-inline-start-color: var(--bs-secondary);
+  background: var(--bs-tertiary-bg);
+}
+
+.n-org-card-head {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .875rem;
+}
+
+.n-org-card-head svg {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  color: var(--bs-primary);
+}
+
+.n-org-name {
+  font-weight: 600;
+}
+
+.n-org-meta {
+  margin: .35rem 0 0;
+  font-size: .78rem;
+  color: var(--bs-secondary-color);
+}
+
+.n-org-people {
+  list-style: none;
+  margin: .45rem 0 0;
+  padding: 0;
+}
+
+.n-org-people > li {
+  display: flex;
+  align-items: baseline;
+  gap: .35rem;
+  padding: .15rem 0;
+  font-size: .8125rem;
+  border-top: 1px dashed var(--bs-border-color);
+}
+
+.n-org-people > li:first-child {
+  border-top: 0;
+}
+
+.n-org-people svg {
+  width: .85rem;
+  height: .85rem;
+  flex: 0 0 auto;
+  color: var(--bs-secondary-color);
+}
+
+.n-org-role {
+  margin-inline-start: auto;
+  font-size: .72rem;
+  color: var(--bs-secondary-color);
+  text-align: end;
+}
+
+/* Children hang to the inline side of their parent, joined by a rule. */
+.n-org-children {
+  margin-top: .6rem;
+  margin-inline-start: .85rem;
+  padding-inline-start: .85rem;
+  border-inline-start: 1px solid var(--bs-border-color);
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+}
+
+.n-org-unassigned {
+  padding: .6rem .75rem;
+  border: 1px dashed var(--bs-border-color);
+  border-radius: .65rem;
+}
+
+@media (max-width: 575.98px) {
+  .n-org-card {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .n-org-children {
+    margin-inline-start: .4rem;
+    padding-inline-start: .5rem;
+  }
+}
+
+@media print {
+  .n-org-chart {
+    overflow: visible;
+  }
+
+  .n-org-card {
+    break-inside: avoid;
+  }
+}
+
+/* Approval centre summary strip: one number, one sentence. */
+.n-exec-queue-summary {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  color: var(--bs-secondary-color);
+  font-size: .875rem;
+}
+
+.n-exec-queue-count {
+  color: var(--bs-primary);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Guided activation: progress, stage rail, readiness gates and chains. */
+.n-setup-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: .75rem;
+}
+
+.n-setup-progress {
+  flex: 1 1 18rem;
+}
+
+.n-setup-progress-bar {
+  height: .5rem;
+  border-radius: 999px;
+  background: var(--bs-tertiary-bg);
+  overflow: hidden;
+}
+
+.n-setup-progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bs-primary);
+  transition: width .3s ease;
+}
+
+.n-setup-progress-text {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: .4rem 0 0;
+  font-size: .8125rem;
+  color: var(--bs-secondary-color);
+}
+
+.n-setup-completed {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  margin: 0;
+  font-size: .8125rem;
+  color: var(--bs-success);
+}
+
+.n-setup-steps {
+  display: flex;
+  gap: .35rem;
+  overflow-x: auto;
+  padding-bottom: .35rem;
+  margin-bottom: 1rem;
+  scrollbar-width: thin;
+}
+
+.n-setup-step {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  flex: 0 0 auto;
+  padding: .4rem .7rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 999px;
+  font-size: .8125rem;
+  text-decoration: none;
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+}
+
+.n-setup-step:hover,
+.n-setup-step:focus-visible {
+  border-color: var(--bs-primary);
+  color: var(--bs-primary);
+}
+
+.n-setup-step.active {
+  border-color: var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), .08);
+  color: var(--bs-primary);
+  font-weight: 600;
+}
+
+.n-setup-step.is-done .n-setup-step-index {
+  background: var(--bs-success);
+  color: #fff;
+}
+
+.n-setup-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: var(--bs-tertiary-bg);
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+.n-setup-card-head {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.n-setup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.n-setup-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .4rem 0;
+  border-bottom: 1px dashed var(--bs-border-color);
+}
+
+.n-setup-list > li:last-child {
+  border-bottom: 0;
+}
+
+.n-setup-list code {
+  font-size: .75rem;
+}
+
+.n-setup-domain {
+  height: 100%;
+  padding: .85rem 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .75rem;
+  background: var(--bs-body-bg);
+}
+
+.n-setup-domain.is-gap {
+  border-color: var(--bs-warning);
+  background: rgba(255, 193, 7, .05);
+}
+
+.n-setup-domain-head {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .4rem;
+}
+
+.n-setup-domain-head a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.n-setup-holders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.n-setup-holders > li {
+  padding: .2rem 0;
+}
+
+.n-setup-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+}
+
+.n-setup-chips code {
+  padding: .1rem .4rem;
+  border-radius: .375rem;
+  background: var(--bs-tertiary-bg);
+  font-size: .72rem;
+}
+
+.n-setup-chains {
+  display: grid;
+  gap: 1rem;
+}
+
+.n-setup-chain-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  list-style: none;
+  margin: .4rem 0 0;
+  padding: 0;
+}
+
+.n-setup-chain-track > li {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .3rem .6rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .5rem;
+  font-size: .8rem;
+}
+
+.n-setup-chain-count {
+  min-width: 1.4rem;
+  padding: 0 .3rem;
+  border-radius: 999px;
+  background: var(--bs-tertiary-bg);
+  text-align: center;
+  font-weight: 600;
+  font-size: .72rem;
+}
+
+.n-setup-gates {
+  display: grid;
+  gap: .5rem;
+}
+
+.n-setup-gate {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .75rem .9rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .75rem;
+}
+
+.n-setup-gate.is-passed {
+  border-color: var(--bs-success);
+}
+
+.n-setup-gate.is-blocked {
+  border-color: var(--bs-warning);
+  background: rgba(255, 193, 7, .05);
+}
+
+.n-setup-gate.is-passed .n-setup-gate-icon {
+  color: var(--bs-success);
+}
+
+.n-setup-gate.is-blocked .n-setup-gate-icon {
+  color: var(--bs-warning);
+}
+
+.n-setup-gate-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.n-setup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+@media print {
+  .n-exec-subnav {
+    display: none !important;
+  }
+
+  .nizam-sidebar,
+  .n-topbar,
+  .n-app-header,
+  .n-sidebar-backdrop,
+  .n-mobile-nav,
+  .n-command-palette,
+  .n-toast-container,
+  .btn,
+  .n-hero-actions,
+  .n-filter-bar {
+    display: none !important;
+  }
+
+  .nizam-main,
+  .n-main,
+  .container-fluid {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .card {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+}

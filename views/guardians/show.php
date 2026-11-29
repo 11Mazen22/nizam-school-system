@@ -1,5 +1,7 @@
 <?php
-/** @var array $guardian @var array $students */
+/** @var array $guardian @var array $students @var array $events */
+use App\Middleware\CsrfMiddleware;
+
 $pageTitle = $guardian['full_name'];
 $activeNav = 'guardians';
 ob_start(); ?>
@@ -71,11 +73,17 @@ require dirname(__DIR__) . '/layout/start.php';
                   <th><?= e(__('students.name')) ?></th>
                   <th><?= e(__('classes.class')) ?></th>
                   <th><?= e(__('guardians.relationship')) ?></th>
+                  <th><?= e(__('guardians.verification')) ?></th>
                   <th class="text-end"><?= e(__('common.action')) ?></th>
                 </tr>
               </thead>
               <tbody>
                 <?php foreach ($students as $s): ?>
+                  <?php
+                  $linkVerified = $s['verified_at'] !== null && $s['revoked_at'] === null;
+                  $linkRevoked = $s['revoked_at'] !== null;
+                  $history = $events[(int) $s['id']] ?? [];
+                  ?>
                   <tr>
                     <td dir="ltr" class="font-monospace small"><?= e($s['student_code']) ?></td>
                     <td class="fw-semibold">
@@ -95,11 +103,62 @@ require dirname(__DIR__) . '/layout/start.php';
                         <span class="badge text-bg-success small"><?= e(__('guardians.primary')) ?></span>
                       <?php endif; ?>
                     </td>
+                    <td>
+                      <?php if ($linkVerified): ?>
+                        <span class="badge text-bg-success"><?= e(__('guardians.verified')) ?></span>
+                        <div class="small text-muted" dir="ltr"><?= e((string) $s['verified_at']) ?></div>
+                      <?php elseif ($linkRevoked): ?>
+                        <span class="badge text-bg-secondary"><?= e(__('guardians.revoked')) ?></span>
+                        <div class="small text-muted" dir="ltr"><?= e((string) $s['revoked_at']) ?></div>
+                        <?php if (!empty($s['revocation_reason'])): ?>
+                          <div class="small text-muted"><?= e((string) $s['revocation_reason']) ?></div>
+                        <?php endif; ?>
+                      <?php else: ?>
+                        <span class="badge text-bg-warning"><?= e(__('guardians.not_verified')) ?></span>
+                      <?php endif; ?>
+                      <?php if ($history !== []): ?>
+                        <details class="small mt-1">
+                          <summary class="text-muted"><?= e(__('guardians.verification_history')) ?></summary>
+                          <ul class="list-unstyled mb-0 mt-1">
+                            <?php foreach ($history as $event): ?>
+                              <li class="text-muted">
+                                <span class="badge text-bg-light border"><?= e(__('guardians.event_' . $event['action'])) ?></span>
+                                <span dir="ltr"><?= e((string) $event['happened_at']) ?></span>
+                                <?= e((string) ($event['note'] ?? '')) ?>
+                              </li>
+                            <?php endforeach; ?>
+                          </ul>
+                        </details>
+                      <?php endif; ?>
+                    </td>
                     <td class="text-end">
-                      <a href="/students/<?= (int) $s['id'] ?>" class="btn btn-sm btn-outline-secondary">
-                        <?= icon('eye') ?>
-                        <span><?= e(__('common.view')) ?></span>
-                      </a>
+                      <div class="d-inline-flex flex-column align-items-end gap-1">
+                        <a href="/students/<?= (int) $s['id'] ?>" class="btn btn-sm btn-outline-secondary">
+                          <?= icon('eye') ?>
+                          <span><?= e(__('common.view')) ?></span>
+                        </a>
+                        <?php if (hasPermission('guardians.verify')): ?>
+                          <?php if ($linkVerified): ?>
+                            <details class="small">
+                              <summary class="text-danger"><?= e(__('guardians.revoke')) ?></summary>
+                              <form method="post" action="/students/<?= (int) $s['id'] ?>/guardians/<?= (int) $guardian['id'] ?>/revoke" class="d-flex gap-1 mt-1">
+                                <?= CsrfMiddleware::field() ?>
+                                <input class="form-control form-control-sm" name="revocation_reason" required minlength="3" maxlength="255" placeholder="<?= e(__('guardians.revocation_reason')) ?>" aria-label="<?= e(__('guardians.revocation_reason')) ?>">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><?= e(__('guardians.revoke')) ?></button>
+                              </form>
+                            </details>
+                          <?php else: ?>
+                            <details class="small">
+                              <summary class="text-primary"><?= e(__('guardians.verify')) ?></summary>
+                              <form method="post" action="/students/<?= (int) $s['id'] ?>/guardians/<?= (int) $guardian['id'] ?>/verify" class="d-flex gap-1 mt-1">
+                                <?= CsrfMiddleware::field() ?>
+                                <input class="form-control form-control-sm" name="verification_reference" required minlength="2" maxlength="150" placeholder="<?= e(__('guardians.verification_reference')) ?>" aria-label="<?= e(__('guardians.verification_reference')) ?>">
+                                <button type="submit" class="btn btn-sm btn-outline-success"><?= e(__('guardians.verify')) ?></button>
+                              </form>
+                            </details>
+                          <?php endif; ?>
+                        <?php endif; ?>
+                      </div>
                     </td>
                   </tr>
                 <?php endforeach; ?>

@@ -27,7 +27,26 @@ use Throwable;
  */
 final class RecoveryTokenService
 {
-    public const TTL_SECONDS = 1200;
+    /**
+     * 60 minutes, not 20. This code is read over a phone, written on paper and
+     * typed by someone who is already having a bad day; a 20-minute window
+     * expired while the person was still finding the page.
+     */
+    public const TTL_SECONDS = 3600;
+
+    /**
+     * Structural shape of an operator code: five groups of four, no prefix.
+     * Deliberately prefix-free so it can never be confused with a Recovery
+     * Card key (NZM-...) or a console code (NZC-...).
+     */
+    public static function looksLikeCode(string $value): bool
+    {
+        $normalized = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $value));
+
+        return preg_match('/^[0-9A-Z]{20}$/', $normalized) === 1
+            && !str_starts_with($normalized, 'NZM')
+            && !str_starts_with($normalized, 'NZC');
+    }
 
     private const SLOT_ID = 1;
 
@@ -202,9 +221,12 @@ final class RecoveryTokenService
                 return ['status' => 'account_unavailable'];
             }
 
+            $false = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'FALSE' : '0';
             $update = $pdo->prepare(
                 'UPDATE users
-                 SET password_hash = :hash, failed_attempts = 0, locked_until = NULL
+                 SET password_hash = :hash, failed_attempts = 0, locked_until = NULL,
+                     must_change_password = ' . $false . ',
+                     session_epoch = session_epoch + 1
                  WHERE id = :id AND is_active = 1'
             );
             $update->execute([

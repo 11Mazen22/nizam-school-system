@@ -48,6 +48,32 @@ final class ExamRepository
                     'max' => $maxScore, 'weight' => $weight, 'id' => $id]);
     }
 
+    /**
+     * Publication control for portals: an exam's results are visible to
+     * learners and guardians only while this flag is on.
+     */
+    public function setActive(int $id, bool $active): void
+    {
+        $stmt = Database::connection()->prepare('UPDATE exams SET is_active = :active WHERE id = :id');
+        $stmt->execute(['active' => $active ? 1 : 0, 'id' => $id]);
+    }
+
+    /**
+     * REQ-32.8: does this exam already carry a result that must survive?
+     * Marks, base scores and retake attempts all count.
+     */
+    public function hasRecordedResults(int $examId): bool
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT
+                (SELECT COUNT(*) FROM exam_scores WHERE exam_id = :exam) +
+                (SELECT COUNT(*) FROM exam_attempts WHERE exam_id = :exam2) AS n'
+        );
+        $stmt->execute(['exam' => $examId, 'exam2' => $examId]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
     public function delete(int $id): void
     {
         Database::connection()->prepare('DELETE FROM exams WHERE id = :id')->execute(['id' => $id]);
@@ -87,6 +113,78 @@ final class ExamRepository
      * 'import' from an Excel workbook -- and `importBatch` ties an imported
      * mark to the file that produced it.
      */
+    /**
+     * The marks already on record for an exam, keyed student:subject.
+     *
+     * @return array<string,float|null>
+     */
+    public function currentScores(int $examId): array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT student_id, subject_id, score FROM exam_scores WHERE exam_id = :e'
+        );
+        $stmt->execute(['e' => $examId]);
+
+        $scores = [];
+        foreach ($stmt->fetchAll() ?: [] as $row) {
+            $scores[(int) $row['student_id'] . ':' . (int) $row['subject_id']] =
+                $row['score'] === null ? null : (float) $row['score'];
+        }
+
+        return $scores;
+    }
+
+    /**
+     * Append-only record of a changed mark: what it was, what it is, why.
+     */
+    public function logCorrection(
+        int $examId,
+        int $studentId,
+        int $subjectId,
+        ?float $oldScore,
+        ?float $newScore,
+        string $reason,
+        ?int $userId
+    ): void {
+        $stmt = Database::connection()->prepare(
+            'INSERT INTO exam_score_corrections
+                (exam_id, student_id, subject_id, old_score, new_score, reason, corrected_by, created_at)
+             VALUES (:e, :s, :sub, :old, :new, :reason, :by, NOW())'
+        );
+        $stmt->execute([
+            'e' => $examId,
+            's' => $studentId,
+            'sub' => $subjectId,
+            'old' => $oldScore,
+            'new' => $newScore,
+            'reason' => $reason,
+            'by' => $userId,
+        ]);
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function correctionsFor(int $examId, ?int $studentId = null): array
+    {
+        $sql = 'SELECT c.*, s.full_name AS student_name, sub.name_en AS subject_en, sub.name_ar AS subject_ar,
+                       u.full_name AS corrected_by_name
+                FROM exam_score_corrections c
+                JOIN students s ON s.id = c.student_id
+                JOIN subjects sub ON sub.id = c.subject_id
+                LEFT JOIN users u ON u.id = c.corrected_by
+                WHERE c.exam_id = :e';
+        $params = ['e' => $examId];
+        if ($studentId !== null) {
+            $sql .= ' AND c.student_id = :s';
+            $params['s'] = $studentId;
+        }
+        $sql .= ' ORDER BY c.created_at DESC, c.id DESC LIMIT 100';
+
+        $stmt = Database::connection()->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
     public function upsertScore(
         int $examId,
         int $studentId,
@@ -215,6 +313,182 @@ final class ExamRepository
              ORDER BY sub.name_en ASC"
         );
         $stmt->execute(['class' => $classId, 'year' => $yearId]);
-        return $stmt->fetchAll();
+        return $stmt->fetchAll() ?: [];
+    }
+
+    // ── Attempts and retakes (REQ-5.5) ──────────────────────────────────────
+
+    /**
+     * First-sitting marks for an exam, keyed student:subject. A legacy row
+     * without base_score falls back to its stored score, so no result is lost.
+     *
+     * @return array<string,float|null>
+     */
+    public function currentBaseScores(int $examId): array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT student_id, subject_id, COALESCE(base_score, score) AS base
+               FROM exam_scores WHERE exam_id = :e'
+        );
+        $stmt->execute(['e' => $examId]);
+        $scores = [];
+        foreach ($stmt->fetchAll() ?: [] as $row) {
+            $scores[(int) $row['student_id'] . ':' . (int) $row['subject_id']] =
+                $row['base'] === null ? null : (float) $row['base'];
+        }
+
+        return $scores;
+    }
+
+    public function setBaseScore(int $examId, int $studentId, int $subjectId, ?float $score): void
+    {
+        $stmt = Database::connection()->prepare(
+            'UPDATE exam_scores SET base_score = :score
+              WHERE exam_id = :e AND student_id = :s AND subject_id = :sub'
+        );
+        $stmt->execute(['score' => $score, 'e' => $examId, 's' => $studentId, 'sub' => $subjectId]);
+    }
+
+    public function baseScoreFor(int $examId, int $studentId, int $subjectId): ?float
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT COALESCE(base_score, score) FROM exam_scores
+              WHERE exam_id = :e AND student_id = :s AND subject_id = :sub'
+        );
+        $stmt->execute(['e' => $examId, 's' => $studentId, 'sub' => $subjectId]);
+        $value = $stmt->fetchColumn();
+
+        return $value === false || $value === null ? null : (float) $value;
+    }
+
+    /** Freeze the first sitting before the first retake, once. */
+    public function freezeBase(int $examId, int $studentId, int $subjectId): void
+    {
+        $stmt = Database::connection()->prepare(
+            'UPDATE exam_scores SET base_score = COALESCE(base_score, score)
+              WHERE exam_id = :e AND student_id = :s AND subject_id = :sub'
+        );
+        $stmt->execute(['e' => $examId, 's' => $studentId, 'sub' => $subjectId]);
+    }
+
+    /** Write the selected (effective) result without touching the notes. */
+    public function setEffectiveScore(int $examId, int $studentId, int $subjectId, ?float $score, ?int $actorId): void
+    {
+        $pdo = Database::connection();
+        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql') {
+            $stmt = $pdo->prepare(
+                "INSERT INTO exam_scores (exam_id, student_id, subject_id, score, source, recorded_by)
+                 VALUES (:e, :s, :sub, :score, 'retake', :by)
+                 ON CONFLICT (exam_id, student_id, subject_id) DO UPDATE
+                   SET score = EXCLUDED.score, updated_at = CURRENT_TIMESTAMP"
+            );
+        } else {
+            $stmt = $pdo->prepare(
+                "INSERT INTO exam_scores (exam_id, student_id, subject_id, score, source, recorded_by)
+                 VALUES (:e, :s, :sub, :score, 'retake', :by)
+                 ON DUPLICATE KEY UPDATE score = VALUES(score), updated_at = NOW()"
+            );
+        }
+        $stmt->execute(['e' => $examId, 's' => $studentId, 'sub' => $subjectId, 'score' => $score, 'by' => $actorId]);
+    }
+
+    public function maxAttemptNumber(int $examId, int $studentId, int $subjectId): int
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT COALESCE(MAX(attempt_number), 1) FROM exam_attempts
+              WHERE exam_id = :e AND student_id = :s AND subject_id = :sub'
+        );
+        $stmt->execute(['e' => $examId, 's' => $studentId, 'sub' => $subjectId]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function appendAttempt(
+        int $examId,
+        int $studentId,
+        int $subjectId,
+        int $attemptNumber,
+        float $score,
+        ?string $notes,
+        ?int $actorId,
+    ): int {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'INSERT INTO exam_attempts
+                (exam_id, student_id, subject_id, attempt_number, score, notes, recorded_by, recorded_at)
+             VALUES (:e, :s, :sub, :number, :score, :notes, :by, NOW())'
+        );
+        $stmt->execute([
+            'e' => $examId, 's' => $studentId, 'sub' => $subjectId,
+            'number' => $attemptNumber, 'score' => $score,
+            'notes' => $notes, 'by' => $actorId,
+        ]);
+
+        return (int) $pdo->lastInsertId();
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function attemptsForPair(int $examId, int $studentId, int $subjectId): array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM exam_attempts
+              WHERE exam_id = :e AND student_id = :s AND subject_id = :sub
+              ORDER BY attempt_number ASC'
+        );
+        $stmt->execute(['e' => $examId, 's' => $studentId, 'sub' => $subjectId]);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** @return list<array<string,mixed>> every retake in one exam/class */
+    public function attemptsForExamClass(int $examId, int $classId): array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT a.*, s.full_name, s.student_code, u.full_name AS recorded_by_name
+               FROM exam_attempts a
+               JOIN students s ON s.id = a.student_id
+               JOIN student_enrollments en
+                 ON en.student_id = a.student_id AND en.class_id = :class AND en.status = \'active\'
+               LEFT JOIN users u ON u.id = a.recorded_by
+              WHERE a.exam_id = :exam
+              ORDER BY s.full_name ASC, a.subject_id ASC, a.attempt_number ASC'
+        );
+        $stmt->execute(['class' => $classId, 'exam' => $examId]);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** The class a student is actively enrolled in for a year, or null. */
+    public function studentClassInYear(int $studentId, int $yearId): ?int
+    {
+        $stmt = Database::connection()->prepare(
+            "SELECT class_id FROM student_enrollments
+              WHERE student_id = :s AND academic_year_id = :year AND status = 'active'
+              ORDER BY id DESC LIMIT 1"
+        );
+        $stmt->execute(['s' => $studentId, 'year' => $yearId]);
+        $classId = $stmt->fetchColumn();
+
+        return $classId === false ? null : (int) $classId;
+    }
+
+    /**
+     * Every effective-score row of a year, for recomputing after the school
+     * changes its retake rule.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function scoreRowsForYear(int $yearId): array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT es.exam_id, es.student_id, es.subject_id, es.score,
+                    COALESCE(es.base_score, es.score) AS base_score
+               FROM exam_scores es
+               JOIN exams e ON e.id = es.exam_id
+              WHERE e.academic_year_id = :year'
+        );
+        $stmt->execute(['year' => $yearId]);
+
+        return $stmt->fetchAll() ?: [];
     }
 }

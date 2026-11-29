@@ -43,7 +43,10 @@ INSERT INTO permissions (code, name_en, name_ar, module) VALUES
   ('welfare.manage',       'Manage Student Welfare',      'إدارة رعاية الطلاب',       'welfare'),
   -- Timetable
   ('timetable.view',       'View Timetable',              'عرض الجدول الدراسي',        'timetable'),
-  ('timetable.manage',     'Manage Timetable',            'إدارة الجدول الدراسي',      'timetable')
+  ('timetable.manage',     'Manage Timetable',            'إدارة الجدول الدراسي',      'timetable'),
+  -- Health records (REQ-8.4 / REQ-F.1) — a distinct gate from welfare
+  ('health.view',          'View Student Health Records',   'عرض السجلات الصحية للطلاب',   'welfare'),
+  ('health.manage',        'Manage Student Health Records', 'إدارة السجلات الصحية للطلاب', 'welfare')
 ON DUPLICATE KEY UPDATE
   name_en = VALUES(name_en),
   name_ar = VALUES(name_ar),

@@ -150,6 +150,11 @@ final class AuthService
         $_SESSION['full_name'] = $user['full_name'];
         $_SESSION['role_code'] = $user['role_code'];
         $_SESSION['permissions'] = $this->users->permissionCodesFor((int) $user['id']);
+        // The epoch this session belongs to. RoleGuardMiddleware refuses a
+        // session whose epoch no longer matches the database, which is how a
+        // password reset signs out every other device immediately.
+        $_SESSION['session_epoch'] = (int) ($user['session_epoch'] ?? 0);
+        $_SESSION['must_change_password'] = dbBool($user['must_change_password'] ?? false);
         // New session language comes from the DB-backed per-user preference,
         // falling back to the school-wide default in Settings -> Localization.
         LocaleService::seedSession((int) $user['id']);

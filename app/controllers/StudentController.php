@@ -12,6 +12,7 @@ use App\Repositories\GradeRepository;
 use App\Repositories\StudentRepository;
 use App\Request;
 use App\Services\EnrollmentService;
+use App\Services\DuplicatePersonService;
 use App\Services\StudentService;
 use App\Services\UploadService;
 use RuntimeException;
@@ -35,6 +36,7 @@ final class StudentController extends Controller
         private readonly StudentService $service = new StudentService(),
         private readonly EnrollmentService $enrollmentService = new EnrollmentService(),
         private readonly UploadService $uploads = new UploadService(),
+        private readonly DuplicatePersonService $duplicateService = new DuplicatePersonService(),
     ) {
     }
 
@@ -157,9 +159,56 @@ final class StudentController extends Controller
         $disciplineRecords = [];
         $healthRecords = [];
         if (hasPermission('welfare.view')) {
-            $welfareRepo = new \App\Repositories\WelfareRepository();
-            $disciplineRecords = $welfareRepo->disciplinaryForStudent($id);
-            $healthRecords = $welfareRepo->healthForStudent($id);
+            $disciplineRecords = (new \App\Repositories\WelfareRepository())->disciplinaryForStudent($id);
+        }
+        // Medical records are a gate of their own: welfare.view covers
+        // discipline, health.view covers the clinic register. A teacher may
+        // hold the first without the second, and the profile must not become
+        // the way around the health route.
+        if (hasPermission('health.view')) {
+            $healthRecords = (new \App\Repositories\WelfareRepository())->healthForStudent($id);
+        }
+
+        // Recorded weekly assessment results for the active year. Same
+        // permission that governs the assessment screens themselves, so a
+        // profile never reveals results its viewer could not already open.
+        $assessmentResults = null;
+        if ($yearId !== null && hasPermission('exams.view')) {
+            $assessmentResults = (new \App\Services\WeeklyAssessmentService())->forStudent($id, $yearId);
+        }
+
+        // Evidence-based learning signals: a computed decline or gap per
+        // subject, never a label on the learner. Same permission as the marks.
+        $performanceTrend = null;
+        if ($yearId !== null && hasPermission('exams.view')) {
+            $performanceTrend = (new \App\Services\PerformanceTrendService())->detect($id, $yearId);
+        }
+
+        // Homework completion for the active year, gated on the same permission
+        // as the homework screens.
+        $homeworkResults = null;
+        if ($yearId !== null && hasPermission('homework.view')) {
+            $homeworkResults = (new \App\Services\HomeworkService())->forStudent($id, $yearId);
+        }
+
+        // Classroom-performance observations for the active year. Observations
+        // are not marks, so this card never shows a grade or a percentage mark.
+        $rubricHistory = null;
+        if ($yearId !== null && hasPermission('rubrics.view')) {
+            $rubricHistory = (new \App\Services\RubricService())->forStudent($id, $yearId);
+        }
+
+        // Support plans follow the welfare permission, not the academic one.
+        $interventionResults = null;
+        if ($yearId !== null && hasPermission('welfare.view')) {
+            $interventionResults = (new \App\Services\InterventionService())->forStudent($id, $yearId);
+        }
+
+        // Project work for the active year. A project score is not a subject
+        // mark, so this card never shows a grade or a term contribution.
+        $projectResults = null;
+        if ($yearId !== null && hasPermission('projects.view')) {
+            $projectResults = (new \App\Services\ProjectService())->forStudent($id, $yearId);
         }
 
         $guardianRepo = new \App\Repositories\GuardianRepository();
@@ -203,7 +252,18 @@ final class StudentController extends Controller
             'studentGuardians' => $studentGuardians,
             'allGuardians' => $allGuardians,
             'invoices' => $invoices,
+            'assessmentResults' => $assessmentResults,
+            'performanceTrend' => $performanceTrend,
+            'homeworkResults' => $homeworkResults,
+            'interventionResults' => $interventionResults,
+            'rubricHistory' => $rubricHistory,
+            'projectResults' => $projectResults,
             'religionEvidence' => $religionEvidence,
+            // REQ-6.2: the exit end of the lifecycle is visible on the profile.
+            'exitHistory' => hasPermission('students.view')
+                ? (new \App\Services\StudentExitService())->forStudent($id)
+                : [],
+            'exitTypes' => \App\Repositories\StudentExitRepository::TYPES,
         ]);
     }
 
@@ -246,17 +306,24 @@ final class StudentController extends Controller
             $studentId = $this->service->create(
                 $fields['full_name'], $fields['gender'], $fields['dob'], $fields['religion'],
                 $fields['phone'], $fields['guardian_phone'], $fields['address'], $fields['notes'],
-                $gradeId, $classId !== '' ? (int) $classId : null
+                $gradeId, $classId !== '' ? (int) $classId : null,
+                $request->post('duplicate_ack') === '1'
             );
         } catch (RuntimeException $e) {
             $message = match ($e->getMessage()) {
                 'wrong_scope' => __('students.reassign_failed'),
                 'year_closed' => __('academic_years.year_closed'),
+                'possible_duplicate' => __('students.possible_duplicate'),
                 default => __('students.no_active_year'),
             };
             $this->view('students/form', [
                 'error' => $message, 'student' => null, 'grades' => $this->grades->all(true),
                 'classes' => $yearId === null ? [] : $this->classes->allForYear($yearId),
+                'duplicateCandidates' => $e->getMessage() === 'possible_duplicate'
+                    ? $this->duplicateService->studentCandidates(
+                        $fields['full_name'], $fields['dob'], $fields['phone'], $fields['guardian_phone']
+                    )
+                    : [],
             ]);
             return;
         }
@@ -318,17 +385,28 @@ final class StudentController extends Controller
                 $id, $fields['full_name'], $fields['gender'], $fields['dob'], $fields['religion'],
                 $fields['phone'], $fields['guardian_phone'], $fields['address'], $fields['notes'],
                 $classId === null || $classId === '' ? null : (int) $classId,
-                $currentEnrollment === null && $gradeId !== null && $gradeId !== '' ? (int) $gradeId : null
+                $currentEnrollment === null && $gradeId !== null && $gradeId !== '' ? (int) $gradeId : null,
+                $request->post('duplicate_ack') === '1'
             );
         } catch (RuntimeException $e) {
             $currentEnrollment = $this->enrollmentService->currentEnrollmentFor($id);
             $classes = $currentEnrollment !== null && $currentEnrollment['status'] === 'active'
                 ? $this->classes->forGradeAndYear((int) $currentEnrollment['grade_id'], (int) $currentEnrollment['academic_year_id'])
                 : (($yearId = AcademicYearContext::activeYearId()) === null ? [] : $this->classes->allForYear($yearId));
+            $message = match ($e->getMessage()) {
+                'year_closed' => __('academic_years.year_closed'),
+                'possible_duplicate' => __('students.possible_duplicate'),
+                default => __('students.reassign_failed'),
+            };
             $this->view('students/form', [
-                'error' => $e->getMessage() === 'year_closed' ? __('academic_years.year_closed') : __('students.reassign_failed'),
+                'error' => $message,
                 'student' => array_merge($student, $fields), 'grades' => $currentEnrollment === null ? $this->grades->all(true) : [], 'classes' => $classes,
                 'currentEnrollment' => $currentEnrollment,
+                'duplicateCandidates' => $e->getMessage() === 'possible_duplicate'
+                    ? $this->duplicateService->studentCandidates(
+                        $fields['full_name'], $fields['dob'], $fields['phone'], $fields['guardian_phone'], $id
+                    )
+                    : [],
             ]);
             return;
         }

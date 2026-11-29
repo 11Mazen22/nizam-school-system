@@ -84,8 +84,8 @@ require dirname(__DIR__) . '/layout/start.php';
       </select>
     </div>
     <div>
-      <label class="form-label fw-semibold"><?= e(__('attendance.date')) ?></label>
-      <input type="date" name="date" class="form-control" value="<?= e($date) ?>" max="<?= date('Y-m-d') ?>">
+      <label class="form-label fw-semibold" for="attendance-date"><?= e(__('attendance.date')) ?></label>
+      <input type="date" id="attendance-date" name="date" class="form-control" value="<?= e($date) ?>" max="<?= date('Y-m-d') ?>">
     </div>
     <button type="submit" class="btn btn-primary"><?= icon('search') ?> <?= e(__('common.search')) ?></button>
   </div>

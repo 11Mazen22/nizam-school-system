@@ -51,6 +51,45 @@ final class TeacherRepository
         return $row ?: null;
     }
 
+    /**
+     * REQ-3.2: the explicit identity link is authoritative. The legacy
+     * username/e-mail convention is still read when no link exists, so an
+     * install that has not been reconciled yet keeps working.
+     */
+    public function findForUser(int $userId): ?array
+    {
+        $link = (new PersonAccountLinkRepository())->activeLink($userId, 'teacher');
+        if ($link !== null) {
+            $teacher = $this->find((int) $link['person_id']);
+
+            return $teacher !== null && (string) ($teacher['status'] ?? '') === 'active' ? $teacher : null;
+        }
+
+        return $this->findForPortalUser($userId);
+    }
+
+    /**
+     * Resolve the teacher identity behind a portal login. Teacher code is the
+     * strongest existing identifier; a matching non-empty email is the safe
+     * fallback for older schools that created accounts before using codes as
+     * usernames. No "first teacher" fallback is permitted.
+     */
+    public function findForPortalUser(int $userId): ?array
+    {
+        $stmt = Database::connection()->prepare(
+            "SELECT t.*
+             FROM users u
+             JOIN teachers t ON t.teacher_code = u.username
+                OR (u.email IS NOT NULL AND u.email <> '' AND t.email IS NOT NULL AND LOWER(t.email) = LOWER(u.email))
+             WHERE u.id = :user AND t.status = 'active'
+             ORDER BY CASE WHEN t.teacher_code = u.username THEN 0 ELSE 1 END, t.id ASC
+             LIMIT 1"
+        );
+        $stmt->execute(['user' => $userId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
     /** §O-7: insert first, then assign the code from the row's own id -- never a precomputed MAX+1. */
     public function create(string $fullName, ?string $phone, ?string $email, string $codePattern, ?string $religion = null): int
     {

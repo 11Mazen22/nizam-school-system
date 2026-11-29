@@ -17,7 +17,7 @@ use App\Services\ReportService;
 use RuntimeException;
 
 /**
- * Nizam -- §K's six reports. GET /reports/{key} shows the filter form +
+ * Nizam -- §K's reports. GET /reports/{key} shows the filter form +
  * on-screen table (which doubles as the print view via print.css's @media
  * print rules -- §K's "shared report conventions" don't ask for a separate
  * print screen, just print-safe CSS on this same one). GET

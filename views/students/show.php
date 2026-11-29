@@ -7,6 +7,8 @@
  * @var ?array $attendanceSummary
  * @var array $disciplineRecords
  * @var array $healthRecords
+ * @var ?array $assessmentResults
+ * @var ?array $performanceTrend
  */
 $pageTitle = $student['full_name'];
 $suppressPageTitle = true;
@@ -202,24 +204,71 @@ if (preg_match('/^(row|L|R)\s*[LR]?\s*\d+$/iu', $publicNotes) === 1) {
           <?php else: ?>
             <ul class="list-group list-group-flush">
               <?php foreach ($studentGuardians as $g): ?>
-                <li class="list-group-item d-flex justify-content-between align-items-center">
-                  <div>
-                    <a href="/guardians/<?= (int) $g['id'] ?>" class="fw-semibold text-decoration-none">
-                      <?= e($g['full_name']) ?>
-                    </a>
-                    <span class="badge text-bg-light border ms-1"><?= e(__('guardians.rel_' . ($g['relationship'] ?? 'father'))) ?></span>
-                    <?php if (dbBool($g['is_primary'])): ?><span class="badge text-bg-success small ms-1"><?= e(__('guardians.primary')) ?></span><?php endif; ?>
-                    <?php if (dbBool($g['is_emergency'])): ?><span class="badge text-bg-danger small ms-1"><?= e(__('guardians.emergency')) ?></span><?php endif; ?>
-                    <div dir="ltr" class="font-monospace small text-muted"><?= e($g['phone']) ?></div>
+                <?php
+                $linkVerified = $g['verified_at'] !== null && $g['revoked_at'] === null;
+                $linkRevoked = $g['revoked_at'] !== null;
+                ?>
+                <li class="list-group-item">
+                  <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                      <a href="/guardians/<?= (int) $g['id'] ?>" class="fw-semibold text-decoration-none">
+                        <?= e($g['full_name']) ?>
+                      </a>
+                      <span class="badge text-bg-light border ms-1"><?= e(__('guardians.rel_' . ($g['relationship'] ?? 'father'))) ?></span>
+                      <?php if (dbBool($g['is_primary'])): ?><span class="badge text-bg-success small ms-1"><?= e(__('guardians.primary')) ?></span><?php endif; ?>
+                      <?php if (dbBool($g['is_emergency'])): ?><span class="badge text-bg-danger small ms-1"><?= e(__('guardians.emergency')) ?></span><?php endif; ?>
+                      <div dir="ltr" class="font-monospace small text-muted"><?= e($g['phone']) ?></div>
+                      <div class="small mt-1 d-flex flex-wrap align-items-center gap-2">
+                        <?php if ($linkVerified): ?>
+                          <span class="badge text-bg-success"><?= e(__('guardians.verified')) ?></span>
+                          <span class="text-muted" dir="ltr"><?= e((string) $g['verified_at']) ?></span>
+                          <?php if (!empty($g['verification_reference'])): ?>
+                            <span class="text-muted">· <?= e((string) $g['verification_reference']) ?></span>
+                          <?php endif; ?>
+                        <?php elseif ($linkRevoked): ?>
+                          <span class="badge text-bg-secondary"><?= e(__('guardians.revoked')) ?></span>
+                          <span class="text-muted" dir="ltr"><?= e((string) $g['revoked_at']) ?></span>
+                          <?php if (!empty($g['revocation_reason'])): ?>
+                            <span class="text-muted">· <?= e((string) $g['revocation_reason']) ?></span>
+                          <?php endif; ?>
+                        <?php else: ?>
+                          <span class="badge text-bg-warning"><?= e(__('guardians.not_verified')) ?></span>
+                          <span class="text-muted"><?= e(__('guardians.not_verified_hint')) ?></span>
+                        <?php endif; ?>
+                      </div>
+                    </div>
+                    <div class="d-flex flex-column align-items-end gap-1">
+                      <?php if (hasPermission('guardians.verify')): ?>
+                        <?php if ($linkVerified): ?>
+                          <details class="small">
+                            <summary class="text-danger"><?= e(__('guardians.revoke')) ?></summary>
+                            <form method="post" action="/students/<?= (int) $student['id'] ?>/guardians/<?= (int) $g['id'] ?>/revoke" class="d-flex gap-1 mt-1">
+                              <?= CsrfMiddleware::field() ?>
+                              <input class="form-control form-control-sm" name="revocation_reason" required minlength="3" maxlength="255" placeholder="<?= e(__('guardians.revocation_reason')) ?>" aria-label="<?= e(__('guardians.revocation_reason')) ?>">
+                              <button type="submit" class="btn btn-sm btn-outline-danger"><?= e(__('guardians.revoke')) ?></button>
+                            </form>
+                          </details>
+                        <?php else: ?>
+                          <details class="small">
+                            <summary class="text-primary"><?= e(__('guardians.verify')) ?></summary>
+                            <form method="post" action="/students/<?= (int) $student['id'] ?>/guardians/<?= (int) $g['id'] ?>/verify" class="d-flex gap-1 mt-1">
+                              <?= CsrfMiddleware::field() ?>
+                              <input class="form-control form-control-sm" name="verification_reference" required minlength="2" maxlength="150" placeholder="<?= e(__('guardians.verification_reference')) ?>" aria-label="<?= e(__('guardians.verification_reference')) ?>">
+                              <button type="submit" class="btn btn-sm btn-outline-success"><?= e(__('guardians.verify')) ?></button>
+                            </form>
+                          </details>
+                        <?php endif; ?>
+                      <?php endif; ?>
+                      <?php if (hasPermission('guardians.manage') && !$linkVerified): ?>
+                        <form method="post" action="/students/<?= (int) $student['id'] ?>/guardians/<?= (int) $g['id'] ?>/unlink" data-confirm="<?= e(__('guardians.confirm_unlink')) ?>">
+                          <?= CsrfMiddleware::field() ?>
+                          <button type="submit" class="btn btn-sm btn-outline-danger" title="<?= e(__('guardians.unlink')) ?>">
+                            <?= icon('trash') ?>
+                          </button>
+                        </form>
+                      <?php endif; ?>
+                    </div>
                   </div>
-                  <?php if (hasPermission('guardians.manage')): ?>
-                    <form method="post" action="/students/<?= (int) $student['id'] ?>/guardians/<?= (int) $g['id'] ?>/unlink" data-confirm="<?= e(__('guardians.confirm_unlink')) ?>">
-                      <?= CsrfMiddleware::field() ?>
-                      <button type="submit" class="btn btn-sm btn-outline-danger" title="<?= e(__('guardians.unlink')) ?>">
-                        <?= icon('trash') ?>
-                      </button>
-                    </form>
-                  <?php endif; ?>
                 </li>
               <?php endforeach; ?>
             </ul>
@@ -246,11 +295,433 @@ if (preg_match('/^(row|L|R)\s*[LR]?\s*\d+$/iu', $publicNotes) === 1) {
           </div>
         <?php endif; ?>
       </section>
+
+      <?php if ($performanceTrend !== null): ?>
+        <?php
+        $signalCount = count($performanceTrend['flags']);
+        $insufficientCount = count(array_filter(
+            $performanceTrend['subjects'],
+            static fn (array $subject): bool => $subject['trend'] === 'insufficient'
+        ));
+        ?>
+        <section class="card" aria-labelledby="student-signals-title">
+          <div class="card-header justify-content-between flex-wrap">
+            <span class="d-flex align-items-center gap-2">
+              <?= icon('activity') ?>
+              <span id="student-signals-title"><?= e(__('students.learning_signals')) ?></span>
+            </span>
+            <span class="badge text-bg-<?= $signalCount > 0 ? 'warning' : 'light' ?> <?= $signalCount > 0 ? '' : 'border' ?>">
+              <?= e(__('students.learning_signals_count', ['count' => $signalCount])) ?>
+            </span>
+          </div>
+          <div class="card-body">
+            <p class="small text-muted">
+              <?= e(__('students.learning_signals_thresholds', [
+                  'window' => $performanceTrend['thresholds']['window'],
+                  'decline' => $performanceTrend['thresholds']['decline_points'],
+                  'gap' => $performanceTrend['thresholds']['gap_percent'],
+              ])) ?>
+            </p>
+
+            <?php if ($signalCount === 0): ?>
+              <p class="mb-0 small"><?= e(__('students.learning_signals_none')) ?></p>
+            <?php else: ?>
+              <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
+                <?php foreach ($performanceTrend['flags'] as $flag): ?>
+                  <?php $subjectName = currentLocale() === 'ar' ? $flag['subject_ar'] : $flag['subject_en']; ?>
+                  <li class="d-flex align-items-start gap-2">
+                    <span class="badge text-bg-<?= $flag['type'] === 'declining' ? 'danger' : 'warning' ?>">
+                      <?= e(__('students.signal_' . $flag['type'])) ?>
+                    </span>
+                    <span class="small">
+                      <strong><?= e((string) $subjectName) ?></strong>
+                      <?php if ($flag['type'] === 'declining'): ?>
+                        <span dir="ltr"><?= e((string) $flag['earlier_average']) ?>% → <?= e((string) $flag['later_average']) ?>%</span>
+                        (<?= e(__('students.signal_decline_detail', [
+                            'delta' => abs((float) $flag['delta']),
+                            'from' => $flag['from'],
+                            'to' => $flag['to'],
+                            'count' => $flag['point_count'],
+                        ])) ?>)
+                      <?php else: ?>
+                        <?= e(__('students.signal_gap_detail', [
+                            'below' => $flag['below_percent'],
+                            'count' => $flag['below_count'],
+                            'total' => $flag['point_count'],
+                            'lowest' => $flag['lowest'],
+                        ])) ?>
+                      <?php endif; ?>
+                    </span>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+
+            <?php if ($insufficientCount > 0): ?>
+              <p class="small text-muted mt-2 mb-0">
+                <?= e(__('students.learning_signals_insufficient', [
+                    'count' => $insufficientCount,
+                    'min' => $performanceTrend['thresholds']['min_points'],
+                ])) ?>
+              </p>
+            <?php endif; ?>
+          </div>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($assessmentResults !== null): ?>
+        <section class="card" aria-labelledby="student-assessments-title">
+          <div class="card-header justify-content-between flex-wrap">
+            <span class="d-flex align-items-center gap-2">
+              <?= icon('clipboard-check') ?>
+              <span id="student-assessments-title"><?= e(__('students.assessment_results')) ?></span>
+              <?php if (!empty($assessmentResults['year_label'])): ?>
+                <span class="text-muted small fw-normal" dir="ltr"><?= e((string) $assessmentResults['year_label']) ?></span>
+              <?php endif; ?>
+            </span>
+            <span class="d-flex align-items-center gap-2 flex-wrap">
+              <?php if ($assessmentResults['summary']['average_percent'] !== null): ?>
+                <span class="badge text-bg-primary" dir="ltr">
+                  <?= e(number_format((float) $assessmentResults['summary']['average_percent'], 1, '.', '')) ?>%
+                </span>
+              <?php endif; ?>
+              <a class="btn btn-sm btn-outline-secondary" href="/assessments/weekly">
+                <?= icon('clipboard-check') ?>
+                <span><?= e(__('assessments.records_tab')) ?></span>
+              </a>
+            </span>
+          </div>
+          <?php if ((int) $assessmentResults['summary']['recorded'] === 0): ?>
+            <div class="card-body">
+              <div class="n-empty border-0 py-3">
+                <div class="n-empty-icon"><?= icon('clipboard-check') ?></div>
+                <p class="text-muted small mb-0"><?= e(__('students.no_assessments')) ?></p>
+              </div>
+            </div>
+          <?php else: ?>
+            <div class="card-body pb-0">
+              <div class="d-flex flex-wrap gap-2 small">
+                <span class="badge text-bg-light border"><?= e(__('assessments.scored_count')) ?>: <?= (int) $assessmentResults['summary']['scored'] ?></span>
+                <span class="badge text-bg-light border"><?= e(__('assessments.status_absent')) ?>: <?= (int) $assessmentResults['summary']['absent'] ?></span>
+                <span class="badge text-bg-light border"><?= e(__('assessments.status_missing')) ?>: <?= (int) $assessmentResults['summary']['missing'] ?></span>
+                <?php if ((int) $assessmentResults['summary']['below_half'] > 0): ?>
+                  <span class="badge text-bg-warning"><?= e(__('assessments.below_half')) ?>: <?= (int) $assessmentResults['summary']['below_half'] ?></span>
+                <?php endif; ?>
+              </div>
+            </div>
+            <div class="table-responsive mt-3">
+              <table class="table align-middle n-table-stack mb-0">
+                <thead>
+                  <tr>
+                    <th><?= e(__('assessments.date')) ?></th>
+                    <th><?= e(__('assessments.subject')) ?></th>
+                    <th><?= e(__('assessments.type')) ?></th>
+                    <th><?= e(__('assessments.status_scored')) ?></th>
+                    <th><?= e(__('assessments.result')) ?></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($assessmentResults['rows'] as $result): ?>
+                    <?php
+                    $statusTone = match ($result['status']) {
+                        'scored' => 'text-bg-success',
+                        'absent' => 'text-bg-danger',
+                        'missing' => 'text-bg-warning',
+                        default => 'text-bg-secondary',
+                    };
+                    ?>
+                    <tr>
+                      <td dir="ltr" data-label="<?= e(__('assessments.date')) ?>"><?= e((string) $result['assessment_date']) ?></td>
+                      <td data-label="<?= e(__('assessments.subject')) ?>">
+                        <span class="fw-semibold"><?= e(currentLocale() === 'ar' ? (string) $result['subject_ar'] : (string) $result['subject_en']) ?></span>
+                        <div class="small text-muted"><?= e((string) $result['class_name']) ?><?php if (!empty($result['title'])): ?> · <?= e((string) $result['title']) ?><?php endif; ?></div>
+                      </td>
+                      <td data-label="<?= e(__('assessments.type')) ?>">
+                        <span class="badge text-bg-light border"><?= e(__('assessments.type_' . $result['assessment_type'])) ?></span>
+                      </td>
+                      <td data-label="<?= e(__('assessments.status_scored')) ?>">
+                        <span class="badge <?= e($statusTone) ?>"><?= e(__('assessments.status_' . $result['status'])) ?></span>
+                      </td>
+                      <td dir="ltr" data-label="<?= e(__('assessments.result')) ?>">
+                        <?php if ($result['score'] === null): ?>
+                          <span class="text-muted">—</span>
+                        <?php else: ?>
+                          <?= e(number_format((float) $result['score'], 2, '.', '')) ?> / <?= e(number_format((float) $result['max_score'], 2, '.', '')) ?>
+                        <?php endif; ?>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-footer">
+              <div class="n-insight-note">
+                <?= icon('info') ?>
+                <span><?= e(__('students.assessments_note')) ?></span>
+              </div>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($homeworkResults !== null): ?>
+        <section class="card mt-3" aria-labelledby="student-homework-title">
+          <div class="card-header justify-content-between flex-wrap">
+            <span class="d-flex align-items-center gap-2">
+              <?= icon('clipboard-list') ?>
+              <span id="student-homework-title"><?= e(__('students.homework_results')) ?></span>
+            </span>
+            <span class="d-flex align-items-center gap-2 flex-wrap">
+              <?php if ($homeworkResults['summary']['completion'] !== null): ?>
+                <span class="badge text-bg-primary" dir="ltr"><?= (int) $homeworkResults['summary']['completion'] ?>%</span>
+              <?php endif; ?>
+              <a class="btn btn-sm btn-outline-secondary" href="/homework">
+                <?= icon('clipboard-list') ?>
+                <span><?= e(__('nav.homework')) ?></span>
+              </a>
+            </span>
+          </div>
+          <?php if ((int) $homeworkResults['summary']['assigned'] === 0): ?>
+            <div class="card-body">
+              <div class="n-empty border-0 py-3">
+                <div class="n-empty-icon"><?= icon('clipboard-list') ?></div>
+                <p class="text-muted small mb-0"><?= e(__('students.no_homework')) ?></p>
+              </div>
+            </div>
+          <?php else: ?>
+            <div class="card-body pb-0">
+              <div class="d-flex flex-wrap gap-2 small">
+                <span class="badge text-bg-success"><?= e(__('homework.status_submitted')) ?>: <?= (int) $homeworkResults['summary']['submitted'] ?></span>
+                <?php if ((int) $homeworkResults['summary']['late'] > 0): ?>
+                  <span class="badge text-bg-warning"><?= e(__('homework.status_late')) ?>: <?= (int) $homeworkResults['summary']['late'] ?></span>
+                <?php endif; ?>
+                <?php if ((int) $homeworkResults['summary']['missing'] > 0): ?>
+                  <span class="badge text-bg-danger"><?= e(__('homework.status_missing')) ?>: <?= (int) $homeworkResults['summary']['missing'] ?></span>
+                <?php endif; ?>
+                <?php if ((int) $homeworkResults['summary']['excused'] > 0): ?>
+                  <span class="badge text-bg-secondary"><?= e(__('homework.status_excused')) ?>: <?= (int) $homeworkResults['summary']['excused'] ?></span>
+                <?php endif; ?>
+                <span class="badge text-bg-light border"><?= e(__('homework.status_pending')) ?>: <?= (int) $homeworkResults['summary']['pending'] ?></span>
+              </div>
+            </div>
+            <div class="table-responsive mt-3">
+              <table class="table align-middle n-table-stack mb-0">
+                <thead>
+                  <tr>
+                    <th><?= e(__('homework.due')) ?></th>
+                    <th><?= e(__('homework.column_title')) ?></th>
+                    <th><?= e(__('homework.review_status')) ?></th>
+                    <th><?= e(__('homework.score')) ?></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach (array_slice($homeworkResults['rows'], 0, 6) as $item): ?>
+                    <?php
+                    $itemStatus = (string) ($item['review_status'] ?? 'pending');
+                    $itemStatus = $itemStatus === '' ? 'pending' : $itemStatus;
+                    $itemTone = match ($itemStatus) {
+                        'submitted' => 'text-bg-success',
+                        'late' => 'text-bg-warning',
+                        'missing' => 'text-bg-danger',
+                        'excused' => 'text-bg-secondary',
+                        default => 'text-bg-light border',
+                    };
+                    ?>
+                    <tr>
+                      <td dir="ltr" data-label="<?= e(__('homework.due')) ?>"><?= e((string) $item['due_on']) ?></td>
+                      <td data-label="<?= e(__('homework.column_title')) ?>">
+                        <span class="fw-semibold"><?= e((string) $item['title']) ?></span>
+                        <div class="small text-muted">
+                          <?= e(currentLocale() === 'ar' ? (string) $item['subject_ar'] : (string) $item['subject_en']) ?>
+                          · <?= e(__('homework.type_' . (string) $item['homework_type'])) ?>
+                        </div>
+                      </td>
+                      <td data-label="<?= e(__('homework.review_status')) ?>">
+                        <span class="badge <?= e($itemTone) ?>"><?= e(__('homework.status_' . $itemStatus)) ?></span>
+                      </td>
+                      <td dir="ltr" data-label="<?= e(__('homework.score')) ?>">
+                        <?php if ($item['score'] === null || $item['max_score'] === null): ?>
+                          <span class="text-muted">—</span>
+                        <?php else: ?>
+                          <?= e(number_format((float) $item['score'], 2, '.', '')) ?> / <?= e(number_format((float) $item['max_score'], 2, '.', '')) ?>
+                        <?php endif; ?>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-footer">
+              <div class="n-insight-note">
+                <?= icon('info') ?>
+                <span><?= e(__('students.homework_note')) ?></span>
+              </div>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
     </div>
   </div>
 
   <div class="col-xl-5">
     <div class="d-flex flex-column gap-3">
+      <?php if ($rubricHistory !== null): ?>
+        <section class="card" aria-labelledby="student-rubrics-title">
+          <div class="card-header">
+            <?= icon('clipboard-check') ?>
+            <span id="student-rubrics-title"><?= e(__('rubrics.title')) ?></span>
+            <?php if ((int) $rubricHistory['observations'] > 0): ?>
+              <span class="badge text-bg-light ms-auto"><?= (int) $rubricHistory['observations'] ?></span>
+            <?php endif; ?>
+          </div>
+          <?php if ($rubricHistory['rows'] === []): ?>
+            <div class="card-body">
+              <p class="text-muted small mb-0"><?= e(__('rubrics.empty_observations')) ?></p>
+            </div>
+          <?php else: ?>
+            <div class="card-body pb-0">
+              <ul class="list-unstyled mb-0">
+                <?php foreach (array_slice($rubricHistory['rows'], 0, 4) as $observation): ?>
+                  <li class="py-2 border-bottom">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                      <a href="/rubrics/observations/<?= (int) $observation['observation_id'] ?>" class="small fw-semibold text-decoration-none">
+                        <?= e(currentLocale() === 'ar' ? (string) $observation['rubric_ar'] : (string) $observation['rubric_en']) ?>
+                      </a>
+                      <span class="badge text-bg-light border" dir="ltr"><?= e((string) $observation['observed_on']) ?></span>
+                    </div>
+                    <div class="small text-muted">
+                      <?= e((string) $observation['class_name']) ?>
+                      <?php if ($observation['percent'] !== null): ?>
+                        · <span dir="ltr"><?= e((string) $observation['percent']) ?>%</span>
+                      <?php endif; ?>
+                      <?php if (!$observation['is_final']): ?>
+                        · <?= e(__('rubrics.draft')) ?>
+                      <?php endif; ?>
+                    </div>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+            <div class="card-footer">
+              <div class="n-insight-note"><?= e(__('rubrics.not_grades_note')) ?></div>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($projectResults !== null): ?>
+        <section class="card" aria-labelledby="student-projects-title">
+          <div class="card-header">
+            <?= icon('briefcase') ?>
+            <span id="student-projects-title"><?= e(__('projects.title')) ?></span>
+            <?php if ((int) ($projectResults['active'] + $projectResults['completed']) > 0): ?>
+              <span class="badge text-bg-light ms-auto" dir="ltr"><?= (int) ($projectResults['active'] + $projectResults['completed']) ?></span>
+            <?php endif; ?>
+          </div>
+          <?php if ($projectResults['rows'] === []): ?>
+            <div class="card-body">
+              <p class="text-muted small mb-0"><?= e(__('projects.empty')) ?></p>
+            </div>
+          <?php else: ?>
+            <div class="card-body pb-0">
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="badge text-bg-primary"><?= e(__('projects.status_active')) ?>: <?= (int) $projectResults['active'] ?></span>
+                <span class="badge text-bg-success"><?= e(__('projects.status_completed')) ?>: <?= (int) $projectResults['completed'] ?></span>
+                <?php if ($projectResults['average'] !== null): ?>
+                  <span class="badge text-bg-light border" dir="ltr"><?= e((string) $projectResults['average']) ?>%</span>
+                <?php endif; ?>
+              </div>
+              <ul class="list-unstyled mb-0">
+                <?php foreach (array_slice($projectResults['rows'], 0, 4) as $item): ?>
+                  <li class="py-2 border-bottom">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                      <a href="/projects/<?= (int) $item['id'] ?>" class="small fw-semibold text-decoration-none">
+                        <?= e(currentLocale() === 'ar' ? (string) $item['title_ar'] : (string) $item['title_en']) ?>
+                      </a>
+                      <span class="badge text-bg-<?= ['draft' => 'secondary', 'active' => 'primary', 'submitted' => 'info', 'completed' => 'success', 'archived' => 'light'][(string) $item['status']] ?? 'secondary' ?>">
+                        <?= e(__('projects.status_' . (string) $item['status'])) ?>
+                      </span>
+                    </div>
+                    <div class="small text-muted">
+                      <?php if (!empty($item['team_name'])): ?><?= e((string) $item['team_name']) ?> · <?php endif; ?>
+                      <span dir="ltr"><?= e((string) $item['due_on']) ?></span>
+                      <?php if ($item['is_final'] && $item['score'] !== null): ?>
+                        · <span dir="ltr"><?= e((string) $item['score']) ?>%</span>
+                      <?php endif; ?>
+                    </div>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+            <div class="card-footer">
+              <div class="n-insight-note"><?= e(__('projects.not_grades_note')) ?></div>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if ($interventionResults !== null): ?>
+        <section class="card" aria-labelledby="student-interventions-title">
+          <div class="card-header justify-content-between flex-wrap">
+            <span class="d-flex align-items-center gap-2">
+              <?= icon('shield') ?>
+              <span id="student-interventions-title"><?= e(__('interventions.title')) ?></span>
+            </span>
+            <span class="d-flex align-items-center gap-2 flex-wrap">
+              <?php if ((int) $interventionResults['overdue'] > 0): ?>
+                <span class="badge text-bg-warning"><?= e(__('interventions.overdue')) ?>: <?= (int) $interventionResults['overdue'] ?></span>
+              <?php endif; ?>
+              <?php if (hasPermission('welfare.manage')): ?>
+                <a class="btn btn-sm btn-outline-primary" href="/interventions/create?student_id=<?= (int) $student['id'] ?>">
+                  <?= icon('plus') ?>
+                  <span><?= e(__('interventions.new')) ?></span>
+                </a>
+              <?php endif; ?>
+            </span>
+          </div>
+          <?php if ($interventionResults['rows'] === []): ?>
+            <div class="card-body">
+              <p class="text-muted small mb-0"><?= e(__('interventions.empty')) ?></p>
+            </div>
+          <?php else: ?>
+            <div class="card-body pb-0">
+              <ul class="list-unstyled mb-0">
+                <?php foreach (array_slice($interventionResults['rows'], 0, 4) as $plan): ?>
+                  <?php
+                    $planTone = match ((string) $plan['status']) {
+                        'open' => 'primary',
+                        'monitoring' => 'info',
+                        'achieved' => 'success',
+                        default => 'secondary',
+                    };
+                  ?>
+                  <li class="py-2 border-bottom">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                      <a href="/interventions/<?= (int) $plan['id'] ?>" class="small fw-semibold text-decoration-none">
+                        <?= e(__('interventions.reason_' . (string) $plan['reason'])) ?>
+                      </a>
+                      <span class="badge text-bg-<?= $planTone ?>"><?= e(__('interventions.status_' . (string) $plan['status'])) ?></span>
+                    </div>
+                    <div class="small text-muted"><?= e((string) $plan['target']) ?></div>
+                    <?php if ($plan['review_on'] !== null): ?>
+                      <div class="small <?= $plan['review_overdue'] ? 'text-warning-emphasis' : 'text-muted' ?>" dir="ltr">
+                        <?= e((string) $plan['review_on']) ?>
+                      </div>
+                    <?php endif; ?>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+            <div class="card-footer">
+              <div class="n-insight-note">
+                <?= icon('info') ?>
+                <span><?= e(__('students.interventions_note')) ?></span>
+              </div>
+            </div>
+          <?php endif; ?>
+        </section>
+      <?php endif; ?>
+
       <?php if (hasPermission('attendance.view')): ?>
         <section class="card" aria-labelledby="student-attendance-title">
           <div class="card-header">
@@ -288,7 +759,7 @@ if (preg_match('/^(row|L|R)\s*[LR]?\s*\d+$/iu', $publicNotes) === 1) {
         </section>
       <?php endif; ?>
 
-      <?php if (hasPermission('welfare.view')): ?>
+      <?php if (hasPermission('welfare.view') || hasPermission('health.view')): ?>
         <section class="card" aria-labelledby="student-welfare-title">
           <div class="card-header">
             <?= icon('shield') ?>
@@ -304,8 +775,8 @@ if (preg_match('/^(row|L|R)\s*[LR]?\s*\d+$/iu', $publicNotes) === 1) {
                 <span><?= e(__('students.no_welfare')) ?></span>
               </div>
             <?php else: ?>
-              <?php if (!empty($disciplineRecords)): ?>
-                <h6 class="text-uppercase text-muted small fw-bold mb-2"><?= e(__('welfare.discipline_title')) ?></h6>
+              <?php if (hasPermission('welfare.view') && !empty($disciplineRecords)): ?>
+                <h2 class="h6 text-uppercase text-muted small fw-bold mb-2"><?= e(__('welfare.discipline_title')) ?></h2>
                 <ul class="list-unstyled mb-3">
                   <?php foreach ($disciplineRecords as $record): ?>
                     <li class="py-2 border-bottom">
@@ -324,7 +795,7 @@ if (preg_match('/^(row|L|R)\s*[LR]?\s*\d+$/iu', $publicNotes) === 1) {
                 </ul>
               <?php endif; ?>
 
-              <?php if (!empty($healthRecords)): ?>
+              <?php if (hasPermission('health.view') && !empty($healthRecords)): ?>
                 <h6 class="text-uppercase text-muted small fw-bold mb-2"><?= e(__('welfare.health_title')) ?></h6>
                 <ul class="list-unstyled mb-0">
                   <?php foreach ($healthRecords as $record): ?>
@@ -413,5 +884,92 @@ if (preg_match('/^(row|L|R)\s*[LR]?\s*\d+$/iu', $publicNotes) === 1) {
     </div>
   </div>
 <?php endif; ?>
+
+<?php
+// REQ-6.2: the exit end of the learner lifecycle.
+$openExit = null;
+foreach ($exitHistory as $exitRow) {
+    if (($exitRow['reversed_at'] ?? null) === null) {
+        $openExit = $exitRow;
+        break;
+    }
+}
+?>
+<section class="card" id="exit" aria-labelledby="exit-title">
+  <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <span class="d-inline-flex align-items-center gap-2"><?= icon('logout') ?><span id="exit-title"><?= e(__('students.exit_register')) ?></span></span>
+    <?php if ($openExit === null && $student['status'] === 'active' && hasPermission('students.archive')): ?>
+      <a href="#exit-form" class="btn btn-sm btn-outline-danger"><?= e(__('students.record_exit')) ?></a>
+    <?php endif; ?>
+  </div>
+  <div class="card-body">
+    <?php if ($exitHistory === []): ?>
+      <p class="small text-muted mb-0"><?= e(__('students.no_exits')) ?></p>
+    <?php else: ?>
+      <ul class="list-unstyled small mb-0">
+        <?php foreach ($exitHistory as $exitRow): ?>
+          <li class="mb-3 pb-2 border-bottom">
+            <span class="badge text-bg-<?= $exitRow['reversed_at'] === null ? 'secondary' : 'light' ?>">
+              <?= e(__('students.exit_type.' . $exitRow['exit_type'])) ?>
+            </span>
+            <span class="font-monospace"><?= e((string) $exitRow['exit_date']) ?></span>
+            <?= e(__('students.recorded_by')) ?>:
+            <?= e((string) ($exitRow['recorded_by_name'] ?? __('students.system_actor'))) ?>
+            <div class="mt-1"><?= e((string) $exitRow['reason']) ?></div>
+            <?php if (!empty($exitRow['destination'])): ?>
+              <div class="text-muted"><?= e(__('students.destination')) ?>: <?= e((string) $exitRow['destination']) ?></div>
+            <?php endif; ?>
+            <?php if ($exitRow['reversed_at'] !== null): ?>
+              <div class="text-muted mt-1">
+                <?= e(__('students.exit_reversed_on')) ?> <span class="font-monospace"><?= e((string) $exitRow['reversed_at']) ?></span>
+                — <?= e((string) ($exitRow['reverse_reason'] ?? '')) ?>
+              </div>
+            <?php elseif (hasPermission('students.archive')): ?>
+              <form method="post" action="/students/exit/reverse" class="d-flex flex-wrap gap-2 mt-2">
+                <?= CsrfMiddleware::field() ?>
+                <input type="hidden" name="exit_id" value="<?= (int) $exitRow['id'] ?>">
+                <input type="hidden" name="student_id" value="<?= (int) $student['id'] ?>">
+                <input type="text" class="form-control form-control-sm w-auto" name="reverse_reason" required maxlength="255"
+                       placeholder="<?= e(__('students.reverse_reason')) ?>" aria-label="<?= e(__('students.reverse_reason')) ?>">
+                <button type="submit" class="btn btn-sm btn-outline-secondary"><?= e(__('students.reverse_exit')) ?></button>
+              </form>
+            <?php endif; ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    <?php endif; ?>
+
+    <?php if ($openExit === null && $student['status'] === 'active' && hasPermission('students.archive')): ?>
+      <hr>
+      <form method="post" action="/students/<?= (int) $student['id'] ?>/exit" id="exit-form" class="row g-2">
+        <?= CsrfMiddleware::field() ?>
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="exit_type"><?= e(__('students.exit_type')) ?></label>
+          <select class="form-select" id="exit_type" name="exit_type" required>
+            <?php foreach ($exitTypes as $exitType): ?>
+              <option value="<?= e($exitType) ?>"><?= e(__('students.exit_type.' . $exitType)) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="exit_date"><?= e(__('students.exit_date')) ?></label>
+          <input type="date" class="form-control" id="exit_date" name="exit_date" value="<?= e(date('Y-m-d')) ?>" required>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="destination"><?= e(__('students.destination')) ?></label>
+          <input type="text" class="form-control" id="destination" name="destination" maxlength="160">
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="exit_reason"><?= e(__('students.exit_reason')) ?></label>
+          <textarea class="form-control" id="exit_reason" name="reason" rows="2" required maxlength="2000"></textarea>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-danger"><?= e(__('students.record_exit')) ?></button>
+        </div>
+      </form>
+      <p class="small text-muted mt-2 mb-0"><?= e(__('students.exits_rule')) ?></p>
+    <?php endif; ?>
+  </div>
+</section>
 
 <?php require dirname(__DIR__) . '/layout/end.php'; ?>

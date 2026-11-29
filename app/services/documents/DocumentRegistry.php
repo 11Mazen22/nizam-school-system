@@ -5,8 +5,13 @@ declare(strict_types=1);
 namespace App\Services\Documents;
 
 use App\Services\Documents\Types\AttendanceDocument;
+use App\Services\Documents\Types\BaccalaureateReadinessDocument;
+use App\Services\Documents\Types\CalendarDocument;
 use App\Services\Documents\Types\ClassTimetableDocument;
 use App\Services\Documents\Types\DocumentType;
+use App\Services\Documents\Types\ExecutiveCorrespondenceDocument;
+use App\Services\Documents\Types\ExecutiveDecisionDocument;
+use App\Services\Documents\Types\ExecutiveReportDocument;
 use App\Services\Documents\Types\FinanceDocument;
 use App\Services\Documents\Types\InvoiceDocument;
 use App\Services\Documents\Types\MasterTimetableDocument;
@@ -47,9 +52,14 @@ final class DocumentRegistry
         'invoice' => InvoiceDocument::class,
         'report-card' => ReportCardDocument::class,
         'ranking' => RankingDocument::class,
+        'baccalaureate-readiness' => BaccalaureateReadinessDocument::class,
         'timetable-gaps' => TimetableGapsDocument::class,
         'timetable-covers' => TimetableCoversDocument::class,
+        'calendar' => CalendarDocument::class,
         'promotion' => PromotionDocument::class,
+        'executive-decision' => ExecutiveDecisionDocument::class,
+        'executive-correspondence' => ExecutiveCorrespondenceDocument::class,
+        'executive-report' => ExecutiveReportDocument::class,
     ];
 
     public function has(string $key): bool

@@ -17,8 +17,10 @@ $definitions = [
     'subjects' => 'id INT, name_en TEXT, name_ar TEXT',
     'teacher_assignments' => 'class_id INT, academic_year_id INT, subject_id INT, status VARCHAR(20)',
     'exams' => 'id INT, academic_year_id INT, max_score DECIMAL(5,2)',
-    'exam_scores' => 'id INT AUTO_INCREMENT PRIMARY KEY, exam_id INT, student_id INT, subject_id INT, score DECIMAL(5,2), notes VARCHAR(255), recorded_by INT, source VARCHAR(20) DEFAULT "manual", import_batch VARCHAR(40), UNIQUE(exam_id,student_id,subject_id)',
+    'exam_scores' => 'id INT AUTO_INCREMENT PRIMARY KEY, exam_id INT, student_id INT, subject_id INT, score DECIMAL(5,2), base_score DECIMAL(5,2), notes VARCHAR(255), recorded_by INT, source VARCHAR(20) DEFAULT "manual", import_batch VARCHAR(40), updated_at DATETIME NULL, UNIQUE(exam_id,student_id,subject_id)',
+    'exam_attempts' => 'id INT AUTO_INCREMENT PRIMARY KEY, exam_id INT, student_id INT, subject_id INT, attempt_number SMALLINT, score DECIMAL(5,2), notes VARCHAR(255), recorded_by INT, recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE(exam_id,student_id,subject_id,attempt_number)',
     'activity_logs' => 'user_id INT, action TEXT, entity_type TEXT, entity_id INT, description TEXT, metadata TEXT, ip_address TEXT',
+    'exam_score_corrections' => 'id INT AUTO_INCREMENT PRIMARY KEY, exam_id INT, student_id INT, subject_id INT, old_score DECIMAL(5,2), new_score DECIMAL(5,2), reason VARCHAR(500), corrected_by INT, created_at DATETIME',
 ];
 foreach ($definitions as $table => $columns) {
     $pdo->exec("CREATE TEMPORARY TABLE {$table} ({$columns}) ENGINE=InnoDB");
@@ -51,7 +53,7 @@ foreach ([
     [2=>['subject_id'=>1,'score'=>[5]]],
 ] as $invalid) {
     try {
-        $service->saveScores(1,1,[1=>['subject_id'=>1,'score'=>99]] + $invalid,null);
+        $service->saveScores(1,1,[1=>['subject_id'=>1,'score'=>75]] + $invalid,null);
         throw new LogicException('Invalid batch accepted');
     } catch (RuntimeException $expected) {
         $check($expected->getMessage() === 'validation_error', 'Unexpected validation failure');
@@ -60,9 +62,34 @@ foreach ([
 }
 // Force an actual database failure on row two and verify row one rolls back.
 try {
-    $service->saveScores(1,1,[1=>['subject_id'=>1,'score'=>99],2=>['subject_id'=>1,'score'=>50,'notes'=>str_repeat('x',300)]],null);
+    $service->saveScores(1,1,[1=>['subject_id'=>1,'score'=>75],2=>['subject_id'=>1,'score'=>50,'notes'=>str_repeat('x',300)]],null);
     throw new LogicException('Expected database failure');
 } catch (PDOException $expected) {
     $check((float)$repo->scoresForExamClass(1,1,1)[1]['score'] === 75.0, 'Database failure left a partial save');
 }
+// A change to a recorded mark is a correction: refused without a reason,
+// recorded with old/new/reason when one is given, and not logged when nothing
+// changed.
+try {
+    $service->saveScores(1,1,[1=>['subject_id'=>1,'score'=>80]],null,null);
+    throw new LogicException('A changed mark was accepted without a reason');
+} catch (RuntimeException $expected) {
+    $check($expected->getMessage() === 'correction_reason_required', 'Wrong refusal for a missing correction reason');
+    $check((float)$repo->scoresForExamClass(1,1,1)[1]['score'] === 75.0, 'Refused correction still changed the mark');
+}
+
+$service->saveScores(1,1,[1=>['subject_id'=>1,'score'=>80]],null,'Misread on the sheet; verified against the paper script');
+$check((float)$repo->scoresForExamClass(1,1,1)[1]['score'] === 80.0, 'A reasoned correction updates the mark');
+$corrections = $repo->correctionsFor(1);
+$check(count($corrections) === 1, 'Exactly one correction row is written');
+$check((float)$corrections[0]['old_score'] === 75.0 && (float)$corrections[0]['new_score'] === 80.0, 'The correction stores old and new values');
+$check(str_contains((string)$corrections[0]['reason'], 'paper script'), 'The correction stores its reason');
+
+$service->saveScores(1,1,[1=>['subject_id'=>1,'score'=>80]],null,null);
+$check(count($repo->correctionsFor(1)) === 1, 'Saving an unchanged mark writes no correction');
+
+$service->saveScores(1,1,[2=>['subject_id'=>1,'score'=>61]],null,null);
+$check((int)$repo->scoresForExamClass(1,1,1)[2]['score'] === 61, 'A first entry needs no reason');
+$check(count($repo->correctionsFor(1)) === 1, 'A first entry is not a correction');
+
 echo "PASS: subject isolation, full roster, six invalid batches, database rollback\n";

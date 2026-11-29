@@ -102,6 +102,14 @@ php -r '
     echo "Database runtime role verified.\n";
 '
 
+# The migration runner exiting zero only proves it finished. This gate checks
+# the live catalog against the release manifest: every shipped migration is
+# recorded, every table/column/RLS policy/runtime grant the new modules need is
+# present, and the standard grading bands exist. A missing object stops the
+# container here, with its name, instead of surfacing as a 500 after promotion.
+echo "Verifying database schema contract..."
+php /var/www/html/bin/schema-gate.php
+
 # One-time official school data. The marker lives on the persistent volume,
 # so a later restart never re-imports; the importers are independently
 # idempotent as a second guard. Seeding runs with the same least-privilege

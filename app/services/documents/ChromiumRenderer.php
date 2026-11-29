@@ -199,55 +199,15 @@ final class ChromiumRenderer
     /** @return array{0:int,1:string,2:string} */
     private function execute(array $arguments): array
     {
-        $command = implode(' ', array_map(
-            static fn (string $argument): string => escapeshellarg($argument),
-            $arguments
-        ));
+        $result = ProcessRunner::run($arguments, $this->projectRoot, $this->timeout());
 
-        $descriptors = [
-            0 => ['pipe', 'r'],
-            1 => ['pipe', 'w'],
-            2 => ['pipe', 'w'],
-        ];
-
-        $process = @proc_open($command, $descriptors, $pipes, $this->projectRoot);
-        if (!is_resource($process)) {
-            throw new RuntimeException('document_renderer_unavailable');
+        if ($result['timed_out']) {
+            // ProcessRunner has already killed the whole tree; the caller turns
+            // this into the user-facing "print instead" message.
+            throw new RuntimeException('document_renderer_timeout');
         }
 
-        fclose($pipes[0]);
-        stream_set_blocking($pipes[1], false);
-        stream_set_blocking($pipes[2], false);
-
-        $stdout = '';
-        $stderr = '';
-        $deadline = microtime(true) + $this->timeout();
-
-        while (true) {
-            $stdout .= (string) stream_get_contents($pipes[1]);
-            $stderr .= (string) stream_get_contents($pipes[2]);
-
-            $status = proc_get_status($process);
-            if (!$status['running']) {
-                break;
-            }
-            if (microtime(true) > $deadline) {
-                proc_terminate($process, 9);
-                fclose($pipes[1]);
-                fclose($pipes[2]);
-                proc_close($process);
-                throw new RuntimeException('document_renderer_timeout');
-            }
-            usleep(50_000);
-        }
-
-        $stdout .= (string) stream_get_contents($pipes[1]);
-        $stderr .= (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $code = proc_close($process);
-
-        return [$code, $stdout, $stderr];
+        return [$result['code'], $result['stdout'], $result['stderr']];
     }
 
     /**

@@ -81,12 +81,17 @@ $typeColors = ['allergy' => 'danger', 'medication' => 'warning', 'clinic_visit' 
                 <?= e($row['details']) ?>
               </td>
               <td class="text-muted small"><?= e($row['logger_name'] ?? '—') ?></td>
-              <?php if (hasPermission('welfare.manage')): ?>
+              <?php if (hasPermission('health.manage')): ?>
                 <td class="text-end">
-                  <form method="post" action="/welfare/health/<?= (int)$row['id'] ?>/delete" class="d-inline"
-                        data-confirm="<?= e(__('welfare.confirm_delete')) ?>">
+                  <form method="post" action="/welfare/health/<?= (int)$row['id'] ?>/void"
+                        class="d-flex gap-1 justify-content-end"
+                        title="<?= e(__('welfare.health_void_hint')) ?>">
                     <?= CsrfMiddleware::field() ?>
-                    <button type="submit" class="btn btn-sm btn-outline-danger"><?= icon('trash') ?></button>
+                    <input type="text" name="reason" class="form-control form-control-sm"
+                           style="max-width:180px" required minlength="5" maxlength="255"
+                           placeholder="<?= e(__('welfare.void_reason')) ?>"
+                           aria-label="<?= e(__('welfare.void_reason')) ?>">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><?= e(__('welfare.health_void_action')) ?></button>
                   </form>
                 </td>
               <?php endif; ?>

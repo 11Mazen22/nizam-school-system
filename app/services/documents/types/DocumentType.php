@@ -27,6 +27,18 @@ abstract class DocumentType
     abstract public function permission(): string;
 
     /**
+     * REQ-O.1 -- the classification of the data this document carries.
+     *
+     * Defaults to `internal`; a type whose paper contains personal, academic
+     * or financial records declares a higher level, and a `restricted` type
+     * additionally requires `data.manage` at the DocumentController gate.
+     */
+    public function classification(): string
+    {
+        return 'internal';
+    }
+
+    /**
      * Every NIZAM document is built from the same block model, so every type
      * can legitimately be produced in every platform format. Kept as a method
      * rather than assumed in the engine so a future type whose data genuinely

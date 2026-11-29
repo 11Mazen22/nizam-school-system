@@ -11,6 +11,7 @@ use App\Response;
 use App\Repositories\LibraryRepository;
 use App\Repositories\StudentRepository;
 use App\Repositories\TeacherRepository;
+use App\Services\LibraryService;
 
 final class LibraryController extends Controller
 {
@@ -114,5 +115,83 @@ final class LibraryController extends Controller
             Flash::error($message === $key ? __('library.missing_book') : $message);
         }
         Response::redirect('/library/borrows');
+    }
+
+    // ------------------------------------------------------------ reservations
+
+    public function reservations(Request $request): void
+    {
+        $status = $request->query('status');
+        $status = in_array($status, ['waiting', 'ready', 'fulfilled', 'cancelled'], true) ? (string) $status : null;
+
+        $this->view('library/reservations', [
+            'reservations' => $this->repository->allReservations($status),
+            'books' => $this->repository->allBooks(),
+            'students' => (new StudentRepository())->all(),
+            'teachers' => (new TeacherRepository())->all(),
+            'activeStatus' => $status,
+            'statuses' => ['waiting', 'ready', 'fulfilled', 'cancelled'],
+        ]);
+    }
+
+    public function reserve(Request $request): void
+    {
+        $actorId = (int) ($_SESSION['user_id'] ?? 0);
+        $borrowerType = (string) ($request->post('borrower_type') ?? 'student');
+        $borrowerId = $borrowerType === 'teacher'
+            ? (int) ($request->post('teacher_id') ?? 0)
+            : (int) ($request->post('student_id') ?? 0);
+
+        try {
+            (new LibraryService($this->repository))->reserve(
+                (int) ($request->post('book_id') ?? 0),
+                $borrowerType,
+                $borrowerId,
+                $request->post('note') === null ? null : (string) $request->post('note'),
+                $actorId > 0 ? $actorId : null
+            );
+            Flash::success(__('library.reservation_created'));
+        } catch (\RuntimeException $e) {
+            $this->reservationError($e);
+        }
+        Response::redirect('/library/reservations');
+    }
+
+    public function cancelReservation(Request $request): void
+    {
+        $actorId = (int) ($_SESSION['user_id'] ?? 0);
+        try {
+            (new LibraryService($this->repository))->cancel(
+                (int) $request->paramInt('id'),
+                $actorId > 0 ? $actorId : null
+            );
+            Flash::success(__('library.reservation_cancelled'));
+        } catch (\RuntimeException $e) {
+            $this->reservationError($e);
+        }
+        Response::redirect('/library/reservations');
+    }
+
+    public function fulfilReservation(Request $request): void
+    {
+        $actorId = (int) ($_SESSION['user_id'] ?? 0);
+        try {
+            (new LibraryService($this->repository))->fulfil(
+                (int) $request->paramInt('id'),
+                (string) ($request->post('due_date') ?? ''),
+                $actorId > 0 ? $actorId : null
+            );
+            Flash::success(__('library.reservation_fulfilled'));
+        } catch (\RuntimeException $e) {
+            $this->reservationError($e);
+        }
+        Response::redirect('/library/reservations');
+    }
+
+    private function reservationError(\RuntimeException $e): void
+    {
+        $key = 'library.reservation_error.' . $e->getMessage();
+        $message = __($key);
+        Flash::error($message === $key ? __('library.missing_fields') : $message);
     }
 }

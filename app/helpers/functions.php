@@ -87,8 +87,11 @@ function __(string $key, array $replace = []): string
     }
 
     $text = $lang[$key] ?? $key;
+    // Both placeholder styles are used in the language files: ":name" and
+    // "{name}". Supporting both means a view can pass its values once and a
+    // key never reaches the page with a literal "{count}" in it.
     foreach ($replace as $search => $value) {
-        $text = str_replace(':' . $search, (string) $value, $text);
+        $text = str_replace([':' . $search, '{' . $search . '}'], (string) $value, $text);
     }
     return $text;
 }
@@ -201,6 +204,22 @@ function moduleLabel(string $key): string
 }
 
 /**
+ * Label for a PERMISSION module group (roles governance matrix). Permission
+ * modules are their own taxonomy (students, timetable, welfare, ...) and do
+ * not always match the installable-module registry keys that moduleLabel()
+ * resolves, so permission groups get their own translation namespace and fall
+ * back to the registry label when a key overlaps.
+ */
+function permissionGroupLabel(string $key): string
+{
+    $translated = __('permission.module.' . $key);
+    if ($translated !== 'permission.module.' . $key) {
+        return $translated;
+    }
+    return moduleLabel($key);
+}
+
+/**
  * Translated label for an activity-log action key (e.g. 'backup.created').
  * Found live: activity_logs.description is a free-text string baked in
  * English at the moment each ActivityLogger::log() call happens (§C's own
@@ -251,42 +270,86 @@ function navItems(): array
     $catalog = [
         ['key' => 'dashboard', 'href' => '/dashboard', 'label' => 'nav.dashboard', 'permission' => null, 'icon' => 'dashboard', 'group' => 'main', 'module' => 'core'],
         ['key' => 'notifications', 'href' => '/notifications', 'label' => 'nav.notifications', 'permission' => null, 'icon' => 'bell', 'group' => 'main', 'module' => 'communication'],
+        ['key' => 'help', 'href' => '/help', 'label' => 'nav.help', 'permission' => null, 'icon' => 'info', 'group' => 'main', 'module' => 'core'],
+
+        // One stable destination in the platform sidebar. The twelve module
+        // screens live in the Executive Office subnav, which keeps this
+        // already-dense sidebar from growing one link per screen.
+        ['key' => 'executive', 'href' => '/executive', 'label' => 'nav.executive_overview', 'permission' => 'executive.view', 'icon' => 'briefcase', 'group' => 'main', 'module' => 'executive_office'],
 
         ['key' => 'academic-years', 'href' => '/academic-years', 'label' => 'nav.academic_years', 'permission' => 'academic_years.view', 'icon' => 'calendar', 'group' => 'academic', 'module' => 'academics'],
         ['key' => 'grades', 'href' => '/grades', 'label' => 'nav.grades', 'permission' => 'grades.view', 'icon' => 'layers', 'group' => 'academic', 'module' => 'academics'],
         ['key' => 'subjects', 'href' => '/subjects', 'label' => 'nav.subjects', 'permission' => 'subjects.view', 'icon' => 'book', 'group' => 'academic', 'module' => 'academics'],
         ['key' => 'classes', 'href' => '/classes', 'label' => 'nav.classes', 'permission' => 'classes.view', 'icon' => 'chalkboard', 'group' => 'academic', 'module' => 'academics'],
+        ['key' => 'curriculum', 'href' => '/curriculum', 'label' => 'nav.curriculum', 'permission' => 'curriculum.view', 'icon' => 'book-open', 'group' => 'academic', 'module' => 'academics'],
         ['key' => 'timetable', 'href' => '/timetable', 'label' => 'nav.timetable', 'permission' => 'timetable.view', 'icon' => 'grid', 'group' => 'academic', 'module' => 'academics'],
         ['key' => 'assessments', 'href' => '/assessments', 'label' => 'nav.assessments', 'permission' => 'exams.view', 'icon' => 'clipboard-check', 'group' => 'academic', 'module' => 'exams'],
+        ['key' => 'baccalaureate', 'href' => '/baccalaureate', 'label' => 'nav.baccalaureate', 'permission' => 'exams.view', 'icon' => 'graduation-cap', 'group' => 'academic', 'module' => 'exams'],
+        ['key' => 'homework', 'href' => '/homework', 'label' => 'nav.homework', 'permission' => 'homework.view', 'icon' => 'clipboard-list', 'group' => 'academic', 'module' => 'academics'],
+        ['key' => 'rubrics', 'href' => '/rubrics', 'label' => 'nav.rubrics', 'permission' => 'rubrics.view', 'icon' => 'clipboard-check', 'group' => 'academic', 'module' => 'academics'],
+        ['key' => 'projects', 'href' => '/projects', 'label' => 'nav.projects', 'permission' => 'projects.view', 'icon' => 'briefcase', 'group' => 'academic', 'module' => 'academics'],
+        ['key' => 'calendar', 'href' => '/calendar', 'label' => 'nav.calendar', 'permission' => 'calendar.view', 'icon' => 'calendar', 'group' => 'academic', 'module' => 'academics'],
 
         ['key' => 'students', 'href' => '/students', 'label' => 'nav.students', 'permission' => 'students.view', 'icon' => 'users', 'group' => 'people', 'module' => 'people'],
         ['key' => 'roster-verification', 'href' => '/students/verification', 'label' => 'nav.roster_verification', 'permission' => 'students.view', 'icon' => 'clipboard-check', 'group' => 'people', 'module' => 'people'],
         ['key' => 'guardians', 'href' => '/guardians', 'label' => 'nav.guardians', 'permission' => 'guardians.view', 'icon' => 'users-group', 'group' => 'people', 'module' => 'people'],
         ['key' => 'teachers', 'href' => '/teachers', 'label' => 'nav.teachers', 'permission' => 'teachers.view', 'icon' => 'graduation-cap', 'group' => 'people', 'module' => 'people'],
         ['key' => 'users', 'href' => '/users', 'label' => 'nav.users', 'permission' => 'users.manage', 'icon' => 'users-cog', 'group' => 'people', 'module' => 'core'],
+        ['key' => 'committees', 'href' => '/committees', 'label' => 'nav.committees', 'permission' => 'committees.view', 'icon' => 'users', 'group' => 'people', 'module' => 'core'],
 
         ['key' => 'admissions', 'href' => '/admissions', 'label' => 'nav.admissions', 'permission' => 'admissions.view', 'icon' => 'sparkle', 'group' => 'operations', 'module' => 'admissions'],
+        ['key' => 'front-office', 'href' => '/front-office', 'label' => 'nav.front_office', 'permission' => 'front_office.view', 'icon' => 'inbox', 'group' => 'operations', 'module' => 'core'],
+        ['key' => 'request-desk', 'href' => '/requests', 'label' => 'nav.request_desk', 'permission' => 'front_office.view', 'icon' => 'clipboard-list', 'group' => 'operations', 'module' => 'core'],
+        ['key' => 'approvals', 'href' => '/approvals', 'label' => 'nav.approvals', 'permission' => ['executive.decisions.approve', 'finance.approve', 'improvement.review', 'hr.manage'], 'icon' => 'clipboard-check', 'group' => 'operations', 'module' => 'core'],
+        ['key' => 'assets', 'href' => '/assets', 'label' => 'nav.assets', 'permission' => 'assets.view', 'icon' => 'archive', 'group' => 'operations', 'module' => 'core'],
+        ['key' => 'facilities', 'href' => '/facilities', 'label' => 'nav.facilities', 'permission' => 'facilities.view', 'icon' => 'building', 'group' => 'operations', 'module' => 'core'],
+        ['key' => 'maintenance', 'href' => '/maintenance', 'label' => 'nav.maintenance', 'permission' => 'maintenance.view', 'icon' => 'settings', 'group' => 'operations', 'module' => 'core'],
+        ['key' => 'announcements', 'href' => '/announcements', 'label' => 'nav.announcements', 'permission' => 'announcements.view', 'icon' => 'bell', 'group' => 'operations', 'module' => 'core'],
+        ['key' => 'access-reviews', 'href' => '/access-reviews', 'label' => 'nav.access_reviews', 'permission' => 'access.review', 'icon' => 'shield-check', 'group' => 'people', 'module' => 'core'],
+        ['key' => 'offboarding', 'href' => '/offboarding', 'label' => 'nav.offboarding', 'permission' => 'offboarding.manage', 'icon' => 'user-x', 'group' => 'people', 'module' => 'core'],
+        ['key' => 'improvement', 'href' => '/improvement', 'label' => 'nav.improvement', 'permission' => 'improvement.view', 'icon' => 'target', 'group' => 'reports', 'module' => 'core'],
+        ['key' => 'collaboration', 'href' => '/collaboration', 'label' => 'nav.collaboration', 'permission' => 'collaboration.view', 'icon' => 'book-open', 'group' => 'academic', 'module' => 'academics'],
+        ['key' => 'emergency', 'href' => '/emergency', 'label' => 'nav.emergency', 'permission' => 'emergency.view', 'icon' => 'shield-alert', 'group' => 'operations', 'module' => 'safety'],
+        ['key' => 'safety', 'href' => '/safety', 'label' => 'nav.safety', 'permission' => 'safety.view', 'icon' => 'clipboard-check', 'group' => 'operations', 'module' => 'safety'],
+        ['key' => 'trips', 'href' => '/trips', 'label' => 'nav.trips', 'permission' => 'trips.view', 'icon' => 'bus', 'group' => 'operations', 'module' => 'trips'],
+        ['key' => 'gate', 'href' => '/gate', 'label' => 'nav.gate', 'permission' => 'gate.view', 'icon' => 'shield-check', 'group' => 'operations', 'module' => 'core'],
         ['key' => 'attendance', 'href' => '/attendance', 'label' => 'nav.attendance', 'permission' => 'attendance.view', 'icon' => 'check-circle', 'group' => 'operations', 'module' => 'attendance'],
-        ['key' => 'assignments', 'href' => '/assignments', 'label' => 'nav.assignments', 'permission' => 'assignments.view', 'icon' => 'clipboard-list', 'group' => 'operations', 'module' => 'academics'],
+        ['key' => 'attendance-policy', 'href' => '/attendance/policy', 'label' => 'nav.attendance_policy', 'permission' => 'attendance.view', 'icon' => 'shield-check', 'group' => 'operations', 'module' => 'attendance'],
+        ['key' => 'assignments', 'href' => '/assignments', 'label' => 'nav.assignments', 'permission' => 'assignments.view', 'icon' => 'clipboard-list', 'group' => 'people', 'module' => 'academics'],
         ['key' => 'exams', 'href' => '/exams', 'label' => 'nav.exams', 'permission' => 'exams.view', 'icon' => 'star', 'group' => 'operations', 'module' => 'exams'],
-        ['key' => 'promotion', 'href' => '/students/promotion', 'label' => 'nav.promotion', 'permission' => 'students.promote', 'icon' => 'trending-up', 'group' => 'operations', 'module' => 'academics'],
+        ['key' => 'exams-administration', 'href' => '/exams/administration', 'label' => 'nav.exams_administration', 'permission' => 'exams.view', 'icon' => 'clipboard-check', 'group' => 'operations', 'module' => 'exams'],
+        ['key' => 'promotion', 'href' => '/students/promotion', 'label' => 'nav.promotion', 'permission' => 'students.promote', 'icon' => 'trending-up', 'group' => 'people', 'module' => 'academics'],
         ['key' => 'transport', 'href' => '/transport', 'label' => 'nav.transport', 'permission' => 'transport.view', 'icon' => 'bus', 'group' => 'operations', 'module' => 'transport'],
         ['key' => 'library', 'href' => '/library', 'label' => 'nav.library', 'permission' => 'library.view', 'icon' => 'book-open', 'group' => 'operations', 'module' => 'library'],
 
         ['key' => 'welfare-discipline', 'href' => '/welfare/discipline', 'label' => 'nav.discipline', 'permission' => 'welfare.view', 'icon' => 'alert-triangle', 'group' => 'welfare', 'module' => 'welfare'],
-        ['key' => 'welfare-health', 'href' => '/welfare/health', 'label' => 'nav.health', 'permission' => 'welfare.view', 'icon' => 'heart-pulse', 'group' => 'welfare', 'module' => 'health_records'],
+        ['key' => 'student-affairs', 'href' => '/student-affairs', 'label' => 'nav.student_affairs', 'permission' => 'affairs.view', 'icon' => 'users', 'group' => 'welfare', 'module' => 'welfare'],
+        ['key' => 'interventions', 'href' => '/interventions', 'label' => 'nav.interventions', 'permission' => 'welfare.view', 'icon' => 'shield', 'group' => 'welfare', 'module' => 'welfare'],
+        ['key' => 'welfare-health', 'href' => '/welfare/health', 'label' => 'nav.health', 'permission' => 'health.view', 'icon' => 'heart-pulse', 'group' => 'welfare', 'module' => 'health_records'],
+        ['key' => 'reflections', 'href' => '/reflections/shared', 'label' => 'nav.reflections', 'permission' => 'reflections.view', 'icon' => 'book-open', 'group' => 'welfare', 'module' => 'welfare'],
 
         ['key' => 'finance', 'href' => '/finance', 'label' => 'nav.finance', 'permission' => 'finance.view', 'icon' => 'wallet', 'group' => 'business', 'module' => 'finance'],
+        ['key' => 'finance-governance', 'href' => '/finance/governance', 'label' => 'nav.finance_governance', 'permission' => 'finance.manage', 'icon' => 'lock', 'group' => 'business', 'module' => 'finance'],
+        ['key' => 'records-retention', 'href' => '/records/retention', 'label' => 'nav.retention', 'permission' => 'records.manage', 'icon' => 'archive', 'group' => 'system', 'module' => 'core'],
+        ['key' => 'data-governance', 'href' => '/data-governance', 'label' => 'nav.data_governance', 'permission' => 'data.manage', 'icon' => 'database', 'group' => 'system', 'module' => 'core'],
+        ['key' => 'privacy', 'href' => '/privacy', 'label' => 'nav.privacy', 'permission' => 'privacy.view', 'icon' => 'shield-check', 'group' => 'system', 'module' => 'core'],
+        ['key' => 'sources', 'href' => '/sources', 'label' => 'nav.sources', 'permission' => 'sources.view', 'icon' => 'clipboard-list', 'group' => 'system', 'module' => 'core'],
+        ['key' => 'identity', 'href' => '/settings/identity', 'label' => 'nav.identity', 'permission' => 'users.manage', 'icon' => 'link', 'group' => 'system', 'module' => 'core'],
         ['key' => 'hr', 'href' => '/hr', 'label' => 'nav.hr', 'permission' => 'hr.view', 'icon' => 'briefcase', 'group' => 'business', 'module' => 'hr'],
 
+        ['key' => 'workspaces', 'href' => '/portal', 'label' => 'nav.workspaces', 'permission' => ['portal.teacher', 'portal.family', 'portal.student', 'affairs.view'], 'icon' => 'grid', 'group' => 'portals', 'module' => 'core'],
         ['key' => 'portal-teacher', 'href' => '/portal/teacher', 'label' => 'nav.portal_teacher', 'permission' => 'portal.teacher', 'icon' => 'chalkboard-teacher', 'group' => 'portals', 'module' => 'core'],
+        ['key' => 'portal-student', 'href' => '/portal/student', 'label' => 'nav.portal_student', 'permission' => 'portal.student', 'icon' => 'graduation-cap', 'group' => 'portals', 'module' => 'core'],
         ['key' => 'portal-family', 'href' => '/portal/family', 'label' => 'nav.portal_family', 'permission' => 'portal.family', 'icon' => 'home', 'group' => 'portals', 'module' => 'guardian_portal'],
 
         ['key' => 'reports', 'href' => '/reports', 'label' => 'nav.reports', 'permission' => 'reports.view', 'icon' => 'chart', 'group' => 'reports', 'module' => 'reports'],
+        ['key' => 'data-quality', 'href' => '/data-quality', 'label' => 'nav.data_quality', 'permission' => 'reports.view', 'icon' => 'users', 'group' => 'reports', 'module' => 'core'],
+        ['key' => 'metrics', 'href' => '/metrics', 'label' => 'nav.metrics', 'permission' => 'reports.view', 'icon' => 'chart', 'group' => 'reports', 'module' => 'core'],
         ['key' => 'activity-log', 'href' => '/activity-log', 'label' => 'nav.activity_log', 'permission' => 'activity_log.view', 'icon' => 'activity', 'group' => 'reports', 'module' => 'core'],
 
         ['key' => 'settings', 'href' => '/settings/profile', 'label' => 'nav.settings', 'permission' => 'settings.manage', 'icon' => 'settings', 'group' => 'system', 'module' => 'core'],
         ['key' => 'modules', 'href' => '/settings/modules', 'label' => 'nav.modules', 'permission' => 'modules.manage', 'icon' => 'puzzle', 'group' => 'system', 'module' => 'core'],
+        ['key' => 'upgrade', 'href' => '/settings/upgrade', 'label' => 'nav.upgrade', 'permission' => 'settings.manage', 'icon' => 'shield-check', 'group' => 'system', 'module' => 'core'],
         ['key' => 'backups', 'href' => '/backups', 'label' => 'nav.backups', 'permission' => 'backups.run', 'icon' => 'shield-check', 'group' => 'system', 'module' => 'core'],
     ];
 
@@ -367,6 +430,7 @@ function icon(string $name, string $class = ''): string
         'dashboard' => '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
         'calendar' => '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
         'layers' => '<path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="M2.5 13 12 18l9.5-5M2.5 10.5 12 15.5l9.5-5"/>',
+        'building' => '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10.5 21v-3h3v3"/>',
         'grid' => '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/>',
         'book' => '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5V4.5Z"/><path d="M4 19a2.5 2.5 0 0 1 2.5-2.5H20"/>',
         'chalkboard' => '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4M7 9l2.5 2.5L14 7"/>',
@@ -398,21 +462,33 @@ function icon(string $name, string $class = ''): string
         'menu' => '<path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/>',
         'list' => '<circle cx="4" cy="6" r="1"/><path d="M8 6h12"/><circle cx="4" cy="12" r="1"/><path d="M8 12h12"/><circle cx="4" cy="18" r="1"/><path d="M8 18h12"/>',
         'globe' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.7 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.7-3.8-9S9.5 5.5 12 3Z"/>',
+        'table' => '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M9 4v16M15 4v16M3 14.5h18"/>',
+        'code' => '<path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/>',
         'logout' => '<path d="M9 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h3"/><path d="M15.5 16.5 20 12l-4.5-4.5M20 12H8.5"/>',
         'alert-triangle' => '<path d="M12 3.5 2 20.5h20L12 3.5Z"/><path d="M12 10v4.2M12 17.5h.01"/>',
         'alert-circle' => '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.2M12 16.5h.01"/>',
         'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6h.01"/>',
         'file-text' => '<path d="M6.5 2.5h8l4.5 4.5V21a1 1 0 0 1-1 1h-11.5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1Z"/><path d="M14 2.5V7h4.5M8.5 12h7M8.5 16h7"/>',
+        'file-earmark-text' => '<path d="M6.5 2.5h8l4.5 4.5V21a1 1 0 0 1-1 1h-11.5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1Z"/><path d="M14 2.5V7h4.5M8.5 12h7M8.5 16h7"/>',
         'printer' => '<path d="M6.5 8.5V3h11v5.5"/><rect x="3.5" y="8.5" width="17" height="8" rx="1.5"/><path d="M6.5 15.5H17.5V21h-11v-5.5Z"/>',
         'filter' => '<path d="M3.5 4.5h17L14 13v6l-4 2v-8L3.5 4.5Z"/>',
         'image' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.75"/><path d="m5 18 5.5-5.5a1.8 1.8 0 0 1 2.5 0L19 18"/>',
         'lock' => '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
+        'play' => '<path d="M7.5 4.8v14.4L19.5 12Z"/>',
+        'paperclip' => '<path d="M20 11.5 11.6 20a5.2 5.2 0 0 1-7.4-7.4l9-9a3.5 3.5 0 0 1 4.9 4.9l-8.8 8.8a1.8 1.8 0 0 1-2.5-2.5l8-8"/>',
+        'circle' => '<circle cx="12" cy="12" r="8.5"/>',
+        'target' => '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+        'folder' => '<path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.5h7.6a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2Z"/>',
         'mail' => '<rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>',
         'phone' => '<path d="M6 3.5h3l1.3 4.5-2.2 1.7a12.5 12.5 0 0 0 5.7 5.7l1.7-2.2 4.5 1.3v3a2 2 0 0 1-2.2 2A17.5 17.5 0 0 1 4 5.7 2 2 0 0 1 6 3.5Z"/>',
         'map-pin' => '<path d="M12 21.5S5 15 5 10a7 7 0 0 1 14 0c0 5-7 11.5-7 11.5Z"/><circle cx="12" cy="10" r="2.5"/>',
         'inbox' => '<path d="M4 12.5h4.2l1.6 2.5h4.4l1.6-2.5H20"/><path d="m5.5 4.5 11 0 3.5 8v6.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 2 19V12.5l3.5-8Z"/>',
         'database' => '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5V18c0 1.66 3.6 3 8 3s8-1.34 8-3V5.5"/><path d="M4 12c0 1.66 3.6 3 8 3s8-1.34 8-3"/>',
+        'link' => '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.5-1.5"/>',
+        'unlink' => '<path d="m3 3 18 18"/><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-1.8-6.6"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 1.8 6.6"/>',
         'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.3l3.5 2"/>',
+        'history' => '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4.3l3 1.7"/>',
+        'arrow-right-left' => '<path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8"/>',
         'star' => '<path d="m12 3 2.7 5.9 6.3.7-4.7 4.4 1.2 6.3L12 17.2 6.5 20.3l1.2-6.3-4.7-4.4 6.3-.7L12 3Z"/>',
         'home' => '<path d="m3.5 11 8.5-8 8.5 8"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/>',
         'arrow-forward' => '<path d="M4.5 12h15M13 5.5 19.5 12 13 18.5"/>',

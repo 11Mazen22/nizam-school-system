@@ -11,8 +11,11 @@ use App\Repositories\ClassRepository;
 use App\Repositories\ExamRepository;
 use App\Request;
 use App\Response;
+use App\Services\ActivityLogger;
 use App\Services\ExamScoreImportService;
+use App\Services\ExamRetakeService;
 use App\Services\ExamService;
+use App\Services\PortalService;
 use RuntimeException;
 use Throwable;
 
@@ -22,6 +25,7 @@ final class ExamController extends Controller
         private readonly ExamService     $service = new ExamService(),
         private readonly ExamRepository  $repo    = new ExamRepository(),
         private readonly ClassRepository $classes = new ClassRepository(),
+        private readonly ExamRetakeService $retakes = new ExamRetakeService(),
     ) {
     }
 
@@ -77,10 +81,58 @@ final class ExamController extends Controller
     {
         $id = $request->paramInt('id');
         if ($id !== null) {
-            $this->service->deleteExam($id);
-            Flash::set('success', __('exams.deleted'));
+            try {
+                $this->service->deleteExam($id);
+                Flash::set('success', __('exams.deleted'));
+            } catch (RuntimeException $e) {
+                // REQ-32.8: an exam with recorded results is deactivated, never
+                // deleted, so the marks stay in the learner's record.
+                Flash::set('error', $e->getMessage() === 'has_results'
+                    ? __('exams.delete_has_results')
+                    : __('exams.delete_failed'));
+            }
         }
         $this->redirect('/exams');
+    }
+
+    /** GET /exams/administration — examination completeness and publication. */
+    public function administration(Request $request): void
+    {
+        $yearId = AcademicYearContext::activeYearId();
+        $workspace = $yearId !== null
+            ? (new PortalService())->examinationWorkspace($yearId)
+            : null;
+
+        $this->view('exams/administration', [
+            'workspace' => $workspace,
+            'yearId' => $yearId,
+        ]);
+    }
+
+    /** POST /exams/{id}/publish — publish or withdraw results from portals. */
+    public function publish(Request $request): void
+    {
+        $id = (int) ($request->paramInt('id') ?? 0);
+        $yearId = AcademicYearContext::activeYearId();
+        $exam = $this->repo->find($id);
+        if ($exam === null || $yearId === null || (int) $exam['academic_year_id'] !== $yearId) {
+            Flash::set('danger', __('exams.not_found'));
+            $this->redirect('/exams/administration');
+            return;
+        }
+
+        $publish = (string) ($request->post('publish', '0') ?? '0') === '1';
+        $this->repo->setActive($id, $publish);
+        ActivityLogger::log(
+            'exam.publication',
+            'exams',
+            $id,
+            $publish
+                ? 'Exam results published to learner and guardian portals'
+                : 'Exam results withdrawn from learner and guardian portals'
+        );
+        Flash::set('success', __($publish ? 'exams.published_ok' : 'exams.unpublished_ok'));
+        $this->redirect('/exams/administration');
     }
 
     /** GET /exams/{id}/scores?class_id=N — grade entry sheet. */
@@ -113,7 +165,96 @@ final class ExamController extends Controller
             'subjectId' => $subjectId,
             'sheet'    => $sheet,
             'scale'    => $this->service->activeScale(),
+            'corrections' => $this->service->corrections($examId),
         ]);
+    }
+
+    /** GET /exams/{id}/attempts?class_id=N&subject_id=M — retakes and their rule. */
+    public function attempts(Request $request): void
+    {
+        $examId = $request->paramInt('id') ?? 0;
+        $classId = (int) ($request->query('class_id') ?? 0);
+        $yearId = AcademicYearContext::activeYearId();
+        $exam = $this->repo->find($examId);
+        if ($exam === null || (int) $exam['academic_year_id'] !== $yearId) {
+            Flash::set('danger', __('exams.not_found'));
+            $this->redirect('/exams');
+
+            return;
+        }
+
+        $classes = $yearId ? $this->classes->allForYear($yearId) : [];
+        $subjects = $classId > 0 && $yearId ? $this->repo->subjectsForClass($classId, $yearId) : [];
+        $subjectId = (int) ($request->query('subject_id') ?? ($subjects[0]['id'] ?? 0));
+        if (!in_array($subjectId, array_map('intval', array_column($subjects, 'id')), true)) {
+            $subjectId = 0;
+        }
+
+        $grouped = [];
+        if ($classId > 0) {
+            foreach ($this->repo->attemptsForExamClass($examId, $classId) as $attempt) {
+                $grouped[(int) $attempt['student_id'] . ':' . (int) $attempt['subject_id']][] = $attempt;
+            }
+        }
+        $sheet = $classId > 0 && $subjectId > 0
+            ? $this->repo->scoresForExamClass($examId, $classId, $subjectId)
+            : [];
+
+        $this->view('exams/attempts', [
+            'exam' => $exam,
+            'classes' => $classes,
+            'classId' => $classId,
+            'subjects' => $subjects,
+            'subjectId' => $subjectId,
+            'sheet' => $sheet,
+            'attempts' => $grouped,
+            'rule' => $this->retakes->rule(),
+            'rules' => ExamRetakeService::RULES,
+        ]);
+    }
+
+    /** POST /exams/{id}/attempts — append one retake sitting. */
+    public function recordAttempt(Request $request): void
+    {
+        $examId = (int) ($request->paramInt('id') ?? 0);
+        $classId = (int) ($request->post('class_id', '0') ?? '0');
+        $subjectId = (int) ($request->post('subject_id', '0') ?? '0');
+        $studentId = (int) ($request->post('student_id', '0') ?? '0');
+        $score = (float) ($request->post('score', '') ?? '');
+        $notes = trim((string) ($request->post('notes', '') ?? ''));
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+
+        $back = '/exams/' . $examId . '/attempts?class_id=' . $classId . '&subject_id=' . $subjectId;
+        try {
+            $number = $this->retakes->record($examId, $studentId, $subjectId, $score, $notes ?: null, $userId ?: null);
+            Flash::set('success', __('exams.retake_recorded', ['number' => (string) $number]));
+        } catch (RuntimeException $e) {
+            $key = match ($e->getMessage()) {
+                'invalid_score' => 'exams.retake_invalid_score',
+                'student_not_enrolled' => 'exams.retake_not_enrolled',
+                'first_sitting_required' => 'exams.retake_first_sitting_required',
+                'year_closed' => 'exams.year_closed',
+                default => 'exams.not_found',
+            };
+            Flash::set('danger', __($key));
+        }
+        $this->redirect($back);
+    }
+
+    /** POST /exams/retake-rule — choose how retakes select the result. */
+    public function setRetakeRule(Request $request): void
+    {
+        $rule = (string) ($request->post('rule', '') ?? '');
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $yearId = AcademicYearContext::activeYearId();
+
+        try {
+            $count = $this->retakes->changeRule($rule, $yearId, $userId ?: null);
+            Flash::set('success', __('exams.retake_rule_saved', ['count' => (string) $count]));
+        } catch (RuntimeException) {
+            Flash::set('danger', __('exams.retake_rule_invalid'));
+        }
+        $this->redirect('/exams');
     }
 
     /** POST /exams/{id}/scores — save grades. */
@@ -124,22 +265,27 @@ final class ExamController extends Controller
         $userId  = (int) ($_SESSION['user_id'] ?? 0);
 
         // scores[studentId][subject_id|score|notes]
-        $rawScores = $_POST['scores'] ?? [];
+        $rawScores = $request->postNested('scores');
         $records   = [];
         try {
-            if (!is_array($rawScores)) {
-                throw new RuntimeException('validation_error');
-            }
             foreach ($rawScores as $sid => $entry) {
-                if (filter_var($sid, FILTER_VALIDATE_INT) === false || !is_array($entry)) {
+                if (filter_var($sid, FILTER_VALIDATE_INT) === false) {
                     throw new RuntimeException('validation_error');
                 }
                 $records[$sid] = $entry;
             }
-            $this->service->saveScores($examId, $classId, $records, $userId ?: null);
+            $this->service->saveScores(
+                $examId,
+                $classId,
+                $records,
+                $userId ?: null,
+                (string) $request->post('correction_reason', '')
+            );
             Flash::set('success', __('exams.scores_saved'));
-        } catch (RuntimeException) {
-            Flash::set('danger', __('exams.scores_failed'));
+        } catch (RuntimeException $e) {
+            Flash::set('danger', $e->getMessage() === 'correction_reason_required'
+                ? __('exams.correction_reason_required')
+                : __('exams.scores_failed'));
         }
         $subjectId = (int) ($request->post('subject_id', '0') ?? '0');
         $this->redirect("/exams/{$examId}/scores?class_id={$classId}&subject_id={$subjectId}");

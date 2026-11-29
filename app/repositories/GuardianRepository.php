@@ -36,6 +36,70 @@ final class GuardianRepository
         return $row ?: null;
     }
 
+    /**
+     * REQ-3.2: a guardian link row is authoritative when one exists; the
+     * legacy `guardians.user_id` column is the fallback.
+     *
+     * @return list<array<string,mixed>> guardian identities explicitly linked to one login
+     */
+    public function forUser(int $userId): array
+    {
+        $linked = Database::connection()->prepare(
+            'SELECT person_id FROM person_account_links
+              WHERE user_id = :user AND person_type = \'guardian\' AND unlinked_at IS NULL
+              ORDER BY id ASC'
+        );
+        $linked->execute(['user' => $userId]);
+        $ids = array_map('intval', $linked->fetchAll(PDO::FETCH_COLUMN) ?: []);
+
+        if ($ids === []) {
+            return $this->forUserLegacy($userId);
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        // A login may only act as a guardian when at least one relationship has
+        // been verified and not revoked. An unverified link is a data-entry
+        // draft, not portal access.
+        $stmt = Database::connection()->prepare(
+            'SELECT g.*,
+                    (SELECT COUNT(*) FROM student_guardians sg
+                      WHERE sg.guardian_id = g.id AND sg.verified_at IS NOT NULL AND sg.revoked_at IS NULL) AS student_count
+             FROM guardians g
+             WHERE g.id IN (' . $placeholders . ')
+               AND EXISTS (
+                   SELECT 1 FROM student_guardians sg
+                    WHERE sg.guardian_id = g.id
+                      AND sg.verified_at IS NOT NULL
+                      AND sg.revoked_at IS NULL
+               )
+             ORDER BY g.full_name ASC'
+        );
+        $stmt->execute($ids);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** The pre-link-table convention, kept for installs that have not reconciled. */
+    public function forUserLegacy(int $userId): array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT g.*,
+                    (SELECT COUNT(*) FROM student_guardians sg
+                      WHERE sg.guardian_id = g.id AND sg.verified_at IS NOT NULL AND sg.revoked_at IS NULL) AS student_count
+             FROM guardians g
+             WHERE g.user_id = :user
+               AND EXISTS (
+                   SELECT 1 FROM student_guardians sg
+                    WHERE sg.guardian_id = g.id
+                      AND sg.verified_at IS NOT NULL
+                      AND sg.revoked_at IS NULL
+               )
+             ORDER BY g.full_name ASC'
+        );
+        $stmt->execute(['user' => $userId]);
+        return $stmt->fetchAll() ?: [];
+    }
+
     public function create(array $data): int
     {
         $pdo = Database::connection();
@@ -93,7 +157,9 @@ final class GuardianRepository
     public function getForStudent(int $studentId): array
     {
         $stmt = Database::connection()->prepare(
-            'SELECT g.*, sg.relationship, sg.is_primary, sg.is_emergency, sg.can_pickup, sg.receives_reports
+            'SELECT g.*, sg.relationship, sg.is_primary, sg.is_emergency, sg.can_pickup, sg.receives_reports,
+                    sg.verified_at, sg.verified_by, sg.verification_reference,
+                    sg.revoked_at, sg.revoked_by, sg.revocation_reason
              FROM student_guardians sg
              JOIN guardians g ON g.id = sg.guardian_id
              WHERE sg.student_id = :student_id
@@ -103,22 +169,114 @@ final class GuardianRepository
         return $stmt->fetchAll() ?: [];
     }
 
-    public function getStudentsForGuardian(int $guardianId): array
+    /**
+     * The children a guardian may see. Portal code passes `true` so an
+     * unverified or revoked relationship is invisible to the guardian; office
+     * screens keep the full list so the verification desk can work on it.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function getStudentsForGuardian(int $guardianId, bool $verifiedOnly = false): array
     {
-        $stmt = Database::connection()->prepare(
-            'SELECT s.id, s.student_code, s.full_name, s.gender, s.date_of_birth, s.status,
-                    sg.relationship, sg.is_primary,
-                    c.name AS class_name, g.name_en AS grade_name_en, g.name_ar AS grade_name_ar
-             FROM student_guardians sg
-             JOIN students s ON s.id = sg.student_id
-             LEFT JOIN student_enrollments se ON se.student_id = s.id AND se.status = \'active\'
-             LEFT JOIN classes c ON c.id = se.class_id
-             LEFT JOIN grades g ON g.id = se.grade_id
-             WHERE sg.guardian_id = :guardian_id
-             ORDER BY s.full_name ASC'
-        );
+        $sql = 'SELECT s.id, s.student_code, s.full_name, s.gender, s.date_of_birth, s.status,
+                       sg.relationship, sg.is_primary, sg.verified_at, sg.revoked_at,
+                       c.name AS class_name, g.name_en AS grade_name_en, g.name_ar AS grade_name_ar
+                FROM student_guardians sg
+                JOIN students s ON s.id = sg.student_id
+                LEFT JOIN student_enrollments se ON se.student_id = s.id AND se.status = \'active\'
+                LEFT JOIN classes c ON c.id = se.class_id
+                LEFT JOIN grades g ON g.id = se.grade_id
+                WHERE sg.guardian_id = :guardian_id';
+        if ($verifiedOnly) {
+            $sql .= ' AND sg.verified_at IS NOT NULL AND sg.revoked_at IS NULL';
+        }
+        $sql .= ' ORDER BY s.full_name ASC';
+
+        $stmt = Database::connection()->prepare($sql);
         $stmt->execute(['guardian_id' => $guardianId]);
         return $stmt->fetchAll() ?: [];
+    }
+
+    // ------------------------------------------------ verification lifecycle
+
+    public function findLink(int $studentId, int $guardianId): ?array
+    {
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM student_guardians WHERE student_id = :student AND guardian_id = :guardian LIMIT 1'
+        );
+        $stmt->execute(['student' => $studentId, 'guardian' => $guardianId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function verifyLink(int $studentId, int $guardianId, ?int $actorId, string $reference, string $at): void
+    {
+        $this->db()->prepare(
+            'UPDATE student_guardians
+                SET verified_at = :at, verified_by = :actor, verification_reference = :reference,
+                    revoked_at = NULL, revoked_by = NULL, revocation_reason = NULL
+              WHERE student_id = :student AND guardian_id = :guardian'
+        )->execute([
+            'at' => $at,
+            'actor' => $actorId,
+            'reference' => $reference,
+            'student' => $studentId,
+            'guardian' => $guardianId,
+        ]);
+    }
+
+    public function revokeLink(int $studentId, int $guardianId, ?int $actorId, string $reason, string $at): void
+    {
+        $this->db()->prepare(
+            'UPDATE student_guardians
+                SET revoked_at = :at, revoked_by = :actor, revocation_reason = :reason
+              WHERE student_id = :student AND guardian_id = :guardian'
+        )->execute([
+            'at' => $at,
+            'actor' => $actorId,
+            'reason' => $reason,
+            'student' => $studentId,
+            'guardian' => $guardianId,
+        ]);
+    }
+
+    public function recordEvent(int $studentId, int $guardianId, string $action, ?int $actorId, string $note, string $at): int
+    {
+        $pdo = $this->db();
+        $pdo->prepare(
+            'INSERT INTO guardian_link_events (student_id, guardian_id, action, actor_user_id, note, happened_at)
+             VALUES (:student, :guardian, :action, :actor, :note, :at)'
+        )->execute([
+            'student' => $studentId,
+            'guardian' => $guardianId,
+            'action' => $action,
+            'actor' => $actorId,
+            'note' => $note,
+            'at' => $at,
+        ]);
+
+        return (int) $pdo->lastInsertId();
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function events(int $studentId, int $guardianId): array
+    {
+        $stmt = $this->db()->prepare(
+            'SELECT e.*, u.full_name AS actor_name
+             FROM guardian_link_events e
+             LEFT JOIN users u ON u.id = e.actor_user_id
+             WHERE e.student_id = :student AND e.guardian_id = :guardian
+             ORDER BY e.happened_at DESC, e.id DESC'
+        );
+        $stmt->execute(['student' => $studentId, 'guardian' => $guardianId]);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    private function db(): PDO
+    {
+        return Database::connection();
     }
 
     public function linkStudent(

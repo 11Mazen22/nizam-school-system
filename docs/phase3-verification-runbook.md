@@ -1,106 +1,112 @@
-# Phase 3 Runtime Verification — Runbook
+# Runtime verification runbook
 
-Run this on the actual XAMPP machine. The sandbox that built Phase 3 has no PHP
-or MySQL/MariaDB installed, so none of this has been executed yet — this is the
-exact sequence to run yourself, with what to expect at each step.
+This is the current runtime check for an existing Nizam installation. It
+replaces the original Phase 3 setup instructions; the commands and expected
+counts below match the current tree.
 
-All commands assume PowerShell, run from the project root. If `php`/`mysql`
-aren't on your PATH, use XAMPP's full paths instead, e.g.
-`C:\xampp\php\php.exe` and `C:\xampp\mysql\bin\mysql.exe`.
+All commands assume PowerShell from the project root. If `php`/`mysql` are not
+on `PATH`, use XAMPP's full paths (for example
+`C:\xampp\php\php.exe`).
 
-## 0. Confirm the environment
+## 0. Confirm the environment and take a backup
 
 ```powershell
 php --version
 mysql --version
+C:\xampp\mysql\bin\mysqldump.exe -u root nizam > database\backups\pre-verification.sql
 ```
 
-Note the exact version strings — they go in the Phase 3 Final Status report.
+**Stop if the backup file is empty.** Never run a schema change against a
+database that holds real school data without a current backup. (In the running
+application, the same safeguard is Settings → Backup or `/backups`, which
+writes a checksummed snapshot.)
 
-## 1. Create an empty database
+## 1. Confirm the connection and the active year
 
 ```powershell
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS nizam CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root nizam -e "SELECT id, name, is_active FROM academic_years ORDER BY id;"
 ```
 
-(Omit `-p` if your root user has no password, as is typical for a fresh XAMPP install.)
+Exactly one academic year should be active. `config/config.php` must point at
+this installation's database.
 
-## 2. Configure the connection
+## 2. Check and apply migrations
 
 ```powershell
-Copy-Item config\config.example.php config\config.php
+php database/migrate.php --status
+php database/migrate.php
 ```
 
-Edit `config\config.php` if your MySQL user/password/port differ from the
-defaults (`root` / empty password / `3306`).
-
-## 3. Run the migrations
+The MySQL chain is **55 migrations (001–059)**; the intentional gap 037–040 is
+not a missing file. PostgreSQL deployments use:
 
 ```powershell
-php database\migrate.php
+php database/migrate-pg.php --status
+php database/migrate-pg.php
 ```
 
-**Expect:** 8 lines reading `Applying 00N_....sql ... OK`, then "All pending
-migrations applied successfully." If anything says `FAILED`, stop and paste
-the full output back — do not attempt to fix it by editing the migration
-files without discussing it first.
+The PostgreSQL chain is **61 migrations (001–061)**, and
+`database/migrations-pg/manifest.json` is the deployment contract. A re-run
+must report nothing pending; migrations are forward-only and are never edited
+after they have been applied.
 
-## 4. Run the seeds
+## 3. Official school package (only on an empty installation)
 
 ```powershell
-php database\seed.php
+php bin/seed-official-data.php
 ```
 
-**Expect:** 6 lines reading `Seeding 00N_....sql ... OK`, then "All seed files
-ran successfully."
+This creates/activates the 2026/2027 year, imports the 1 318 students, 29
+classes, subjects, 45 assessment rows and 17 timetables, writes
+`storage/official-data-seed.json`, and is a no-op on a seeded installation.
+Do not run it against a school database that already has different data.
 
-## 5. Run the automated verification
+## 4. Full automated verification
 
 ```powershell
-php database\verify.php
+npm test
 ```
 
-This checks every table/column, every foreign key (with special attention to
-the two composite FKs), every unique constraint and index, every seed row —
-then runs 7 integrity tests that each attempt an invalid write and confirm it
-gets rejected, rolling back unconditionally so nothing is left in the
-database. **Expect:** a long `[PASS]` list ending in `N / N checks passed.`
-If anything says `[FAIL]`, paste the full output back before going further.
+Expected on this tree:
 
-## 6. Migration re-run test (Part 4)
+- service suites green, including 76 weekly-assessment, 92 homework, 62
+  rubrics, 68 projects, 60 calendar, 49 finance, 50 Baccalaureate readiness,
+  25 academic rules, 29 role governance, 101 Executive Office assertions;
+- `i18n-parity` 5 checks (3 698 keys per locale);
+- `route-integrity` 6 checks (391 handlers, 146 views);
+- `HTTP pipeline: 1524 passed, 0 failed, 0 skipped`;
+- full chain exit 0.
+
+The HTTP suite creates its own disposable `nizam_http_test_<suffix>` database
+and keeps it for inspection. It never writes to `nizam`.
+
+## 5. PostgreSQL parity (when PostgreSQL is the target)
+
+Start a disposable PostgreSQL server, then:
 
 ```powershell
-php database\migrate.php
+$env:NIZAM_PG_PORT='55432'
+php tests/postgres-parity.php      # 60
+php tests/postgres-upgrade.php     # 59
+php tests/postgres-workflows.php   # 71
+php tests/pg-modules-smoke.php     # 96
 ```
 
-**Expect:** `0 already applied` should now read the total count applied, `0
-pending`, and "Nothing to do -- database is already up to date." No table
-gets recreated, nothing errors.
+Each suite creates and drops its own database. Never point these at the school
+database.
 
-## 7. Settings-preservation test (Part 4)
-
-Simulate an administrator changing a setting, then confirm re-seeding doesn't
-silently revert it:
+## 6. Runtime readiness
 
 ```powershell
-mysql -u root nizam -e "UPDATE settings SET value='10' WHERE setting_key='security.login_max_attempts';"
-php database\seed.php
-mysql -u root nizam -e "SELECT value FROM settings WHERE setting_key='security.login_max_attempts';"
+curl http://127.0.0.1/healthz
+curl http://127.0.0.1/readyz
 ```
 
-**Expect:** the final query returns `10`, not the seed default `5` — proving
-`seed.php` did not overwrite your customization. If it comes back `5`, that's
-a real regression against the frozen blueprint's own stated behavior — stop
-and report it rather than letting it pass.
+`/healthz` proves the process is alive. `/readyz` also checks the database and
+returns HTTP 503 with `schema_pending:N` while a migration is missing.
 
-Afterward, put it back so the database reflects the real intended default:
+## 7. What to send back if anything fails
 
-```powershell
-mysql -u root nizam -e "UPDATE settings SET value='5' WHERE setting_key='security.login_max_attempts';"
-```
-
-## 8. Send back the full output
-
-Copy the complete terminal output of steps 0, 3, 4, 5, 6, and 7 back into the
-conversation. That output is what turns this runbook into an actual verified
-result instead of a plan for one.
+Paste the full failing command output, not a summary. A failure is fixed at its
+cause; do not edit a migration that has already been applied and do not weaken
+a test to make the chain pass. Rollback is restoring the backup from step 0.

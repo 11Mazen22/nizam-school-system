@@ -57,8 +57,37 @@ final class RoleGuardMiddleware implements MiddlewareInterface
             Response::redirect('/login');
             return false;
         }
+
+        // Password-reset revocation. A reset bumps users.session_epoch; any
+        // session carrying an older epoch is refused here, before the
+        // controller sees the request. Sessions created before this column
+        // existed default to 0, which matches a fresh install's 0 and
+        // therefore does not sign anyone out on upgrade.
+        $epoch = (int) ($user['session_epoch'] ?? 0);
+        if ((int) ($_SESSION['session_epoch'] ?? 0) !== $epoch) {
+            $username = (string) ($_SESSION['username'] ?? '');
+            $_SESSION = [];
+            \App\Flash::set('warning', __('auth.session.revoked'));
+            Response::redirect('/login');
+            return false;
+        }
+
         $_SESSION['permissions'] = $users->permissionCodesFor((int) $user['id']);
         $_SESSION['role_code'] = $user['role_code'];
+
+        // Administrator-issued temporary passwords cannot reach any other
+        // screen until they are replaced. The change screen itself and
+        // logout must stay reachable or the account would be trapped.
+        if (dbBool($user['must_change_password'] ?? false)) {
+            $_SESSION['must_change_password'] = true;
+            $path = $request->path();
+            if ($path !== '/password/change' && $path !== '/logout') {
+                Response::redirect('/password/change');
+                return false;
+            }
+        } else {
+            $_SESSION['must_change_password'] = false;
+        }
 
         if ($this->requiredPermission === null) {
             return true;

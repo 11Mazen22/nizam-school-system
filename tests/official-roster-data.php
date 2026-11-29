@@ -123,7 +123,7 @@ rosterDataCheck(
 $normalizeLanguage = new ReflectionMethod(App\Services\RosterImportService::class, 'normalizeSecondLanguage');
 $importer = new App\Services\RosterImportService();
 $languages = ['german' => 0, 'french' => 0, 'spanish' => 0];
-$languageSources = ['printed_cell' => 0, 'class_heading' => 0];
+$languageSources = ['printed_cell' => 0, 'class_heading' => 0, 'source_typo_corrected' => 0];
 foreach ($all as $row) {
     [$language, $source] = $normalizeLanguage->invoke(
         $importer,

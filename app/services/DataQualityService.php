@@ -125,6 +125,41 @@ final class DataQualityService
             ];
         }
 
+        // 6. Active class/subject assignments with no assessment in the window
+        $activeYear = $pdo->query('SELECT id FROM academic_years WHERE is_active = 1 LIMIT 1')->fetchColumn();
+        if ($activeYear !== false && $activeYear !== null) {
+            $gapService = new AssessmentGapService();
+            $gaps = $gapService->gaps((int) $activeYear);
+            if ($gaps !== []) {
+                $issues[] = [
+                    'category'         => 'academics',
+                    'severity'         => 'medium',
+                    'title_key'        => 'quality.missing_assessments',
+                    'description'      => __('quality.description.missing_assessments', [
+                        'count' => count($gaps),
+                        'days' => $gapService->windowDays(),
+                    ]),
+                    'count'            => count($gaps),
+                    'action_url'       => '/assessments',
+                    'action_label_key' => 'quality.record_assessment',
+                ];
+            }
+        }
+
+        // 7. Possible duplicate people (REQ-6.4): identifier evidence only.
+        $duplicates = (new DuplicatePersonService())->report();
+        if ((int) $duplicates['total'] > 0) {
+            $issues[] = [
+                'category'         => 'sis',
+                'severity'         => 'high',
+                'title_key'        => 'quality.duplicate_people',
+                'description'      => __('quality.description.duplicate_people', ['count' => (int) $duplicates['total']]),
+                'count'            => (int) $duplicates['total'],
+                'action_url'       => '/data-quality',
+                'action_label_key' => 'quality.review_duplicates',
+            ];
+        }
+
         return $issues;
     }
 }

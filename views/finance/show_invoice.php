@@ -1,5 +1,9 @@
 <?php
-/** @var array $invoice @var array $payments */
+/** @var array $invoice @var array $payments @var list<array<string,mixed>> $waivers @var bool $canRequestWaiver @var bool $canApproveWaiver */
+use App\Middleware\CsrfMiddleware;
+
+$netAmount = (float) $invoice['total_amount'] - (float) $invoice['discount_amount'];
+$balance = max(0.0, $netAmount - (float) $invoice['paid_amount']);
 $pageTitle = __('finance.invoice_title', ['number' => $invoice['invoice_number']]);
 $activeNav = 'finance';
 ob_start(); ?>
@@ -20,10 +24,6 @@ ob_start(); ?>
     <?php endif; ?>
 <?php $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';
-use App\Middleware\CsrfMiddleware;
-
-$netAmount = (float) $invoice['total_amount'] - (float) $invoice['discount_amount'];
-$balance = max(0.0, $netAmount - (float) $invoice['paid_amount']);
 ?>
 
 
@@ -104,6 +104,67 @@ $balance = max(0.0, $netAmount - (float) $invoice['paid_amount']);
     </div>
   </div>
 </div>
+
+<section class="card mt-4" id="waivers">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span class="d-inline-flex align-items-center gap-2"><?= icon('percent') ?><?= e(__('finance.gov.waivers')) ?></span>
+    <span class="badge text-bg-light border"><?= count($waivers) ?></span>
+  </div>
+  <div class="card-body">
+    <?php if ($waivers === []): ?>
+      <p class="small text-muted"><?= e(__('finance.gov.no_waivers')) ?></p>
+    <?php else: ?>
+      <div class="table-responsive mb-3">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th><?= e(__('finance.amount')) ?></th>
+              <th><?= e(__('finance.gov.waiver_reason')) ?></th>
+              <th><?= e(__('finance.gov.requested_by')) ?></th>
+              <th><?= e(__('common.status')) ?></th>
+              <th><?= e(__('finance.gov.decided_by')) ?></th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($waivers as $waiver): ?>
+              <tr>
+                <td dir="ltr" class="font-monospace"><?= money($waiver['amount']) ?></td>
+                <td class="small"><?= e((string) $waiver['reason']) ?></td>
+                <td class="small"><?= e((string) ($waiver['requester_name'] ?? '—')) ?></td>
+                <td>
+                  <?php $tone = ['pending' => 'warning', 'approved' => 'success', 'rejected' => 'danger'][$waiver['status']] ?? 'secondary'; ?>
+                  <span class="badge text-bg-<?= e($tone) ?>"><?= e(__('finance.gov.status.' . $waiver['status'])) ?></span>
+                  <?php if (!empty($waiver['decision_note'])): ?>
+                    <div class="small text-muted mt-1"><?= e((string) $waiver['decision_note']) ?></div>
+                  <?php endif; ?>
+                </td>
+                <td class="small"><?= e((string) ($waiver['decider_name'] ?? '—')) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($canRequestWaiver && $balance > 0 && $invoice['status'] !== 'cancelled'): ?>
+      <form method="post" action="/finance/invoices/<?= (int) $invoice['id'] ?>/waivers" class="row g-2 align-items-end">
+        <?= CsrfMiddleware::field() ?>
+        <div class="col-12 col-md-3">
+          <label class="form-label small" for="waiver_amount"><?= e(__('finance.amount')) ?></label>
+          <input class="form-control" type="number" step="0.01" min="0.01" max="<?= e((string) $balance) ?>" id="waiver_amount" name="amount" dir="ltr" required>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label small" for="waiver_reason"><?= e(__('finance.gov.waiver_reason')) ?></label>
+          <input class="form-control" id="waiver_reason" name="reason" maxlength="500" required>
+        </div>
+        <div class="col-12 col-md-3">
+          <button type="submit" class="btn btn-outline-primary w-100"><?= e(__('finance.gov.request_waiver')) ?></button>
+        </div>
+      </form>
+      <p class="small text-muted mt-2 mb-0"><?= e(__('finance.gov.waiver_help')) ?></p>
+    <?php endif; ?>
+  </div>
+</section>
 
 <?php if ($balance > 0 && hasPermission('finance.manage')): ?>
   <!-- Record Payment Modal -->

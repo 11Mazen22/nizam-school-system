@@ -66,6 +66,17 @@ use App\Middleware\CsrfMiddleware;
           </div>
         <?php endforeach; ?>
       </div>
+      <hr>
+      <h3 class="h6 mb-3"><?= e(__('settings.guardian_readiness_title')) ?></h3>
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="guardian_readiness_visible"
+               name="guardian_readiness_visible" value="1" <?= !empty($guardianReadiness) ? 'checked' : '' ?>>
+        <label class="form-check-label" for="guardian_readiness_visible">
+          <?= e(__('settings.guardian_readiness_label')) ?>
+        </label>
+        <div class="form-text"><?= e(__('settings.guardian_readiness_help')) ?></div>
+      </div>
+
       <div class="n-settings-save">
         <button type="submit" class="btn btn-primary d-flex align-items-center gap-2">
           <?= icon('check') ?>

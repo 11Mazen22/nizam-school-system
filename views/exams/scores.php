@@ -15,6 +15,9 @@ ob_start(); ?>
 <a href="/exams/<?= (int) $exam['id'] ?>/scores/import?class_id=<?= (int) ($classId ?? 0) ?>" class="btn btn-outline-success">
   <?= icon('upload') ?> <?= e(__('exams.import_title')) ?>
 </a>
+<a href="/exams/<?= (int) $exam['id'] ?>/attempts?class_id=<?= (int) ($classId ?? 0) ?>&subject_id=<?= (int) ($subjectId ?? 0) ?>" class="btn btn-outline-secondary">
+  <?= icon('refresh') ?> <?= e(__('exams.retakes_title')) ?>
+</a>
 <?php
 $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';
@@ -120,7 +123,7 @@ $examLabel = currentLocale() === 'ar' ? $exam['name_ar'] : $exam['name_en'];
                 <input type="number" step="0.01" min="0" max="<?= e($exam['max_score']) ?>"
                        name="scores[<?= (int)$studentId ?>][score]"
                        class="form-control form-control-sm n-score-input"
-                       value="<?= isset($row['score']) && $row['score'] !== null ? e($row['score']) : '' ?>"
+                       value="<?= $row['base_score'] !== null ? e((string) $row['base_score']) : (isset($row['score']) && $row['score'] !== null ? e($row['score']) : '') ?>"
                        placeholder="—">
               </td>
               <td>
@@ -142,13 +145,54 @@ $examLabel = currentLocale() === 'ar' ? $exam['name_ar'] : $exam['name_en'];
         </tbody>
       </table>
     </div>
-    <div class="card-footer bg-white d-flex justify-content-end py-3">
-      <button type="submit" class="btn btn-primary px-5" <?= $subjectId > 0 ? '' : 'disabled' ?>>
-        <?= icon('check') ?> <?= e(__('exams.save_scores')) ?>
-      </button>
+    <div class="card-footer bg-white py-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-8">
+          <label class="form-label" for="correction_reason"><?= e(__('exams.correction_reason')) ?></label>
+          <input type="text" class="form-control" id="correction_reason" name="correction_reason" maxlength="500"
+                 placeholder="<?= e(__('exams.correction_reason_hint')) ?>">
+          <div class="form-text"><?= e(__('exams.correction_reason_help')) ?></div>
+        </div>
+        <div class="col-12 col-md-4 text-md-end">
+          <button type="submit" class="btn btn-primary px-5" <?= $subjectId > 0 ? '' : 'disabled' ?>>
+            <?= icon('check') ?> <?= e(__('exams.save_scores')) ?>
+          </button>
+      </div>
     </div>
   </div>
 </form>
+
+<?php if (($corrections ?? []) !== []): ?>
+  <div class="card mt-3">
+    <div class="card-header"><h2 class="h6 mb-0"><?= e(__('exams.corrections_history')) ?></h2></div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr>
+          <th><?= e(__('exams.correction_when')) ?></th>
+          <th><?= e(__('exams.student')) ?></th>
+          <th><?= e(__('exams.subject')) ?></th>
+          <th class="text-end"><?= e(__('exams.old_score')) ?></th>
+          <th class="text-end"><?= e(__('exams.new_score')) ?></th>
+          <th><?= e(__('exams.correction_reason')) ?></th>
+          <th><?= e(__('exams.corrected_by')) ?></th>
+        </tr></thead>
+        <tbody>
+        <?php foreach ($corrections as $correction): ?>
+          <tr>
+            <td dir="ltr"><?= e(substr((string) $correction['created_at'], 0, 16)) ?></td>
+            <td><?= e((string) $correction['student_name']) ?></td>
+            <td><?= e(currentLocale() === 'ar' ? (string) $correction['subject_ar'] : (string) $correction['subject_en']) ?></td>
+            <td class="text-end" dir="ltr"><?= $correction['old_score'] === null ? '—' : e((string) $correction['old_score']) ?></td>
+            <td class="text-end" dir="ltr"><?= $correction['new_score'] === null ? '—' : e((string) $correction['new_score']) ?></td>
+            <td dir="auto"><?= e((string) $correction['reason']) ?></td>
+            <td><?= e((string) ($correction['corrected_by_name'] ?? '—')) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<?php endif; ?>
 
 <?php elseif ($classId > 0): ?>
   <div class="n-empty-powerful">

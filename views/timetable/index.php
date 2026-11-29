@@ -7,6 +7,7 @@
  * @var int    $maxPeriods
  * @var array  $subjects
  * @var array  $teachers
+ * @var array  $rooms
  */
 use App\Middleware\CsrfMiddleware;
 
@@ -28,6 +29,12 @@ ob_start(); ?>
         </a>
         <a href="/timetable/staff" class="btn btn-outline-secondary btn-sm no-print">
           <?= icon('users-group') ?> <?= e(__('timetable.staff_title')) ?>
+        </a>
+        <a href="/timetable/rooms" class="btn btn-outline-secondary btn-sm no-print">
+          <?= icon('map-pin') ?> <?= e(__('timetable.rooms_title')) ?>
+        </a>
+        <a href="/timetable/coverage" class="btn btn-outline-secondary btn-sm no-print">
+          <?= icon('chart') ?> <?= e(__('timetable.coverage_title')) ?>
         </a>
       <?php endif; ?>
       <?php if ($classId > 0): ?>
@@ -80,6 +87,65 @@ require dirname(__DIR__) . '/layout/start.php';
   </div>
 </form>
 
+<?php if (!empty($publication)): ?>
+  <?php
+  $pubState = (string) $publication['state'];
+  $pubBadge = ['never_published' => 'secondary', 'published' => 'success', 'withdrawn' => 'warning'][$pubState] ?? 'secondary';
+  ?>
+  <div class="card mb-3 no-print">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-<?= e($pubBadge) ?>"><?= e(__('timetable.publication_state_' . $pubState)) ?></span>
+          <?php if ($publication['version'] > 0): ?>
+            <span class="fw-semibold"><?= e(__('timetable.publication_version', ['version' => (string) $publication['version']])) ?></span>
+          <?php endif; ?>
+          <?php if (!empty($publication['stale'])): ?>
+            <span class="badge bg-danger"><?= e(__('timetable.publication_stale')) ?></span>
+          <?php endif; ?>
+        </div>
+        <div class="small text-muted mt-1">
+          <?php if ($pubState === 'published'): ?>
+            <?= e(__('timetable.publication_meta', [
+                'slots' => (string) $publication['slots'],
+                'at' => (string) $publication['published_at'],
+                'by' => (string) ($publication['publisher'] ?? __('common.system')),
+            ])) ?>
+          <?php elseif ($pubState === 'withdrawn'): ?>
+            <?= e(__('timetable.publication_withdrawn_meta', [
+                'at' => (string) $publication['withdrawn_at'],
+                'by' => (string) ($publication['withdrawer'] ?? __('common.system')),
+                'note' => (string) ($publication['note'] ?? ''),
+            ])) ?>
+          <?php else: ?>
+            <?= e(__('timetable.publication_never_hint')) ?>
+          <?php endif; ?>
+        </div>
+      </div>
+      <?php if (hasPermission('timetable.manage')): ?>
+        <div class="d-flex flex-wrap gap-2">
+          <?php if ($pubState !== 'published' || !empty($publication['stale'])): ?>
+            <form method="post" action="/timetable/publish" class="d-flex gap-2">
+              <?= CsrfMiddleware::field() ?>
+              <input type="text" name="note" class="form-control form-control-sm" maxlength="255"
+                     placeholder="<?= e(__('timetable.publication_note_optional')) ?>">
+              <button class="btn btn-sm btn-primary text-nowrap"><?= icon('check') ?> <?= e(__('timetable.publish')) ?></button>
+            </form>
+          <?php endif; ?>
+          <?php if ($pubState === 'published'): ?>
+            <form method="post" action="/timetable/withdraw" class="d-flex gap-2" data-confirm="<?= e(__('timetable.confirm_withdraw')) ?>">
+              <?= CsrfMiddleware::field() ?>
+              <input type="text" name="note" class="form-control form-control-sm" maxlength="255" required
+                     placeholder="<?= e(__('timetable.withdraw_reason')) ?>">
+              <button class="btn btn-sm btn-outline-danger text-nowrap"><?= icon('x') ?> <?= e(__('timetable.withdraw')) ?></button>
+            </form>
+          <?php endif; ?>
+        </div>
+      <?php endif; ?>
+    </div>
+  </div>
+<?php endif; ?>
+
 <?php if ($classId > 0): ?>
 <!-- Timetable grid -->
 <div class="card mb-4 overflow-auto n-timetable-scroll">
@@ -119,7 +185,26 @@ require dirname(__DIR__) . '/layout/start.php';
                     <small class="n-slot-missing"><?= e(__('timetable.gaps_no_teacher')) ?></small>
                   <?php endif; ?>
                   <?php if (!empty($slot['note'])): ?><small class="n-slot-note" title="<?= e($slot['note']) ?>"><?= e($slot['note']) ?></small><?php endif; ?>
+                  <?php $roomLabel = trim((string) ($slot['room_code'] ?? '')); ?>
+                  <?php if ($roomLabel !== ''): ?>
+                    <small class="n-slot-room" dir="ltr"><?= icon('map-pin') ?> <?= e($roomLabel) ?></small>
+                  <?php endif; ?>
                   <?php if (hasPermission('timetable.manage')): ?>
+                    <?php if ($rooms !== []): ?>
+                      <form method="post" action="/timetable/<?= (int) $slot['id'] ?>/room" class="mt-1">
+                        <?= CsrfMiddleware::field() ?>
+                        <input type="hidden" name="class_id" value="<?= $classId ?>">
+                        <select name="room_id" class="form-select form-select-sm" data-auto-submit
+                                aria-label="<?= e(__('timetable.room_assign')) ?>">
+                          <option value=""><?= e(__('timetable.room_none')) ?></option>
+                          <?php foreach ($rooms as $room): ?>
+                            <option value="<?= (int) $room['id'] ?>" <?= (int) ($slot['room_id'] ?? 0) === (int) $room['id'] ? 'selected' : '' ?>>
+                              <?= e((string) $room['code']) ?>
+                            </option>
+                          <?php endforeach; ?>
+                        </select>
+                      </form>
+                    <?php endif; ?>
                     <form method="post" action="/timetable/<?= (int)$slot['id'] ?>/delete" class="mt-1">
                       <?= CsrfMiddleware::field() ?>
                       <input type="hidden" name="class_id" value="<?= $classId ?>">
@@ -208,6 +293,25 @@ require dirname(__DIR__) . '/layout/start.php';
           </select>
         </div>
 
+        <?php if ($rooms !== []): ?>
+          <div class="mb-3">
+            <label for="slotRoom" class="form-label fw-semibold d-flex align-items-center gap-2">
+              <?= icon('map-pin', 'text-muted') ?>
+              <?= e(__('timetable.room')) ?>
+            </label>
+            <select name="room_id" id="slotRoom" class="form-select">
+              <option value=""><?= e(__('timetable.room_none')) ?></option>
+              <?php foreach ($rooms as $room): ?>
+                <option value="<?= (int) $room['id'] ?>">
+                  <?= e((string) $room['code']) ?> — <?= e(currentLocale() === 'ar' ? (string) $room['name_ar'] : (string) $room['name_en']) ?>
+                  <?php if ($room['capacity'] !== null): ?>(<?= (int) $room['capacity'] ?>)<?php endif; ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+            <div class="form-text"><?= e(__('timetable.room_hint')) ?></div>
+          </div>
+        <?php endif; ?>
+
         <div class="text-muted small mt-3">
           <?= icon('info-circle', 'opacity-75') ?>
           <?= e(__('timetable.subtitle')) ?>
@@ -232,7 +336,7 @@ require dirname(__DIR__) . '/layout/start.php';
 <?php else: ?>
 <div class="n-empty-state">
   <div class="n-empty-icon"><?= icon('grid', 'n-icon-xl') ?></div>
-  <h3 class="n-empty-title"><?= e(__('attendance.choose_class_prompt')) ?></h3>
+  <h2 class="n-empty-title"><?= e(__('attendance.choose_class_prompt')) ?></h2>
   <p class="n-empty-description"><?= e(__('timetable.choose_class_hint')) ?></p>
 </div>
 <?php endif; ?>

@@ -5,7 +5,11 @@ $activeNav = 'finance';
 ob_start(); ?>
 <p class="n-hero-sub"><?= e(__('finance.subtitle')) ?></p>
 <?php $pageSubtitleHtml = (string) ob_get_clean(); ob_start(); ?>
-<a href="/finance/structures" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+<a href="/finance/governance" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+      <?= icon('lock') ?>
+      <span><?= e(__('finance.gov.title')) ?></span>
+    </a>
+    <a href="/finance/structures" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
       <?= icon('layers') ?>
       <span><?= e(__('finance.fee_structures')) ?></span>
     </a>

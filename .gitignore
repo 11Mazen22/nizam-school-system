@@ -4,6 +4,9 @@
 config/config.php
 config/config.supabase.php
 config/*.local.php
+# The standalone Recovery Center carries its own restricted-account config.
+resources/recovery-center/config/config.php
+resources/recovery-center/storage/
 
 # Mutable, per-installation data -- never part of the source tree.
 storage/logs/*
@@ -45,3 +48,28 @@ docs/source/rosters/
 docs/source/timetables/
 docs/source/source_reconciliation_report.json
 docs/source/SHA256SUMS.txt
+
+storage/qa/*
+
+# Local test/QA logs, renderer temp files and probe output -- reproducible
+# evidence, not source. The checkpoint keeps the authoritative copies.
+storage/*.log
+storage/*.bak
+storage/*.bak2
+storage/probe-*
+storage/readiness-*
+storage/tmp/documents/
+storage/add-*-lang.php
+storage/recompute-status.php
+
+# Disposable one-off probes and shell dumps used while investigating a schema
+# or encoding question. Authoritative evidence lives in tests/ and docs/.
+tools/tmp/
+
+# Agent skill definitions installed for the coding assistant -- tooling state,
+# like .claude/ above, not project source.
+.agents/
+
+# Standalone Recovery Center build output -- reproducible with
+# resources/recovery-center/bin/build-recovery-center.php.
+resources/recovery-center/dist/

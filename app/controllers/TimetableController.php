@@ -24,6 +24,7 @@ final class TimetableController extends Controller
         private readonly ClassRepository   $classes  = new ClassRepository(),
         private readonly SubjectRepository $subjects = new SubjectRepository(),
         private readonly TeacherRepository $teachers = new TeacherRepository(),
+        private readonly \App\Services\TimetablePublicationService $publication = new \App\Services\TimetablePublicationService(),
     ) {
     }
 
@@ -45,6 +46,7 @@ final class TimetableController extends Controller
 
         $subjects  = $yearId ? $this->subjects->all(true) : [];
         $teachers  = $this->teachers->all('active');
+        $rooms     = (new \App\Repositories\RoomRepository())->all(true);
         $openGaps  = $yearId !== null ? (new TimetableGapRepository())->counts($yearId)['open'] : 0;
         $openClashes = $yearId !== null ? (new TimetableRepository())->printedClashCount($yearId) : 0;
 
@@ -53,8 +55,55 @@ final class TimetableController extends Controller
         // real double-booking), so the grid keeps the printed name visible and
         // marks it as a paper clash.
         $this->view('timetable/index', compact(
-            'classes', 'classId', 'grid', 'dayLabels', 'maxPeriods', 'subjects', 'teachers', 'openGaps', 'openClashes', 'allowedDays'
-        ));
+            'classes', 'classId', 'grid', 'dayLabels', 'maxPeriods', 'subjects', 'teachers', 'rooms', 'openGaps', 'openClashes', 'allowedDays'
+        ) + ['publication' => $yearId === null ? null : $this->publication->state($yearId)]);
+    }
+
+    /** POST /timetable/publish -- issue the current grid as a controlled version. */
+    public function publish(Request $request): void
+    {
+        $yearId = AcademicYearContext::activeYearId();
+        if ($yearId === null) {
+            $this->redirect('/timetable');
+
+            return;
+        }
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $note = trim((string) ($request->post('note') ?? '')) ?: null;
+        try {
+            $version = $this->publication->publish($yearId, $userId ?: null, $note);
+            Flash::set('success', __('timetable.publish_success', ['version' => (string) $version]));
+        } catch (RuntimeException $e) {
+            Flash::set('danger', $e->getMessage() === 'no_slots'
+                ? __('timetable.publish_no_slots')
+                : __('validation.required'));
+        }
+        $this->redirect('/timetable');
+    }
+
+    /** POST /timetable/withdraw -- stop treating the issued version as current. */
+    public function withdraw(Request $request): void
+    {
+        $yearId = AcademicYearContext::activeYearId();
+        if ($yearId === null) {
+            $this->redirect('/timetable');
+
+            return;
+        }
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $note = (string) ($request->post('note') ?? '');
+        try {
+            $this->publication->withdraw($yearId, $userId ?: null, $note);
+            Flash::set('success', __('timetable.withdraw_success'));
+        } catch (RuntimeException $e) {
+            $key = match ($e->getMessage()) {
+                'note_required' => 'timetable.withdraw_reason_required',
+                'already_withdrawn', 'not_published' => 'timetable.not_published',
+                default => 'validation.required',
+            };
+            Flash::set('danger', __($key));
+        }
+        $this->redirect('/timetable');
     }
 
     /** GET /timetable/clashes -- dedicated printed-clash resolution board. */
@@ -114,6 +163,8 @@ final class TimetableController extends Controller
         $period    = (int) ($request->post('period_number', '0') ?? '0');
         $subjectId = (int) ($request->post('subject_id', '0') ?? '0');
         $teacherId = (int) ($request->post('teacher_id', '0') ?? '0');
+        $roomRaw   = trim((string) ($request->post('room_id', '') ?? ''));
+        $roomId    = $roomRaw === '' ? null : (int) $roomRaw;
 
         if (!in_array($day, SchoolSettingsService::timetableDays(), true)) {
             Flash::set('danger', __('timetable.non_working_day'));
@@ -122,12 +173,14 @@ final class TimetableController extends Controller
         }
 
         try {
-            $this->service->addSlot($classId, $day, $period, $subjectId, $teacherId);
+            $this->service->addSlot($classId, $day, $period, $subjectId, $teacherId, $roomId);
             Flash::set('success', __('timetable.slot_added'));
         } catch (RuntimeException $e) {
             $msg = match ($e->getMessage()) {
                 'teacher_conflict' => __('timetable.error_teacher_conflict'),
                 'class_conflict'   => __('timetable.error_class_conflict'),
+                'room_conflict'    => __('timetable.room_err_taken'),
+                'room_invalid'     => __('timetable.room_err_inactive'),
                 'no_active_year'   => __('students.no_active_year'),
                 'year_closed'      => __('academic_years.year_closed'),
                 'validation_error' => __('timetable.error_invalid_assignment'),

@@ -1,25 +1,36 @@
 <?php
 /**
- * Existing-administrator recovery with a server-issued one-time code.
+ * Existing-account recovery, presented as three tiers.
+ *
+ * This page used to open with a terminal command. It now leads with the two
+ * paths a school manager can actually use (a printed Recovery Card, or an
+ * administrator issuing a temporary password) and keeps the server-issued
+ * one-time code as the lowest tier for technical support.
  *
  * @var string|null $error
  * @var string      $recoveryStatus active|none|expired|unavailable
  * @var int|null    $tokenExpiresAt
  * @var string      $oldToken
+ * @var bool        $operatorPrefilled
  */
 use App\Middleware\CsrfMiddleware;
 use App\Repositories\SchoolRepository;
+use App\Services\RecoverySettingsService;
 
 $error ??= null;
 $recoveryStatus ??= 'none';
 $tokenExpiresAt ??= null;
 $oldToken ??= '';
+$operatorPrefilled ??= false;
 
 $school = (new SchoolRepository())->full();
 $schoolName = $school === null
     ? __('app.name')
     : (currentLocale() === 'ar' ? $school['name_ar'] : $school['name']);
 $logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png';
+$siteCode = RecoverySettingsService::siteCode();
+$supportPhone = RecoverySettingsService::supportPhone();
+$supportEmail = RecoverySettingsService::supportEmail();
 
 $statusClass = match ($recoveryStatus) {
     'active' => 'is-active',
@@ -60,6 +71,16 @@ $statusText = match ($recoveryStatus) {
 <link rel="stylesheet" href="<?= e(assetUrl('/assets/css/app.css')) ?>">
 <link rel="stylesheet" href="<?= e(assetUrl('/assets/css/theme.css')) ?>">
 <link rel="stylesheet" href="<?= e(assetUrl('/assets/css/components.css')) ?>">
+<style>
+  .n-rec-tier { border: 1px solid #e2e8f0; border-radius: 14px; padding: 1rem 1.1rem; margin-bottom: .9rem; background: #fff; }
+  .n-rec-tier h2 { font-size: 1.02rem; font-weight: 800; margin: 0 0 .25rem; }
+  .n-rec-tier p { color: #64748b; font-size: .9rem; margin: 0 0 .6rem; }
+  .n-rec-tier-primary { border-color: #c4b5fd; box-shadow: 0 8px 24px rgba(109,40,217,.08); }
+  .n-rec-tier-num { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #ede9fe; color: #6d28d9; font-weight: 800; font-size: .8rem; margin-inline-end: .4rem; }
+  .n-rec-tier details { margin-top: .4rem; }
+  .n-rec-tier summary { cursor: pointer; color: #6d28d9; font-weight: 600; font-size: .9rem; }
+  .n-rec-tier .n-recovery-command { margin-top: .6rem; }
+</style>
 </head>
 <body class="n-auth-body n-recovery-body">
   <div class="n-auth-shell n-recovery-shell">
@@ -86,23 +107,22 @@ $statusText = match ($recoveryStatus) {
           <li>
             <span class="n-recover-step-num">1</span>
             <div>
-              <div class="n-recover-step-title"><?= e(__('setup.recover_step_open_title')) ?></div>
-              <div class="n-recover-step-text"><?= e(__('setup.recover_step_open_text')) ?></div>
-              <code class="n-recover-code" dir="ltr">php bin/recover-admin.php</code>
+              <div class="n-recover-step-title"><?= e(__('setup.recover_step_card_title')) ?></div>
+              <div class="n-recover-step-text"><?= e(__('setup.recover_step_card_text')) ?></div>
             </div>
           </li>
           <li>
             <span class="n-recover-step-num">2</span>
             <div>
-              <div class="n-recover-step-title"><?= e(__('setup.recover_step_choose_title')) ?></div>
-              <div class="n-recover-step-text"><?= e(__('setup.recover_step_choose_text')) ?></div>
+              <div class="n-recover-step-title"><?= e(__('setup.recover_step_admin_title')) ?></div>
+              <div class="n-recover-step-text"><?= e(__('setup.recover_step_admin_text')) ?></div>
             </div>
           </li>
           <li>
             <span class="n-recover-step-num">3</span>
             <div>
-              <div class="n-recover-step-title"><?= e(__('setup.recover_step_reset_title')) ?></div>
-              <div class="n-recover-step-text"><?= e(__('setup.recover_step_reset_text')) ?></div>
+              <div class="n-recover-step-title"><?= e(__('setup.recover_step_support_title')) ?></div>
+              <div class="n-recover-step-text"><?= e(__('setup.recover_step_support_text')) ?></div>
             </div>
           </li>
         </ol>
@@ -134,6 +154,12 @@ $statusText = match ($recoveryStatus) {
           </div>
         </div>
 
+        <div class="n-recovery-site-code" role="note">
+          <?= icon('shield-check', 'n-icon-sm') ?>
+          <span><?= e(__('recovery.site_code_label')) ?></span>
+          <code dir="ltr"><?= e($siteCode) ?></code>
+        </div>
+
         <?php if ($error !== null): ?>
           <div class="alert alert-danger d-flex align-items-start gap-2 n-auth-alert n-recovery-alert" role="alert">
             <?= icon('alert-circle', 'n-icon-lg flex-shrink-0') ?>
@@ -141,137 +167,129 @@ $statusText = match ($recoveryStatus) {
           </div>
         <?php endif; ?>
 
-        <div class="n-recovery-status <?= e($statusClass) ?>"
-             role="status" aria-live="polite"
-             data-expired-title="<?= e(__('setup.recover_status_expired_title')) ?>"
-             data-expired-text="<?= e(__('setup.recover_status_expired_text')) ?>"
-             <?php if ($tokenExpiresAt !== null): ?>data-recovery-expiry="<?= e((string) $tokenExpiresAt) ?>"<?php endif; ?>>
-          <span class="n-recovery-status-icon">
-            <?= $recoveryStatus === 'active' ? icon('check-circle') : icon($recoveryStatus === 'unavailable' ? 'alert-triangle' : 'clock') ?>
-          </span>
-          <span class="n-recovery-status-copy">
-            <strong><?= e($statusTitle) ?></strong>
-            <span><?= e($statusText) ?></span>
-          </span>
-          <?php if ($recoveryStatus === 'active'): ?>
-            <span class="n-recovery-countdown" dir="ltr" data-recovery-countdown>20:00</span>
-          <?php endif; ?>
-        </div>
-
-        <details class="n-recovery-help"<?= $recoveryStatus === 'active' ? '' : ' open' ?>>
-          <summary>
-            <span class="n-recovery-help-icon"><?= icon('users') ?></span>
-            <span>
-              <strong><?= e(__('setup.recover_forgot_username_title')) ?></strong>
-              <small><?= e(__('setup.recover_forgot_username_summary')) ?></small>
-            </span>
-            <?= icon('chevron-down', 'n-recovery-help-chevron') ?>
-          </summary>
-          <div class="n-recovery-help-body">
-            <p><?= e(__('setup.recover_forgot_username_text')) ?></p>
-            <div class="n-recovery-command" dir="ltr">
-              <code>php bin/recover-admin.php</code>
-              <button type="button" class="btn n-recovery-copy"
-                      data-copy-text="php bin/recover-admin.php"
-                      data-copy-label="<?= e(__('app.copy')) ?>"
-                      data-copied-label="<?= e(__('app.copied')) ?>"
-                      aria-label="<?= e(__('setup.recover_command_copy')) ?>">
-                <?= icon('copy', 'n-icon-sm') ?>
-                <span><?= e(__('app.copy')) ?></span>
-              </button>
-            </div>
-            <p class="n-recovery-help-note"><?= e(__('setup.recover_windows_utility_hint')) ?></p>
+        <?php if ($operatorPrefilled): ?>
+          <div class="alert alert-info d-flex align-items-start gap-2 n-auth-alert" role="status">
+            <?= icon('check-circle', 'n-icon-lg flex-shrink-0') ?>
+            <span><?= e(__('setup.recover_operator_prefilled')) ?></span>
           </div>
-        </details>
+        <?php endif; ?>
 
-        <form method="post" action="/setup/recover-admin/reset"
-              class="n-auth-form n-recovery-form" data-recovery-form data-loading-submit>
-          <?= CsrfMiddleware::field() ?>
-
-          <div class="n-form-group">
-            <label class="n-form-label" for="token">
-              <span class="n-form-label-icon"><?= icon('shield-check') ?></span>
-              <span><?= e(__('setup.recover_token_field')) ?></span>
-            </label>
-            <div class="n-input-enhanced">
-              <div class="n-input-icon-prefix"><?= icon('shield') ?></div>
-              <input type="text" class="form-control n-input-premium n-recover-token-input"
-                     id="token" name="token" value="<?= e($oldToken) ?>"
-                     placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" dir="ltr"
-                     inputmode="text" maxlength="32" autocomplete="one-time-code"
-                     autocapitalize="characters" spellcheck="false"
-                     aria-describedby="token-help" required autofocus>
-            </div>
-            <div class="n-field-help" id="token-help"><?= e(__('setup.recover_token_input_help')) ?></div>
-          </div>
-
-          <div class="n-form-group">
-            <label class="n-form-label" for="password">
-              <span class="n-form-label-icon"><?= icon('lock') ?></span>
-              <span><?= e(__('setup.recover_token_new_password')) ?></span>
-            </label>
-            <div class="n-input-enhanced n-password-input">
-              <div class="n-input-icon-prefix"><?= icon('lock') ?></div>
-              <input type="password" class="form-control n-input-premium" id="password" name="password"
-                     minlength="8" maxlength="128" required autocomplete="new-password"
-                     aria-describedby="password-guidance">
-              <button type="button" class="n-password-toggle" data-password-toggle="password"
-                      data-show-label="<?= e(__('setup.password_show')) ?>"
-                      data-hide-label="<?= e(__('setup.password_hide')) ?>"
-                      aria-label="<?= e(__('setup.password_show')) ?>">
-                <?= icon('eye') ?>
-              </button>
-            </div>
-            <div class="n-password-guidance" id="password-guidance">
-              <div class="n-password-meter" aria-hidden="true"><span data-password-meter></span></div>
-              <div class="n-password-guidance-row">
-                <span data-password-strength
-                      data-empty="<?= e(__('setup.password_strength_empty')) ?>"
-                      data-weak="<?= e(__('setup.password_strength_weak')) ?>"
-                      data-fair="<?= e(__('setup.password_strength_fair')) ?>"
-                      data-good="<?= e(__('setup.password_strength_good')) ?>"
-                      data-strong="<?= e(__('setup.password_strength_strong')) ?>"><?= e(__('setup.password_strength_empty')) ?></span>
-                <span data-password-length
-                      data-minimum="<?= e(__('setup.password_minimum')) ?>"
-                      data-recommended="<?= e(__('setup.password_recommended')) ?>"><?= e(__('setup.password_minimum')) ?></span>
-              </div>
-            </div>
-          </div>
-
-          <div class="n-form-group">
-            <label class="n-form-label" for="password_confirm">
-              <span class="n-form-label-icon"><?= icon('check-circle') ?></span>
-              <span><?= e(__('setup.admin.password_confirm')) ?></span>
-            </label>
-            <div class="n-input-enhanced n-password-input">
-              <div class="n-input-icon-prefix"><?= icon('check') ?></div>
-              <input type="password" class="form-control n-input-premium" id="password_confirm" name="password_confirm"
-                     minlength="8" maxlength="128" required autocomplete="new-password"
-                     aria-describedby="password-match">
-              <button type="button" class="n-password-toggle" data-password-toggle="password_confirm"
-                      data-show-label="<?= e(__('setup.password_show')) ?>"
-                      data-hide-label="<?= e(__('setup.password_hide')) ?>"
-                      aria-label="<?= e(__('setup.password_show')) ?>">
-                <?= icon('eye') ?>
-              </button>
-            </div>
-            <div class="n-field-help" id="password-match" data-password-match
-                 data-waiting="<?= e(__('setup.password_match_waiting')) ?>"
-                 data-match="<?= e(__('setup.password_match_yes')) ?>"
-                 data-mismatch="<?= e(__('validation.password_mismatch')) ?>"><?= e(__('setup.password_match_waiting')) ?></div>
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-lg w-100 n-btn-animated">
-            <span class="n-btn-text"><?= e(__('setup.recover_token_submit')) ?></span>
-            <span class="n-btn-icon"><?= icon('arrow-forward', 'n-flip-rtl') ?></span>
-            <span class="n-btn-shine"></span>
-          </button>
-
-          <div class="n-recovery-assurance">
+        <section class="n-rec-tier n-rec-tier-primary">
+          <h2><span class="n-rec-tier-num">1</span><?= e(__('setup.recover_tier_card_title')) ?></h2>
+          <p><?= e(__('setup.recover_tier_card_text')) ?></p>
+          <a href="/recover" class="btn btn-primary d-inline-flex align-items-center gap-2">
             <?= icon('shield-check', 'n-icon-sm') ?>
-            <span><?= e(__('setup.recover_atomic_assurance')) ?></span>
+            <span><?= e(__('setup.recover_tier_card_action')) ?></span>
+          </a>
+        </section>
+
+        <section class="n-rec-tier">
+          <h2><span class="n-rec-tier-num">2</span><?= e(__('setup.recover_tier_admin_title')) ?></h2>
+          <p><?= e(__('setup.recover_tier_admin_text')) ?></p>
+        </section>
+
+        <section class="n-rec-tier">
+          <h2><span class="n-rec-tier-num">3</span><?= e(__('setup.recover_tier_support_title')) ?></h2>
+          <p><?= e(__('setup.recover_tier_support_text')) ?></p>
+          <?php if ($supportPhone !== '' || $supportEmail !== ''): ?>
+            <div class="d-flex flex-column gap-1 mb-2" dir="auto">
+              <?php if ($supportPhone !== ''): ?>
+                <span><?= icon('phone', 'n-icon-sm') ?> <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $supportPhone) ?? $supportPhone) ?>" dir="ltr"><?= e($supportPhone) ?></a></span>
+              <?php endif; ?>
+              <?php if ($supportEmail !== ''): ?>
+                <span><?= icon('mail', 'n-icon-sm') ?> <a href="mailto:<?= e($supportEmail) ?>" dir="ltr"><?= e($supportEmail) ?></a></span>
+              <?php endif; ?>
+            </div>
+          <?php endif; ?>
+          <p class="small text-muted mb-0"><?= e(__('setup.recover_tier_support_console')) ?></p>
+        </section>
+
+        <details class="n-rec-tier" <?= $recoveryStatus === 'active' ? 'open' : '' ?>>
+          <summary class="fw-semibold" style="cursor:pointer;">
+            <?= e(__('setup.recover_operator_title')) ?>
+          </summary>
+          <p class="small text-muted mt-2"><?= e(__('setup.recover_operator_text')) ?></p>
+
+          <div class="n-recovery-status <?= e($statusClass) ?>"
+               role="status" aria-live="polite"
+               data-expired-title="<?= e(__('setup.recover_status_expired_title')) ?>"
+               data-expired-text="<?= e(__('setup.recover_status_expired_text')) ?>"
+               <?php if ($tokenExpiresAt !== null): ?>data-recovery-expiry="<?= e((string) $tokenExpiresAt) ?>"<?php endif; ?>>
+            <span class="n-recovery-status-icon">
+              <?= $recoveryStatus === 'active' ? icon('check-circle') : icon($recoveryStatus === 'unavailable' ? 'alert-triangle' : 'clock') ?>
+            </span>
+            <span class="n-recovery-status-copy">
+              <strong><?= e($statusTitle) ?></strong>
+              <span><?= e($statusText) ?></span>
+            </span>
+            <?php if ($recoveryStatus === 'active'): ?>
+              <span class="n-recovery-countdown" dir="ltr" data-recovery-countdown>60:00</span>
+            <?php endif; ?>
           </div>
-        </form>
+
+          <form method="post" action="/setup/recover-admin/reset"
+                class="n-auth-form n-recovery-form mt-3" data-recovery-form data-loading-submit>
+            <?= CsrfMiddleware::field() ?>
+
+            <div class="n-form-group">
+              <label class="n-form-label" for="token">
+                <span class="n-form-label-icon"><?= icon('shield-check') ?></span>
+                <span><?= e(__('setup.recover_token_field')) ?></span>
+              </label>
+              <div class="n-input-enhanced">
+                <div class="n-input-icon-prefix"><?= icon('shield') ?></div>
+                <input type="text" class="form-control n-input-premium n-recover-token-input"
+                       id="token" name="token" value="<?= e($oldToken) ?>"
+                       placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" dir="ltr"
+                       inputmode="text" maxlength="32" autocomplete="one-time-code"
+                       autocapitalize="characters" spellcheck="false"
+                       aria-describedby="token-help" required>
+              </div>
+              <div class="n-field-help" id="token-help"><?= e(__('setup.recover_token_input_help')) ?></div>
+            </div>
+
+            <div class="n-form-group">
+              <label class="n-form-label" for="password">
+                <span class="n-form-label-icon"><?= icon('lock') ?></span>
+                <span><?= e(__('setup.recover_token_new_password')) ?></span>
+              </label>
+              <div class="n-input-enhanced n-password-input">
+                <div class="n-input-icon-prefix"><?= icon('lock') ?></div>
+                <input type="password" class="form-control n-input-premium" id="password" name="password"
+                       minlength="12" maxlength="200" required autocomplete="new-password"
+                       aria-describedby="password-guidance">
+                <button type="button" class="n-password-toggle" data-password-toggle="password"
+                        data-show-label="<?= e(__('setup.password_show')) ?>"
+                        data-hide-label="<?= e(__('setup.password_hide')) ?>"
+                        aria-label="<?= e(__('setup.password_show')) ?>">
+                  <?= icon('eye') ?>
+                </button>
+              </div>
+              <div class="n-field-help" id="password-guidance"><?= e(__('password.help.minimum', ['min' => 12])) ?></div>
+            </div>
+
+            <div class="n-form-group">
+              <label class="n-form-label" for="password_confirm">
+                <span class="n-form-label-icon"><?= icon('check-circle') ?></span>
+                <span><?= e(__('setup.admin.password_confirm')) ?></span>
+              </label>
+              <div class="n-input-enhanced n-password-input">
+                <div class="n-input-icon-prefix"><?= icon('check') ?></div>
+                <input type="password" class="form-control n-input-premium" id="password_confirm" name="password_confirm"
+                       minlength="12" maxlength="200" required autocomplete="new-password"
+                       aria-describedby="password-match">
+              </div>
+              <div class="n-field-help" id="password-match" data-password-match
+                   data-waiting="<?= e(__('setup.password_match_waiting')) ?>"
+                   data-match="<?= e(__('setup.password_match_yes')) ?>"
+                   data-mismatch="<?= e(__('validation.password_mismatch')) ?>"><?= e(__('setup.password_match_waiting')) ?></div>
+            </div>
+
+            <button type="submit" class="btn btn-outline-primary w-100">
+              <span><?= e(__('setup.recover_token_submit')) ?></span>
+            </button>
+          </form>
+        </details>
 
         <div class="n-auth-footer">
           <a href="/login" class="n-recover-back">

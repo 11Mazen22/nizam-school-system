@@ -32,6 +32,17 @@ final class SetupGateMiddleware implements MiddlewareInterface
         if ($isRecovery) {
             return true;
         }
+
+        // Self-service account recovery must remain reachable even when the
+        // setup-completed flag is wrong or a restored database brought its
+        // own users: it is the one screen that exists precisely for the case
+        // where the normal flow cannot get in.
+        if ($path === '/recover' || str_starts_with($path, '/recover/')) {
+            return true;
+        }
+        if (str_starts_with($path, '/recovery-console/')) {
+            return true;
+        }
         
         $completed = (new SetupStatusService())->isCompleted();
         $isSetupPath = $path === '/setup' || str_starts_with($path, '/setup/');

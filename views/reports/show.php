@@ -16,8 +16,8 @@ ob_start(); ?>
 <?php $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';
 
-$needsGrade = in_array($key, ['religion', 'class-list', 'density'], true);
-$needsClass = in_array($key, ['religion', 'class-list'], true);
+$needsGrade = in_array($key, ['religion', 'class-list', 'density', 'weekly-assessments'], true);
+$needsClass = in_array($key, ['religion', 'class-list', 'weekly-assessments'], true);
 $classRequired = $key === 'class-list';
 $gradeRequired = $key === 'class-list';
 $needsSubject = in_array($key, ['teachers-by-subject', 'workload'], true);

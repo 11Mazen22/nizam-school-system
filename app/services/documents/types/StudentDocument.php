@@ -33,6 +33,11 @@ final class StudentDocument extends DocumentType
         return 'students.view';
     }
 
+    public function classification(): string
+    {
+        return 'confidential';
+    }
+
 
     public function signatures(): array
     {

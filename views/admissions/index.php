@@ -58,6 +58,10 @@ ob_start(); ?>
     <span><?= e(__('admissions.new_application')) ?></span>
   </a>
 <?php endif; ?>
+<a href="/admissions/waiting" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+  <?= icon('clock') ?>
+  <span><?= e(__('admissions.waiting_title')) ?></span>
+</a>
 <?php
 $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';

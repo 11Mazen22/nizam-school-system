@@ -10,6 +10,7 @@ use App\Repositories\GradeRepository;
 use App\Repositories\StudentRepository;
 use App\Services\Documents\Document;
 use App\Services\Documents\DocumentIdentity;
+use App\Services\AcademicPolicySnapshotService;
 use App\Services\ExamService;
 use RuntimeException;
 
@@ -32,6 +33,11 @@ final class ReportCardDocument extends DocumentType
         return 'exams.view';
     }
 
+    public function classification(): string
+    {
+        return 'confidential';
+    }
+
 
     public function signatures(): array
     {
@@ -49,6 +55,11 @@ final class ReportCardDocument extends DocumentType
         $yearId = $this->activeYearId();
         $locale = $identity->locale;
         $report = (new ExamService())->getStudentReport($studentId, $yearId);
+
+        // Store the policy and inputs behind this calculation before the paper
+        // is produced, so the printed answer can be reproduced after the grade
+        // bands are edited. Idempotent for the same student and policy.
+        (new AcademicPolicySnapshotService())->recordReportCard($report, $studentId, $yearId);
 
         $enrollment = (new EnrollmentRepository())->forStudentInYear($studentId, $yearId);
         $class = $enrollment !== null && !empty($enrollment['class_id'])

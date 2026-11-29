@@ -13,7 +13,6 @@ restore_exception_handler();
 use App\Repositories\AttendanceRepository;
 use App\Services\AcademicRulesService as Rules;
 use App\Services\AttendancePolicyService;
-use App\Services\YearWorkService;
 
 $passed = 0;
 $failed = 0;
@@ -32,8 +31,22 @@ function ruleCheck(bool $condition, string $label): void
 echo "Academic rules engine\n" . str_repeat('=', 60) . "\n";
 
 $config = Rules::config();
-ruleCheck((int) ($config['version'] ?? 0) === 1, 'Committed academic-rules package is version 1');
-ruleCheck(count(Rules::tracks()) === 2, 'Both Egyptian tracks are configured');
+ruleCheck((int) ($config['version'] ?? 0) === 2, 'Committed academic-rules package is version 2');
+ruleCheck(
+    array_key_exists('GENERAL_SECONDARY', Rules::tracks())
+        && array_key_exists('BACCALAUREATE', Rules::tracks())
+        && array_key_exists('PREPARATORY', Rules::tracks()),
+    'General secondary, Baccalaureate and preparatory frameworks are configured'
+);
+ruleCheck(count(Rules::pathways(2)) === 4, 'Four Baccalaureate pathways are configured for grade 11');
+ruleCheck(
+    Rules::trackForPathwayLabel('مسار الطب - فيزياء', 2, '2026/2027') === 'BACCALAUREATE',
+    'A grade 11 pathway class resolves to Baccalaureate'
+);
+ruleCheck(
+    Rules::trackForPathwayLabel('مسار الطب - فيزياء', 3, '2026/2027') === null,
+    'The same pathway is closed in grade 12 for 2026/2027'
+);
 
 ruleCheck(
     Rules::tracksForGrade(3, '2026/2027') === ['GENERAL_SECONDARY'],
@@ -51,10 +64,22 @@ ruleCheck(Rules::gradeLevelFromClass('C07') === 3, 'Class C07 maps to grade leve
 ruleCheck(Rules::gradeLevelFromClass('B4') === 2, 'Class B4 maps to grade level 2');
 
 $attendance = Rules::attendanceRules();
-ruleCheck($attendance['min_percent'] === 85, 'Minimum eligibility attendance is 85%');
+ruleCheck($attendance['min_percent'] === 85, 'The school attendance alert threshold is 85%');
 ruleCheck($attendance['warning_consecutive'] === 10 && $attendance['warning_separate'] === 20, 'Warning thresholds are 10 / 20');
 ruleCheck($attendance['critical_consecutive'] === 15 && $attendance['critical_separate'] === 30, 'Action thresholds are 15 / 30');
 ruleCheck(in_array('excused', $attendance['attended_statuses'], true), 'Excused absence counts as attended');
+
+$gate = Rules::eligibilityPolicy();
+ruleCheck($gate['gate_scope'] === 'weekly_monthly_per_subject',
+    'The committed gate scope is the documented per-subject identifier');
+ruleCheck(Rules::gateScope('weekly_monthly') === 'weekly_monthly_per_subject',
+    'The older identifier normalises to the canonical one');
+ruleCheck(Rules::gateScope('all_year_work') === 'all_year_work',
+    'The all-year-work gate scope is accepted');
+ruleCheck(Rules::gateScope('weekly_monthly_per_subjct') === 'weekly_monthly_per_subject',
+    'A mistyped gate scope falls back to the default rather than being guessed');
+ruleCheck($gate['scope_note_en'] !== '' && $gate['scope_note_ar'] !== '',
+    'The gate policy explains both readings in both languages');
 
 $bacG11 = Rules::yearWorkRules('BACCALAUREATE', 2, '2026/2027');
 $bacG12 = Rules::yearWorkRules('BACCALAUREATE', 3, '2026/2027');
@@ -86,7 +111,7 @@ if ($days !== []) {
 
     $presentMap = array_fill_keys($days, 'present');
     $present = (new AttendancePolicyService($makeRepo($presentMap)))->studentStatus(1, $yearId, $asOf);
-    ruleCheck($present['percent'] === 100.0 && $present['eligible'] && $present['level'] === 'ok', 'Full attendance is eligible with no warning');
+    ruleCheck($present['percent'] === 100.0 && $present['meets_attendance_threshold'] && $present['level'] === 'ok', 'Full attendance meets the threshold with no warning');
 
     $absentMap = $presentMap;
     foreach (array_slice($days, -12) as $date) {
@@ -100,11 +125,15 @@ if ($days !== []) {
         $absentMap[$date] = 'absent';
     }
     $critical = (new AttendancePolicyService($makeRepo($absentMap)))->studentStatus(1, $yearId, $asOf);
-    ruleCheck($critical['level'] === 'critical' && !$critical['eligible'], '16 consecutive absences require administrative action');
+    ruleCheck($critical['level'] === 'critical' && !$critical['meets_attendance_threshold'], '16 consecutive absences require administrative action');
 }
 
-$ywService = new YearWorkService();
-ruleCheck(method_exists($ywService, 'statusForStudent') && method_exists($ywService, 'record'), 'Year-work engine exposes status and recording');
+$readinessEngine = new \App\Services\BaccalaureateReadinessService();
+ruleCheck(!class_exists('App\\Services\\YearWorkService'), 'No second year-work calculation engine exists');
+ruleCheck(
+    method_exists($readinessEngine, 'readiness') && method_exists($readinessEngine, 'student'),
+    'Baccalaureate readiness is the single authoritative year-work engine'
+);
 
 echo "\n{$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

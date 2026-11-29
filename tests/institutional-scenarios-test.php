@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once dirname(__DIR__) . '/app/bootstrap.php';
+restore_exception_handler();
 
 use App\Database;
 use App\Repositories\AdmissionsRepository;
@@ -293,6 +294,7 @@ try {
             'leave_type' => 'annual',
             'start_date' => date('Y-m-d', strtotime('+7 days')),
             'end_date' => date('Y-m-d', strtotime('+9 days')),
+            'days_count' => 3,
             'reason' => 'Family vacation'
         ]);
         assertTest('Staff leave request created with pending status', $leaveId > 0);
@@ -422,6 +424,137 @@ try {
     );
     assertTest('Dashboard stats include Data Quality audit report',
         isset($dashboardStats['qualityIssues']) && is_array($dashboardStats['qualityIssues'])
+    );
+
+    // -----------------------------------------------------------------
+    // SCENARIO E: STUDENT ACADEMIC LIFECYCLE (REQ-28.B)
+    // Enrollment -> class -> work -> assessment -> result, one chain
+    // -----------------------------------------------------------------
+    echo "\n--- SCENARIO E: STUDENT ACADEMIC LIFECYCLE ---\n";
+
+    $yearRepo = new \App\Repositories\AcademicYearRepository();
+    $activeYear = $yearRepo->find($activeYearId);
+    \App\Middleware\AcademicYearContext::set([
+        'id' => $activeYearId,
+        'is_closed' => (bool) ($activeYear['is_closed'] ?? false),
+        'label' => (string) ($activeYear['name'] ?? ''),
+    ]);
+
+    $lifecycle = $pdo->query(
+        "SELECT class_id, grade_id, status FROM student_enrollments
+         WHERE student_id = {$newStudentId} AND academic_year_id = {$activeYearId}
+         ORDER BY id DESC LIMIT 1"
+    )->fetch();
+    assertTest('Step 1 -- the converted learner has an active enrollment in the class',
+        $lifecycle !== false
+        && (string) $lifecycle['status'] === 'active'
+        && (int) $lifecycle['class_id'] === (int) $primaryClassId,
+        json_encode($lifecycle)
+    );
+
+    $subjectId = (int) $pdo->query('SELECT id FROM subjects WHERE is_active = 1 ORDER BY id LIMIT 1')->fetchColumn();
+    assertTest('Step 2 -- a teachable subject exists for the class', $subjectId > 0);
+
+    $teacherId = (int) $pdo->query("SELECT id FROM teachers WHERE status = 'active' ORDER BY id LIMIT 1")->fetchColumn();
+    if ($teacherId <= 0) {
+        $pdo->query("INSERT INTO teachers (teacher_code, full_name, status) VALUES ('T-LIFE', 'Lifecycle Teacher', 'active')");
+        $teacherId = (int) $pdo->lastInsertId();
+    }
+    $assignmentExists = (int) $pdo->query(
+        "SELECT COUNT(*) FROM teacher_assignments
+         WHERE teacher_id = {$teacherId} AND subject_id = {$subjectId}
+           AND class_id = {$primaryClassId} AND academic_year_id = {$activeYearId}"
+    )->fetchColumn();
+    if ($assignmentExists === 0) {
+        $pdo->query(
+            "INSERT INTO teacher_assignments
+               (teacher_id, subject_id, class_id, academic_year_id, weekly_periods, status)
+             VALUES ({$teacherId}, {$subjectId}, {$primaryClassId}, {$activeYearId}, 4, 'active')"
+        );
+    }
+    assertTest('Step 2 -- an active teacher assignment links subject, class and year',
+        (int) $pdo->query(
+            "SELECT COUNT(*) FROM teacher_assignments
+             WHERE subject_id = {$subjectId} AND class_id = {$primaryClassId}
+               AND academic_year_id = {$activeYearId} AND status = 'active'"
+        )->fetchColumn() > 0
+    );
+
+    $homeworkService = new \App\Services\HomeworkService();
+    $lifecycleHomeworkId = $homeworkService->create($activeYearId, [
+        'class_id' => $primaryClassId,
+        'subject_id' => $subjectId,
+        'title' => 'Lifecycle evidence homework',
+        'homework_type' => 'written',
+        'assigned_on' => date('Y-m-d'),
+        'due_on' => date('Y-m-d', strtotime('+2 days')),
+        'max_score' => 20,
+    ], (int) ($_SESSION['user_id'] ?? 1));
+    assertTest('Step 3 -- work is created for the enrolled class', $lifecycleHomeworkId > 0);
+    $homeworkService->publish($lifecycleHomeworkId);
+    assertTest('Step 3 -- the work is published to the class',
+        (string) $pdo->query("SELECT status FROM homework_assignments WHERE id = {$lifecycleHomeworkId}")->fetchColumn() === 'published'
+    );
+
+    $handIn = $homeworkService->submitByStudent($lifecycleHomeworkId, $newStudentId, null, 'Lifecycle submission', (int) ($_SESSION['user_id'] ?? 1));
+    assertTest('Step 3 -- the enrolled learner submits the work',
+        in_array($handIn['status'] ?? '', ['submitted', 'late'], true)
+    );
+
+    $review = $homeworkService->saveReview(
+        $lifecycleHomeworkId,
+        [(string) $newStudentId => 'submitted'],
+        [(string) $newStudentId => '18'],
+        [(string) $newStudentId => 'Lifecycle feedback']
+    );
+    $reviewRow = null;
+    foreach ($review['rows'] as $row) {
+        if ((int) ($row['student_id'] ?? $row['id'] ?? 0) === $newStudentId) {
+            $reviewRow = $row;
+            break;
+        }
+    }
+    assertTest('Step 3 -- the teacher records the review and a mark',
+        $reviewRow !== null
+        && (string) ($reviewRow['status'] ?? '') === 'submitted'
+        && (float) ($reviewRow['score'] ?? -1) === 18.0,
+        json_encode($reviewRow)
+    );
+
+    $examService = new \App\Services\ExamService();
+    $lifecycleExamId = $examService->createExam('Lifecycle Quiz', 'اختبار دورة الحياة', 1, 100, 1);
+    assertTest('Step 4 -- an assessment is created for the year', $lifecycleExamId > 0);
+    $examService->saveScores(
+        $lifecycleExamId,
+        $primaryClassId,
+        [$newStudentId => ['subject_id' => $subjectId, 'score' => 88, 'notes' => null]],
+        (int) ($_SESSION['user_id'] ?? 1)
+    );
+    assertTest('Step 4 -- the learner mark is recorded against the assessment',
+        abs((float) $pdo->query(
+            "SELECT score FROM exam_scores WHERE exam_id = {$lifecycleExamId}
+             AND student_id = {$newStudentId} AND subject_id = {$subjectId}"
+        )->fetchColumn() - 88.0) < 0.001
+    );
+
+    $report = $examService->getStudentReport($newStudentId, $activeYearId);
+    $lifecycleSubject = null;
+    foreach ($report['subjects'] as $subject) {
+        if ((int) $subject['subject_id'] === $subjectId) {
+            $lifecycleSubject = $subject;
+            break;
+        }
+    }
+    assertTest('Step 5 -- the result appears on the learner report for that subject',
+        $lifecycleSubject !== null
+        && abs((float) $lifecycleSubject['percentage'] - 88.0) < 0.001
+        && (string) $lifecycleSubject['band_label'] !== ''
+        && !empty($report['scale']),
+        json_encode($lifecycleSubject)
+    );
+    assertTest('Step 5 -- the overall result is computed from the same engine',
+        $report['overall']['percentage'] !== null
+        && abs((float) $report['overall']['percentage'] - 88.0) < 0.001
     );
 
 } finally {

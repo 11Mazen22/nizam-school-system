@@ -26,6 +26,10 @@ ob_start(); ?>
         </div>
         <?php endif; ?>
       </div>
+      <a href="/exams/administration" class="btn btn-outline-primary d-flex align-items-center gap-2">
+        <?= icon('grid') ?>
+        <span><?= e(__('exams.administration')) ?></span>
+      </a>
       <a href="/exams/ranking" class="btn btn-outline-secondary d-flex align-items-center gap-2">
         <?= icon('trending-up') ?>
         <span><?= e(__('exams.ranking')) ?></span>
@@ -124,6 +128,10 @@ use App\Middleware\CsrfMiddleware;
                       <td><span class="font-variant-numeric-tabular"><?= e($ex['weight']) ?>%</span></td>
                       <td class="text-end">
                         <div class="d-inline-flex gap-1">
+                          <a href="/exams/<?= (int) $ex['id'] ?>/sittings" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" title="<?= e(__('exams.sittings.title')) ?>">
+                            <?= icon('calendar', 'n-icon-sm') ?>
+                            <span class="d-none d-lg-inline"><?= e(__('exams.sittings.title')) ?></span>
+                          </a>
                           <a href="/exams/<?= (int) $ex['id'] ?>/scores" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
                             <?= icon('edit', 'n-icon-sm') ?>
                             <span class="d-none d-lg-inline"><?= e(__('exams.enter_scores')) ?></span>

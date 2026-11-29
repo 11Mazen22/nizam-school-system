@@ -793,3 +793,21 @@ body.n-density-compact .table > thead th { padding: 9px 12px; }
 .n-roster-count-error .n-roster-count-value { color: var(--n-danger); }
 
 .n-slot-note { display: block; margin-block-start: 2px; font-size: .62rem; color: var(--n-muted); }
+
+/* ------------------------------------------------- mobile data surfaces */
+/* A table wider than a phone must scroll inside its own panel, never widen
+   the page: on RTL that pushed the whole document wider than the viewport and
+   left a blank strip beside the content. Panels and cards also need min-width
+   zero so a grid/flex child can shrink below its content width. */
+.n-data-panel, .card, .row > [class*="col-"] { min-width: 0; }
+.table-responsive { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 575.98px) {
+  .table-responsive > .table { min-width: 620px; }
+  /* A table that opted into the stacked card layout (app.css .n-table-stack)
+     is not a scrolling table. Keeping the 620px floor here made each card
+     620px wide inside a 360px screen, so the values sat off the left edge and
+     only the field labels were visible. */
+  .table-responsive > .n-table-stack { min-width: 0; }
+  .n-data-panel .table > thead th,
+  .n-data-panel .table > tbody > tr > td { padding-inline: 12px; }
+}

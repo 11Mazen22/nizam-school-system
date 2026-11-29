@@ -9,14 +9,18 @@ use App\Flash;
 use App\Request;
 use App\Response;
 use App\Repositories\GuardianRepository;
+use App\Services\GuardianService;
+use RuntimeException;
 
 final class GuardianController extends Controller
 {
     private GuardianRepository $repository;
+    private GuardianService $service;
 
-    public function __construct(?GuardianRepository $repository = null)
+    public function __construct(?GuardianRepository $repository = null, ?GuardianService $service = null)
     {
         $this->repository = $repository ?? new GuardianRepository();
+        $this->service = $service ?? new GuardianService($this->repository);
     }
 
     public function index(Request $request): void
@@ -40,7 +44,12 @@ final class GuardianController extends Controller
         }
 
         $students = $this->repository->getStudentsForGuardian((int) $id);
-        $this->view('guardians/show', ['guardian' => $guardian, 'students' => $students]);
+        $events = [];
+        foreach ($students as $student) {
+            $events[(int) $student['id']] = $this->repository->events((int) $student['id'], (int) $id);
+        }
+
+        $this->view('guardians/show', ['guardian' => $guardian, 'students' => $students, 'events' => $events]);
     }
 
     public function create(Request $request): void
@@ -150,8 +159,91 @@ final class GuardianController extends Controller
             Response::redirect('/students');
             return;
         }
-        $this->repository->unlinkStudent($studentId, $guardianId);
+
+        $link = $this->repository->findLink($studentId, $guardianId);
+        if ($link !== null) {
+            try {
+                $this->service->assertRemovable($link);
+            } catch (RuntimeException $e) {
+                $this->fail($e, '/students/' . $studentId . '#guardians');
+                return;
+            }
+            $this->repository->unlinkStudent($studentId, $guardianId);
+        }
+
         Flash::success(__('guardians.unlink_success'));
         Response::redirect('/students/' . $studentId . '#guardians');
+    }
+
+    /** POST /students/{id}/guardians/{gid}/verify */
+    public function verifyRelationship(Request $request): void
+    {
+        $studentId = $request->paramInt('id');
+        $guardianId = $request->paramInt('gid');
+        if ($studentId === null || $guardianId === null) {
+            Response::redirect('/students');
+            return;
+        }
+
+        $link = $this->repository->findLink($studentId, $guardianId);
+        if ($link === null) {
+            Flash::error(__('guardians.link_missing'));
+            Response::redirect('/students/' . $studentId . '#guardians');
+            return;
+        }
+
+        try {
+            $this->service->verify($link, $this->actorId(), (string) ($request->post('verification_reference') ?? ''));
+            Flash::success(__('guardians.verify_success'));
+        } catch (RuntimeException $e) {
+            $this->fail($e, '/students/' . $studentId . '#guardians');
+            return;
+        }
+
+        Response::redirect('/students/' . $studentId . '#guardians');
+    }
+
+    /** POST /students/{id}/guardians/{gid}/revoke */
+    public function revokeRelationship(Request $request): void
+    {
+        $studentId = $request->paramInt('id');
+        $guardianId = $request->paramInt('gid');
+        if ($studentId === null || $guardianId === null) {
+            Response::redirect('/students');
+            return;
+        }
+
+        $link = $this->repository->findLink($studentId, $guardianId);
+        if ($link === null) {
+            Flash::error(__('guardians.link_missing'));
+            Response::redirect('/students/' . $studentId . '#guardians');
+            return;
+        }
+
+        try {
+            $this->service->revoke($link, $this->actorId(), (string) ($request->post('revocation_reason') ?? ''));
+            Flash::success(__('guardians.revoke_success'));
+        } catch (RuntimeException $e) {
+            $this->fail($e, '/students/' . $studentId . '#guardians');
+            return;
+        }
+
+        Response::redirect('/students/' . $studentId . '#guardians');
+    }
+
+    private function actorId(): ?int
+    {
+        $id = (int) ($_SESSION['user_id'] ?? 0);
+
+        return $id > 0 ? $id : null;
+    }
+
+    private function fail(RuntimeException $e, string $redirect): void
+    {
+        $key = 'guardians.error.' . $e->getMessage();
+        $message = __($key);
+
+        Flash::error($message === $key ? __('guardians.error.generic') : $message);
+        Response::redirect($redirect);
     }
 }

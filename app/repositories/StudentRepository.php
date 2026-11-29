@@ -20,6 +20,40 @@ final class StudentRepository
         return $stmt->fetchAll();
     }
 
+    /** A student portal login is bound by its unique username = student code. */
+    /**
+     * REQ-3.2: the explicit identity link is authoritative; the legacy
+     * student-code convention remains the fallback for unreconciled installs.
+     */
+    public function findForUser(int $userId): ?array
+    {
+        $link = (new PersonAccountLinkRepository())->activeLink($userId, 'student');
+        if ($link !== null) {
+            $student = $this->find((int) $link['person_id']);
+            if ($student !== null && (string) ($student['status'] ?? '') === 'active') {
+                return $student;
+            }
+
+            return null;
+        }
+
+        return $this->findForPortalUser($userId);
+    }
+
+    public function findForPortalUser(int $userId): ?array
+    {
+        $stmt = Database::connection()->prepare(
+            "SELECT s.*
+             FROM users u
+             JOIN students s ON s.student_code = u.username
+             WHERE u.id = :user AND s.status = 'active'
+             LIMIT 1"
+        );
+        $stmt->execute(['user' => $userId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
     /**
      * Return one page of students. The $perPage value is hard-capped at MAX_PER_PAGE
      * server-side regardless of what the caller supplies — this is the O-25 enforcement

@@ -19,7 +19,7 @@ use RuntimeException;
  * shape -- title, the header-block metadata every report shares (§K "Shared
  * report conventions"), and an already-locale-resolved headers[]/rows[][]
  * table -- so the HTML view, the PDF builder, and the Excel builder all
- * consume identically instead of each knowing 6 reports' worth of column
+ * consume identically instead of each knowing every report's worth of column
  * meaning. Locale is resolved HERE (not left to the view) specifically so
  * export (which has no view) gets the same correct-language table the
  * screen does, from one call.
@@ -34,6 +34,7 @@ final class ReportService
         'teachers-by-subject' => ['formats' => ['print', 'excel'], 'required' => ['year'], 'optional' => ['subject']],
         'workload' => ['formats' => ['print', 'pdf', 'excel'], 'required' => ['year'], 'optional' => ['subject']],
         'shortage' => ['formats' => ['print', 'excel'], 'required' => ['year'], 'optional' => []],
+        'weekly-assessments' => ['formats' => ['print', 'pdf', 'excel'], 'required' => ['year'], 'optional' => ['grade', 'class']],
     ];
 
     public function __construct(
@@ -44,6 +45,7 @@ final class ReportService
         private readonly EnrollmentRepository $enrollments = new EnrollmentRepository(),
         private readonly TeacherAssignmentRepository $assignments = new TeacherAssignmentRepository(),
         private readonly SubjectStaffingRequirementRepository $staffing = new SubjectStaffingRequirementRepository(),
+        private readonly WeeklyAssessmentService $weeklyAssessments = new WeeklyAssessmentService(),
     ) {
     }
 
@@ -83,6 +85,7 @@ final class ReportService
             'teachers-by-subject' => $this->buildTeachersBySubject($year, $filters, $locale),
             'workload' => $this->buildWorkload($year, $filters, $locale),
             'shortage' => $this->buildShortage($year, $locale),
+            'weekly-assessments' => $this->buildWeeklyAssessments($year, $filters, $locale),
             default => throw new RuntimeException('unknown_report'),
         };
     }
@@ -267,6 +270,88 @@ final class ReportService
 
         return $this->envelope('shortage', $locale === 'ar' ? 'تقرير النقص في التوظيف' : 'Staffing Shortage',
             $year, $locale, $headers, $tableRows, $this->filtersSummary($locale, null, null, null));
+    }
+
+    // --------------------------------------------------------------- weekly
+
+    /**
+     * Recorded weekly assessment coverage.
+     *
+     * Every figure is read from WeeklyAssessmentService::forClass(), the same
+     * call the class overview and the student profile use. Nothing is
+     * recalculated here, so this report cannot state a completion or an average
+     * that differs from the screens -- the report is a second view of one
+     * computation, not a second computation.
+     */
+    private function buildWeeklyAssessments(array $year, array $filters, string $locale): array
+    {
+        $grade = $this->optionalGrade($filters);
+        $class = $this->optionalClass($filters, $grade, (int) $year['id']);
+        $yearId = (int) $year['id'];
+        $t = fn (string $en, string $ar): string => $locale === 'ar' ? $ar : $en;
+
+        $tableRows = [];
+
+        if ($class !== null) {
+            $headers = [
+                $t('Subject', 'المادة'),
+                $t('Assessments', 'التقييمات'),
+                $t('Expected results', 'النتائج المتوقعة'),
+                $t('Results entered', 'النتائج المرصودة'),
+                $t('Completion', 'نسبة الاكتمال'),
+                $t('Average', 'المتوسط'),
+            ];
+
+            foreach ($this->weeklyAssessments->forClass((int) $class['id'], $yearId)['coverage'] as $subject) {
+                $tableRows[] = [
+                    $locale === 'ar' ? (string) $subject['name_ar'] : (string) $subject['name_en'],
+                    (string) (int) $subject['assessment_count'],
+                    (string) (int) $subject['expected'],
+                    (string) (int) $subject['entered_count'],
+                    $subject['completion'] === null ? '—' : number_format((float) $subject['completion'], 1) . '%',
+                    $subject['average_percent'] === null ? '—' : number_format((float) $subject['average_percent'], 1) . '%',
+                ];
+            }
+        } else {
+            $headers = [
+                $t('Grade', 'الصف'),
+                $t('Class', 'الفصل'),
+                $t('Students', 'الطلاب'),
+                $t('Assessments', 'التقييمات'),
+                $t('Expected results', 'النتائج المتوقعة'),
+                $t('Results entered', 'النتائج المرصودة'),
+                $t('Completion', 'نسبة الاكتمال'),
+            ];
+
+            $classes = array_values(array_filter(
+                $this->classes->allForYear($yearId),
+                static fn (array $c): bool => (int) ($c['is_active'] ?? 1) === 1
+                    && ($grade === null || (int) $c['grade_id'] === (int) $grade['id'])
+            ));
+
+            foreach ($classes as $c) {
+                $summary = $this->weeklyAssessments->forClass((int) $c['id'], $yearId)['summary'];
+                $tableRows[] = [
+                    $locale === 'ar' ? (string) $c['grade_name_ar'] : (string) $c['grade_name_en'],
+                    (string) $c['name'],
+                    (string) (int) $summary['enrolled'],
+                    (string) (int) $summary['assessments'],
+                    (string) (int) $summary['expected'],
+                    (string) (int) $summary['entered'],
+                    $summary['completion'] === null ? '—' : number_format((float) $summary['completion'], 1) . '%',
+                ];
+            }
+        }
+
+        return $this->envelope(
+            'weekly-assessments',
+            $locale === 'ar' ? 'تغطية التقييمات الأسبوعية' : 'Weekly Assessment Coverage',
+            $year,
+            $locale,
+            $headers,
+            $tableRows,
+            $this->filtersSummary($locale, $grade, $class, null)
+        );
     }
 
     // ---------------------------------------------------------------- shared

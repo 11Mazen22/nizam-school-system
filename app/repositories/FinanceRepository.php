@@ -27,10 +27,13 @@ final class FinanceRepository
     {
         $stmt = Database::connection()->prepare(
             'SELECT fs.*, fc.name_en AS category_name_en, fc.name_ar AS category_name_ar,
-                    g.name_en AS grade_name_en, g.name_ar AS grade_name_ar
+                    g.name_en AS grade_name_en, g.name_ar AS grade_name_ar,
+                    c.name AS class_name, s.full_name AS student_name, s.student_code
              FROM fee_structures fs
              JOIN fee_categories fc ON fc.id = fs.fee_category_id
              JOIN grades g ON g.id = fs.grade_id
+             LEFT JOIN classes c ON c.id = fs.class_id
+             LEFT JOIN students s ON s.id = fs.student_id
              WHERE fs.academic_year_id = :year_id
              ORDER BY g.sort_order ASC, fs.name_en ASC'
         );
@@ -43,14 +46,18 @@ final class FinanceRepository
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
             'INSERT INTO fee_structures (
-                academic_year_id, grade_id, fee_category_id, name_en, name_ar, amount, due_date, created_at
+                academic_year_id, grade_id, class_id, student_id, fee_category_id,
+                name_en, name_ar, amount, due_date, created_at
              ) VALUES (
-                :year_id, :grade_id, :cat_id, :name_en, :name_ar, :amount, :due_date, :now
+                :year_id, :grade_id, :class_id, :student_id, :cat_id,
+                :name_en, :name_ar, :amount, :due_date, :now
              )'
         );
         $stmt->execute([
             'year_id'  => $data['academic_year_id'],
             'grade_id' => $data['grade_id'],
+            'class_id' => $data['class_id'] ?? null,
+            'student_id' => $data['student_id'] ?? null,
             'cat_id'   => $data['fee_category_id'],
             'name_en'  => $data['name_en'],
             'name_ar'  => $data['name_ar'],
@@ -111,20 +118,22 @@ final class FinanceRepository
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
             'INSERT INTO student_invoices (
-                invoice_number, student_id, academic_year_id, title, total_amount,
+                invoice_number, student_id, academic_year_id, fee_structure_id, title, total_amount,
                 discount_amount, paid_amount, status, due_date, notes, created_at, updated_at
              ) VALUES (
-                :inv_no, :student_id, :year_id, :title, :total,
-                :discount, 0.00, "pending", :due_date, :notes, NOW(), NOW()
+                :inv_no, :student_id, :year_id, :structure_id, :title, :total,
+                :discount, 0.00, :status, :due_date, :notes, NOW(), NOW()
              )'
         );
         $stmt->execute([
             'inv_no'     => $data['invoice_number'],
             'student_id' => $data['student_id'],
             'year_id'    => $data['academic_year_id'],
+            'structure_id' => $data['fee_structure_id'] ?? null,
             'title'      => $data['title'],
             'total'      => $data['total_amount'],
             'discount'   => $data['discount_amount'] ?? 0.00,
+            'status'     => 'pending',
             'due_date'   => $data['due_date'],
             'notes'      => $data['notes'] ?? null,
         ]);
@@ -168,6 +177,11 @@ final class FinanceRepository
 
         if ($invoiceId <= 0 || $amount <= 0) {
             throw new \RuntimeException('invalid_payment_amount');
+        }
+        // A payment dated inside a period the school has closed cannot enter
+        // the books, whatever the caller does.
+        if ((new FinanceGovernanceRepository())->isDateLocked((string) ($data['payment_date'] ?? ''))) {
+            throw new \RuntimeException('period_locked');
         }
 
         $ownsTransaction = !$pdo->inTransaction();

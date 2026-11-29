@@ -34,10 +34,26 @@ try {
         $verified['schemaVersion'] === count((new MigrationService())->getAppliedMigrations($pdo)),
         'schema_version_mismatch'
     );
-    $check(str_starts_with($backups->retrieve($backup['filename']), '-- NIZAM-BACKUP'), 'retrieve_failed');
+    $check(
+        str_starts_with($backups->retrieve($backup['filename']), "PK\x03\x04")
+        || str_starts_with($backups->retrieve($backup['filename']), '-- NIZAM-BACKUP'),
+        'retrieve_failed'
+    );
+    $check(($verified['archive']['files_count'] ?? -1) >= 0, 'archive_manifest_missing');
 
-    copy($path, $tampered);
-    file_put_contents($tampered, "tampered\n", FILE_APPEND);
+    // Tamper with the dump *inside* the container. Appending bytes to the end
+    // of a valid ZIP leaves its entries intact, so the meaningful attack is a
+    // modified database.sql under an unchanged manifest.
+    $zip = new ZipArchive();
+    $check($zip->open($path) === true, 'tamper_source_unreadable');
+    $sql = (string) $zip->getFromName('database.sql');
+    $manifest = (string) $zip->getFromName('manifest.json');
+    $zip->close();
+    $tamperedZip = new ZipArchive();
+    $check($tamperedZip->open($tampered, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 'tamper_archive_unwritable');
+    $tamperedZip->addFromString('database.sql', str_replace('-- Type: manual', '-- Type: manual (tampered)', $sql));
+    $tamperedZip->addFromString('manifest.json', $manifest);
+    $tamperedZip->close();
     try {
         $backups->verify($tampered);
         throw new RuntimeException('tampered_backup_accepted');

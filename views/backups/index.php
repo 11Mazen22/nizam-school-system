@@ -72,15 +72,17 @@ $lastPage = max(1, (int) ceil($total / $limit));
               data-csrf="<?= e(CsrfMiddleware::token()) ?>">
           <?= CsrfMiddleware::field() ?>
           <div class="mb-3">
-            <label class="form-label"><?= e(__('backups.upload_prompt')) ?></label>
-            <input type="file" name="backup_file" id="restoreFile" class="form-control" accept=".sql" required>
+            <label class="form-label" for="restoreFile"><?= e(__('backups.upload_prompt')) ?></label>
+            <input type="file" name="backup_file" id="restoreFile" class="form-control" accept=".zip,.sql" required>
+            <div class="form-text"><?= e(__('backups.includes_files')) ?></div>
           </div>
           <div id="restorePreflight" class="alert alert-secondary small d-none" role="status" aria-live="polite"
                data-checking="<?= e(__('backups.preflight_checking')) ?>"
                data-ready="<?= e(__('backups.preflight_ready')) ?>"
                data-tables="<?= e(__('backups.preflight_tables')) ?>"
                data-records="<?= e(__('backups.preflight_records')) ?>"
-               data-schema="<?= e(__('backups.preflight_schema')) ?>"></div>
+               data-schema="<?= e(__('backups.preflight_schema')) ?>"
+               data-files="<?= e(__('backups.preflight_files')) ?>"></div>
           <div class="mb-3">
             <label class="form-label" for="restoreConfirmPhrase"><?= e(__('backups.confirm_phrase_prompt')) ?></label>
             <input type="text" id="restoreConfirmPhrase" class="form-control" autocomplete="off" dir="ltr">

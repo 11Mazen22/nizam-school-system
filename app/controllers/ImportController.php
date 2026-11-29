@@ -24,6 +24,7 @@ use Throwable;
 
 final class ImportController extends Controller
 {
+    private const PREVIEW_SESSION_KEY = 'import_preview';
     private function getEntityConfig(?string $entity): ?array
     {
         return match ($entity) {
@@ -167,6 +168,190 @@ final class ImportController extends Controller
             ],
             default => null
         };
+    }
+
+    /**
+     * REQ-26.2 -- the dry run. Parses the uploaded file and executes every
+     * row through exactly the same processor the commit uses, inside a
+     * transaction that is always rolled back. The administrator sees which
+     * rows would be created, which are duplicates and which are refused,
+     * with the module's own refusal message -- before anything is stored.
+     */
+    public function preview(Request $request): void
+    {
+        $entity = $request->paramString('entity');
+        $config = $this->getEntityConfig($entity);
+        if (!$config) {
+            $this->redirect('/');
+            return;
+        }
+        if (!in_array($config['permission'], $_SESSION['permissions'] ?? [], true)) {
+            \App\ErrorHandler::renderNotFound();
+            return;
+        }
+        if (!isset($_FILES['import_file']) || $_FILES['import_file']['error'] !== UPLOAD_ERR_OK) {
+            Flash::set('danger', __('import.no_file'));
+            $this->redirect($config['redirect']);
+            return;
+        }
+
+        $fileName = (string) ($_FILES['import_file']['name'] ?? '');
+        try {
+            $rows = (new ImportService())->parseFile($_FILES['import_file']['tmp_name'], $config['headers']);
+        } catch (Throwable $e) {
+            Flash::set('danger', __('import.invalid_format'));
+            $this->redirect($config['redirect']);
+            return;
+        }
+        if ($rows === []) {
+            Flash::set('warning', __('import.no_data'));
+            $this->redirect($config['redirect']);
+            return;
+        }
+
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+        try {
+            $outcome = $this->runRows($rows, $config['process']);
+        } finally {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+        }
+
+        $token = bin2hex(random_bytes(12));
+        $_SESSION[self::PREVIEW_SESSION_KEY][$token] = [
+            'entity' => $entity,
+            'user_id' => (int) ($_SESSION['user_id'] ?? 0),
+            'created_at' => time(),
+            'rows' => $rows,
+        ];
+        // A long-lived session must not accumulate indefinitely.
+        foreach ($_SESSION[self::PREVIEW_SESSION_KEY] as $key => $staged) {
+            if (time() - (int) ($staged['created_at'] ?? 0) > 3600) {
+                unset($_SESSION[self::PREVIEW_SESSION_KEY][$key]);
+            }
+        }
+
+        $this->view('import/preview', [
+            'entity' => $entity,
+            'fileName' => $fileName,
+            'rowCount' => count($rows),
+            'wouldCreate' => $outcome['success'],
+            'failures' => $outcome['errors'],
+            'duplicates' => $outcome['duplicates'],
+            'rows' => $rows,
+            'statuses' => $outcome['statuses'],
+            'token' => $token,
+            'redirect' => $config['redirect'],
+        ]);
+    }
+
+    /** REQ-26.2 -- commit the reviewed dry run; still atomic. */
+    public function commit(Request $request): void
+    {
+        $entity = $request->paramString('entity');
+        $config = $this->getEntityConfig($entity);
+        if (!$config) {
+            $this->redirect('/');
+            return;
+        }
+        if (!in_array($config['permission'], $_SESSION['permissions'] ?? [], true)) {
+            \App\ErrorHandler::renderNotFound();
+            return;
+        }
+
+        $token = (string) ($request->post('token') ?? '');
+        $staged = $_SESSION[self::PREVIEW_SESSION_KEY][$token] ?? null;
+        if (!is_array($staged)
+            || (string) ($staged['entity'] ?? '') !== $entity
+            || (int) ($staged['user_id'] ?? 0) !== (int) ($_SESSION['user_id'] ?? 0)
+            || time() - (int) ($staged['created_at'] ?? 0) > 3600) {
+            Flash::set('danger', __('import.preview_expired'));
+            $this->redirect($config['redirect']);
+            return;
+        }
+        unset($_SESSION[self::PREVIEW_SESSION_KEY][$token]);
+
+        $rows = is_array($staged['rows'] ?? null) ? $staged['rows'] : [];
+        if ($rows === []) {
+            Flash::set('warning', __('import.no_data'));
+            $this->redirect($config['redirect']);
+            return;
+        }
+
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+        try {
+            $outcome = $this->runRows($rows, $config['process']);
+            if ($outcome['errors'] !== []) {
+                $pdo->rollBack();
+                Flash::set('danger', __('import.failed'));
+            } else {
+                $pdo->commit();
+                Flash::set('success', strtr(__('app.import_success'), [
+                    '{success}' => $outcome['success'],
+                    '{errors}' => 0,
+                ]));
+            }
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            Flash::set('danger', __('import.error'));
+            error_log("Import process error for {$entity}: " . $e->getMessage());
+        }
+
+        $this->redirect($config['redirect']);
+    }
+
+    /**
+     * One row runner shared by the dry run and the commit.
+     *
+     * The per-row status list is what the dry-run screen renders, so the
+     * administrator reviews the actual rows rather than only their tallies.
+     *
+     * @param list<array<string,string>> $rows
+     * @return array{
+     *   success:int,
+     *   errors:list<array{row:int,message:string}>,
+     *   duplicates:list<int>,
+     *   statuses:list<array{row:int,status:string,message:string}>
+     * }
+     */
+    private function runRows(array $rows, callable $process): array
+    {
+        $success = 0;
+        $errors = [];
+        $duplicates = [];
+        $statuses = [];
+        foreach ($rows as $index => $row) {
+            $rowNumber = $index + 2; // header is row 1 in the source file
+            try {
+                $process($row);
+                $success++;
+                $statuses[] = ['row' => $rowNumber, 'status' => 'create', 'message' => ''];
+            } catch (Throwable $e) {
+                $message = trim($e->getMessage()) !== '' ? $e->getMessage() : 'rejected';
+                $isDuplicate = preg_match('/duplicat|exists|already/i', $message) === 1;
+                $errors[] = ['row' => $rowNumber, 'message' => $message];
+                if ($isDuplicate) {
+                    $duplicates[] = $rowNumber;
+                }
+                $statuses[] = [
+                    'row' => $rowNumber,
+                    'status' => $isDuplicate ? 'duplicate' : 'refused',
+                    'message' => $message,
+                ];
+            }
+        }
+
+        return [
+            'success' => $success,
+            'errors' => $errors,
+            'duplicates' => $duplicates,
+            'statuses' => $statuses,
+        ];
     }
 
     public function template(Request $request): void

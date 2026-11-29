@@ -14,6 +14,7 @@
  * @var array $scales
  * @var ?array $selected
  * @var array $bands
+ * @var list<array<string,mixed>> $policyHistory
  */
 $pageTitle = __('structure.title');
 $activeNav = 'settings';
@@ -497,6 +498,77 @@ for ($i = 0; $i < 4; $i++) {
       </div>
     </div>
   <?php endif; ?>
+
+  <div class="n-settings-card mt-4">
+    <div class="n-settings-card-head">
+      <h2><?= e(__('structure.grading.history_title')) ?></h2>
+      <p><?= e(__('structure.grading.history_subtitle')) ?></p>
+    </div>
+    <div class="n-settings-card-body">
+      <?php if (($policyVersion ?? null) !== null): ?>
+        <div class="alert alert-light border d-flex flex-wrap gap-4 align-items-center mb-3">
+          <div>
+            <div class="small text-body-secondary"><?= e(__('structure.grading.policy_version')) ?></div>
+            <div class="fw-semibold" dir="ltr">v<?= (int) $policyVersion['version'] ?></div>
+          </div>
+          <div>
+            <div class="small text-body-secondary"><?= e(__('structure.grading.policy_effective')) ?></div>
+            <div class="fw-semibold" dir="ltr">
+              <?= e($policyVersion['effective_from'] !== '' ? $policyVersion['effective_from'] : __('structure.grading.policy_open')) ?>
+              —
+              <?= e($policyVersion['effective_to'] ?? __('structure.grading.policy_open')) ?>
+            </div>
+          </div>
+          <div>
+            <div class="small text-body-secondary"><?= e(__('structure.grading.policy_checksum')) ?></div>
+            <div class="font-monospace small" dir="ltr"><?= e(substr($policyVersion['checksum'], 0, 16)) ?></div>
+          </div>
+          <div class="ms-auto">
+            <span class="badge <?= ($policyEffectiveNow ?? false) ? 'text-bg-success' : 'text-bg-warning' ?>">
+              <?= e(__((($policyEffectiveNow ?? false)) ? 'structure.grading.policy_active' : 'structure.grading.policy_inactive')) ?>
+            </span>
+          </div>
+        </div>
+      <?php endif; ?>
+      <?php if ($policyHistory === []): ?>
+        <p class="text-body-secondary mb-0"><?= e(__('structure.grading.history_empty')) ?></p>
+      <?php else: ?>
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead>
+              <tr>
+                <th><?= e(__('structure.grading.history_student')) ?></th>
+                <th><?= e(__('structure.grading.history_year')) ?></th>
+                <th><?= e(__('structure.grading.history_policy')) ?></th>
+                <th><?= e(__('structure.grading.history_issued')) ?></th>
+                <th><?= e(__('structure.grading.history_replay')) ?></th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($policyHistory as $snapshot): ?>
+                <tr>
+                  <td>
+                    <span class="fw-semibold"><?= e((string) $snapshot['student_name']) ?></span>
+                    <div class="text-body-secondary small" dir="ltr"><?= e((string) $snapshot['student_code']) ?></div>
+                  </td>
+                  <td dir="ltr"><?= e((string) $snapshot['year_label']) ?></td>
+                  <td dir="ltr" class="font-monospace small"><?= e(substr((string) $snapshot['policy_version'], 0, 12)) ?></td>
+                  <td dir="ltr" class="small"><?= e((string) $snapshot['created_at']) ?></td>
+                  <td>
+                    <?php if ($snapshot['replay']['matches']): ?>
+                      <span class="badge text-bg-success"><?= e(__('structure.grading.history_matches')) ?></span>
+                    <?php else: ?>
+                      <span class="badge text-bg-danger"><?= e(__('structure.grading.history_differs', ['count' => count((array) $snapshot['replay']['differences'])])) ?></span>
+                    <?php endif; ?>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      <?php endif; ?>
+    </div>
+  </div>
 
   <div class="n-settings-card mt-4">
     <div class="n-settings-card-head">

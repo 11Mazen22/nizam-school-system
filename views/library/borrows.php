@@ -7,6 +7,12 @@ ob_start(); ?>
       <?= icon('chevron-left', 'n-flip-rtl') ?>
       <span><?= e(__('common.back')) ?></span>
     </a>
+    <?php if (hasPermission('library.view')): ?>
+      <a href="/library/reservations" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+        <?= icon('clock') ?>
+        <span><?= e(__('library.reservations_title')) ?></span>
+      </a>
+    <?php endif; ?>
     <?php if (hasPermission('library.manage')): ?>
       <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#checkoutModal">
         <?= icon('plus') ?>

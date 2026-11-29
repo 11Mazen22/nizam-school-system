@@ -29,6 +29,11 @@ final class FinanceDocument extends DocumentType
         return 'finance.view';
     }
 
+    public function classification(): string
+    {
+        return 'confidential';
+    }
+
 
     public function signatures(): array
     {

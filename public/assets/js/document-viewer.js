@@ -32,12 +32,16 @@
     if (!papers.length) {
       return;
     }
-    var first = papers[0].getBoundingClientRect();
+    // offsetWidth/offsetHeight are the paper's canonical CSS geometry. A
+    // getBoundingClientRect measurement includes a zoom message that may have
+    // arrived while the modal was opening and would make the parent fit an
+    // already-scaled page a second time.
+    var first = papers[0];
     post({
       type: 'nizam:document-ready',
       pages: papers.length,
-      width: Math.round(first.width),
-      height: Math.round(first.height),
+      width: Math.round(first.offsetWidth),
+      height: Math.round(first.offsetHeight),
       orientation: document.documentElement.classList.contains('doc-landscape') ? 'landscape' : 'portrait',
       year: body.getAttribute('data-year') || ''
     });
@@ -94,7 +98,11 @@
     if (event.data.type === 'nizam:document-goto') {
       var page = Math.max(1, Math.min(papers.length, Number(event.data.page) || 1));
       if (papers[page - 1]) {
-        papers[page - 1].scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Page controls are explicit navigation, not free scrolling. Jumping
+        // immediately keeps the page counter and the visible sheet in sync;
+        // a long smooth scroll across scaled A4 pages could take more than a
+        // second and briefly show the wrong page after the label changed.
+        papers[page - 1].scrollIntoView({ behavior: 'auto', block: 'start' });
         lastPage = page;
         post({ type: 'nizam:document-page', page: page });
       }

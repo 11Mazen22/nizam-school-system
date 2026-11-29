@@ -8,14 +8,15 @@ use App\Controller;
 use App\Flash;
 use App\Repositories\UserRepository;
 use App\Request;
+use App\Services\AssistedRecoveryService;
+use App\Services\RecoveryKeyService;
+use App\Services\RecoverySettingsService;
 use App\Services\UserService;
 use RuntimeException;
 
 /** §Q screen inventory: "Users | List, Add/Edit (Administrator only)" -- entirely gated on users.manage, no separate view permission (§J lists only the one code). */
 final class UserController extends Controller
 {
-    private const ROLE_CODES = ['admin', 'staff'];
-
     public function __construct(
         private readonly UserRepository $users = new UserRepository(),
         private readonly UserService $service = new UserService(),
@@ -24,7 +25,17 @@ final class UserController extends Controller
 
     public function index(Request $request): void
     {
-        $this->view('users/index', ['users' => $this->users->all(), 'roles' => $this->users->allRoles()]);
+        $users = $this->users->all();
+        $this->view('users/index', [
+            'users' => $users,
+            'roles' => $this->users->allRoles(),
+            'recoveryStatuses' => (new RecoveryKeyService())->statusesForUsers(array_map(
+                static fn (array $user): int => (int) $user['id'],
+                $users
+            )),
+            'recoveryAvailable' => RecoveryKeyService::available(),
+            'siteCode' => RecoverySettingsService::siteCode(),
+        ]);
     }
 
     public function store(Request $request): void
@@ -93,6 +104,75 @@ final class UserController extends Controller
         $this->redirect('/users');
     }
 
+    /**
+     * Assisted recovery: issue a one-time temporary password.
+     *
+     * The plaintext password is rendered exactly once, in this response. It is
+     * not stored, not logged, and not put in the session.
+     */
+    public function resetPassword(Request $request): void
+    {
+        $id = $request->paramInt('id');
+        if ($id === null || $this->users->find($id) === null) {
+            $this->redirect('/users');
+            return;
+        }
+
+        $result = (new AssistedRecoveryService())->issueTemporaryPassword(
+            $id,
+            (int) ($_SESSION['user_id'] ?? 0)
+        );
+        if ($result['status'] !== 'ok') {
+            Flash::set('danger', __('users.error.cannot_recover'));
+            $this->redirect('/users');
+            return;
+        }
+
+        $this->view('users/temp-password', $result);
+    }
+
+    /** Issue (or replace) an account's printed Recovery Card. */
+    public function issueRecoveryCard(Request $request): void
+    {
+        $id = $request->paramInt('id');
+        if ($id === null || $this->users->find($id) === null) {
+            $this->redirect('/users');
+            return;
+        }
+
+        $result = (new AssistedRecoveryService())->issueCard($id, (int) ($_SESSION['user_id'] ?? 0));
+        if ($result['status'] !== 'ok') {
+            Flash::set('danger', $result['status'] === 'unavailable'
+                ? __('users.error.recovery_unavailable')
+                : __('users.error.cannot_recover'));
+            $this->redirect('/users');
+            return;
+        }
+
+        $this->view('recovery/card-ready', [
+            'username' => (string) $this->users->find($id)['username'],
+            'fullName' => (string) $this->users->find($id)['full_name'],
+            'newKey' => $result['key'],
+            'keyPrefix' => $result['key_prefix'],
+            'siteCode' => RecoverySettingsService::siteCode(),
+            'supportPhone' => RecoverySettingsService::supportPhone(),
+            'supportEmail' => RecoverySettingsService::supportEmail(),
+            'recoverUrl' => RecoverySettingsService::recoverUrl(),
+            'backUrl' => '/users',
+            'backLabel' => __('users.back_to_list'),
+        ]);
+    }
+
+    public function revokeRecoveryCard(Request $request): void
+    {
+        $id = $request->paramInt('id');
+        if ($id !== null && $this->users->find($id) !== null) {
+            (new AssistedRecoveryService())->revokeCard($id, (int) ($_SESSION['user_id'] ?? 0));
+            Flash::set('success', __('users.card_revoked'));
+        }
+        $this->redirect('/users');
+    }
+
     /** @return array{username:string, password:string, full_name:string, role_code:string, error:?string} */
     private function fields(Request $request, bool $requirePassword): array
     {
@@ -107,7 +187,7 @@ final class UserController extends Controller
             $error = __('users.error.username_format');
         } elseif (mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150) {
             $error = __('validation.required');
-        } elseif (!in_array($roleCode, self::ROLE_CODES, true)) {
+        } elseif ($this->users->roleIdForCode($roleCode) === null) {
             $error = __('users.error.invalid_role');
         } elseif ($requirePassword && $password === '') {
             $error = __('validation.required');
@@ -123,6 +203,8 @@ final class UserController extends Controller
         return match ($code) {
             'username_taken' => __('users.error.username_taken'),
             'password_too_short' => __('users.error.password_too_short'),
+            'password_common' => __('users.error.password_common'),
+            'password_weak' => __('users.error.password_weak'),
             'invalid_role' => __('users.error.invalid_role'),
             'last_admin' => __('users.error.last_admin'),
             default => __('error.500.title'),

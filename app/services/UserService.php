@@ -17,21 +17,24 @@ use RuntimeException;
  */
 final class UserService
 {
-    private const MIN_PASSWORD_LENGTH = 8;
+    /**
+     * One policy for every password the application accepts. The value lives
+     * in PasswordPolicyService; this constant is kept for callers/tests that
+     * referenced it before the policy existed.
+     */
+    private const MIN_PASSWORD_LENGTH = PasswordPolicyService::MIN_LENGTH;
 
     public function __construct(private readonly UserRepository $users = new UserRepository())
     {
     }
 
-    /** @throws RuntimeException 'username_taken'|'password_too_short'|'invalid_role' */
+    /** @throws RuntimeException 'username_taken'|'password_too_short'|'password_weak'|'password_common'|'invalid_role' */
     public function create(string $username, string $password, string $fullName, string $roleCode, ?string $email = null): int
     {
         if ($this->users->usernameExists($username)) {
             throw new RuntimeException('username_taken');
         }
-        if (mb_strlen($password) < self::MIN_PASSWORD_LENGTH) {
-            throw new RuntimeException('password_too_short');
-        }
+        $this->assertPassword($password);
         $roleId = $this->users->roleIdForCode($roleCode);
         if ($roleId === null) {
             throw new RuntimeException('invalid_role');
@@ -47,12 +50,12 @@ final class UserService
      * password unchanged," the standard edit-form convention for a secret
      * field that must never be redisplayed to confirm its current value.
      *
-     * @throws RuntimeException 'username_taken'|'password_too_short'|'invalid_role'|'last_admin'
+     * @throws RuntimeException 'username_taken'|'password_too_short'|'password_weak'|'password_common'|'invalid_role'|'last_admin'
      */
     public function update(int $id, string $username, string $fullName, string $roleCode, string $newPassword, ?string $email = null): void
     {
-        if ($newPassword !== '' && mb_strlen($newPassword) < self::MIN_PASSWORD_LENGTH) {
-            throw new RuntimeException('password_too_short');
+        if ($newPassword !== '') {
+            $this->assertPassword($newPassword);
         }
         if ($this->users->usernameExists($username, $id)) {
             throw new RuntimeException('username_taken');
@@ -88,6 +91,30 @@ final class UserService
     {
         $this->users->setActive($id, true);
         ActivityLogger::log('user.restore', 'users', $id, null);
+    }
+
+    /**
+     * Administrator-created passwords get the same length/common/weak-shape
+     * checks as self-service ones, but not the identity check: an
+     * administrator often generates credentials from the person's name, and
+     * refusing that would make the screen hostile without adding real
+     * strength. The identity rule still applies where the account holder
+     * chooses their own password.
+     *
+     * @throws RuntimeException
+     */
+    private function assertPassword(string $password): void
+    {
+        $error = PasswordPolicyService::validate($password);
+        if ($error === null) {
+            return;
+        }
+
+        throw new RuntimeException(match ($error) {
+            PasswordPolicyService::ERR_COMMON => 'password_common',
+            PasswordPolicyService::ERR_WEAK => 'password_weak',
+            default => 'password_too_short',
+        });
     }
 
     /** True only if $id is itself a currently-active Administrator and no OTHER active Administrator exists -- archiving/demoting anyone else, or a second admin, is always safe. */

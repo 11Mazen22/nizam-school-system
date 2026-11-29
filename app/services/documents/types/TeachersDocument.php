@@ -28,6 +28,11 @@ final class TeachersDocument extends DocumentType
         return 'teachers.view';
     }
 
+    public function classification(): string
+    {
+        return 'confidential';
+    }
+
 
     public function signatures(): array
     {

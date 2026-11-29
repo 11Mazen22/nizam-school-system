@@ -30,6 +30,11 @@ $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';
 ?>
 
+<?php
+$assessmentTab = 'schedule';
+require __DIR__ . '/_tabs.php';
+?>
+
 <?php if (!empty($yearWork)): ?>
   <div class="card mb-3 n-reveal">
     <div class="card-body d-flex flex-wrap align-items-center gap-2">

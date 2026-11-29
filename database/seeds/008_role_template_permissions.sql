@@ -29,7 +29,7 @@ INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p
 WHERE r.code = 'director' AND p.code IN (
   'academic_years.manage', 'grades.manage', 'subjects.manage', 'classes.manage',
-  'assignments.manage', 'reports.export', 'teachers.view', 'students.view'
+  'assignments.manage', 'reports.export', 'teachers.view', 'students.view', 'health.view'
 );
 
 -- Registrar: student records, families, class placement.
@@ -92,7 +92,8 @@ WHERE r.code = 'hr_officer' AND p.code IN (
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p
 WHERE r.code = 'student_affairs' AND p.code IN (
-  'welfare.view', 'welfare.manage', 'students.view', 'students.edit',
+  'welfare.view', 'welfare.manage', 'health.view', 'health.manage',
+  'students.view', 'students.edit',
   'guardians.view', 'attendance.view', 'reports.view'
 );
 
@@ -100,7 +101,7 @@ WHERE r.code = 'student_affairs' AND p.code IN (
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p
 WHERE r.code = 'health_officer' AND p.code IN (
-  'welfare.view', 'welfare.manage', 'students.view'
+  'welfare.view', 'welfare.manage', 'health.view', 'health.manage', 'students.view'
 );
 
 -- Librarian: the catalogue plus who may borrow.

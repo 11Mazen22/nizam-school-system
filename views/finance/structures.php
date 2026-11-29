@@ -1,5 +1,5 @@
 <?php
-/** @var array $categories @var array $structures @var array $grades */
+/** @var array $categories @var array $structures @var array $grades @var array $classes */
 $pageTitle = __('finance.fee_structures');
 $activeNav = 'finance';
 ob_start(); ?>
@@ -7,6 +7,9 @@ ob_start(); ?>
       <?= icon('chevron-left', 'n-flip-rtl') ?>
       <span><?= e(__('common.back')) ?></span>
     </a>
+<a href="/finance/billing" class="btn btn-primary d-inline-flex align-items-center gap-2">
+  <?= icon('wallet') ?><span><?= e(__('finance.billing_title')) ?></span>
+</a>
 <?php $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';
 use App\Middleware\CsrfMiddleware;
@@ -28,30 +31,37 @@ use App\Middleware\CsrfMiddleware;
           </div>
         <?php else: ?>
           <div class="table-responsive">
-            <table id="structures-table" class="table table-hover align-middle mb-0">
+            <table id="structures-table" class="table table-hover align-middle mb-0 n-table-stack">
               <thead class="table-light">
                 <tr>
                   <th><?= e(__('finance.fee_title')) ?></th>
-                  <th><?= e(__('grades.grade')) ?></th>
-                  <th><?= e(__('finance.category')) ?></th>
+                  <th><?= e(__('finance.scope')) ?></th>
                   <th><?= e(__('finance.amount')) ?></th>
+                  <th><?= e(__('finance.billing_reach_col')) ?></th>
                 </tr>
               </thead>
               <tbody>
                 <?php foreach ($structures as $st): ?>
                   <tr>
-                    <td class="fw-semibold">
+                    <td class="fw-semibold" data-label="<?= e(__('finance.fee_title')) ?>">
                       <?= e(currentLocale() === 'ar' ? $st['name_ar'] : $st['name_en']) ?>
+                      <div class="small text-muted fw-normal">
+                        <?= e(currentLocale() === 'ar' ? $st['grade_name_ar'] : $st['grade_name_en']) ?>
+                        · <?= e(currentLocale() === 'ar' ? $st['category_name_ar'] : $st['category_name_en']) ?>
+                      </div>
                     </td>
-                    <td><?= e(currentLocale() === 'ar' ? $st['grade_name_ar'] : $st['grade_name_en']) ?></td>
-                    <td>
-                      <span class="badge text-bg-light border">
-                        <?= e(currentLocale() === 'ar' ? $st['category_name_ar'] : $st['category_name_en']) ?>
-                      </span>
+                    <td data-label="<?= e(__('finance.scope')) ?>">
+                      <span class="badge text-bg-light border"><?= e(__('finance.scope_' . (string) ($st['scope'] ?? 'grade'))) ?></span>
+                      <?php if (($st['scope'] ?? 'grade') === 'class' && !empty($st['class_name'])): ?>
+                        <div class="small text-muted"><?= e((string) $st['class_name']) ?></div>
+                      <?php elseif (($st['scope'] ?? 'grade') === 'student' && !empty($st['student_name'])): ?>
+                        <div class="small text-muted"><?= e((string) $st['student_name']) ?></div>
+                      <?php endif; ?>
                     </td>
-                    <td dir="ltr" class="font-monospace fw-bold text-primary">
+                    <td dir="ltr" class="font-monospace fw-bold text-primary" data-label="<?= e(__('finance.amount')) ?>">
                       <?= money($st['amount']) ?>
                     </td>
+                    <td dir="ltr" data-label="<?= e(__('finance.billing_reach_col')) ?>"><?= (int) ($st['reach'] ?? 0) ?></td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
@@ -77,6 +87,24 @@ use App\Middleware\CsrfMiddleware;
                 </option>
               <?php endforeach; ?>
             </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="class_id"><?= e(__('classes.class')) ?> (<?= e(__('common.optional')) ?>)</label>
+            <select class="form-select" id="class_id" name="class_id">
+              <option value=""><?= e(__('finance.scope_all_classes')) ?></option>
+              <?php foreach ($classes as $c): ?>
+                <option value="<?= (int) $c['id'] ?>"><?= e((string) $c['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <div class="form-text"><?= e(__('finance.scope_hint')) ?></div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="student_id"><?= e(__('finance.scope_one_student')) ?> (<?= e(__('common.optional')) ?>)</label>
+            <input type="number" class="form-control" id="student_id" name="student_id" min="1" dir="ltr"
+                   placeholder="<?= e(__('finance.scope_student_placeholder')) ?>">
+            <div class="form-text"><?= e(__('finance.scope_student_hint')) ?></div>
           </div>
 
           <div class="mb-3">

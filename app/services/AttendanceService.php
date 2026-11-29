@@ -87,7 +87,9 @@ final class AttendanceService
             $student = $this->repo->studentIdentity($studentId);
             $name = (string) ($student['full_name'] ?? ('#' . $studentId));
             $critical = $status['level'] === 'critical';
-            $notifService->notifyAdmins(
+            $dedupeKey = 'attendance.absence.' . $studentId . '.' . ($critical ? 'critical' : 'warning');
+            $notifService->notifyAdminsOnce(
+                $dedupeKey,
                 $critical ? 'attendance.absence_critical' : 'attendance.absence_warning',
                 $critical ? __('attendance.absence_critical_subject') : __('attendance.absence_warning_subject'),
                 $critical ? __('attendance.absence_critical_subject_ar') : __('attendance.absence_warning_subject_ar'),
@@ -107,6 +109,13 @@ final class AttendanceService
                 ),
                 '/attendance/report?class_id=' . $classId
             );
+            // Escalation replaces the warning rather than leaving both open.
+            if ($critical) {
+                $warningKey = 'attendance.absence.' . $studentId . '.warning';
+                foreach ($notifService->ownersWithOpen($warningKey) as $owner) {
+                    $notifService->resolve($owner, [$warningKey]);
+                }
+            }
         }
     }
 

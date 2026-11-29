@@ -51,15 +51,50 @@ final class WelfareController extends Controller
         $this->redirect('/welfare/discipline');
     }
 
-    /** POST /welfare/discipline/{id}/delete */
-    public function deleteDiscipline(Request $request): void
+    /** GET /welfare/discipline/{id} — one incident and its append-only history. */
+    public function showDiscipline(Request $request): void
     {
         $id = $request->paramInt('id');
-        if ($id !== null) {
-            $this->service->deleteDisciplinary($id);
-            Flash::set('success', __('welfare.deleted'));
+        if ($id === null) {
+            $this->redirect('/welfare/discipline');
+
+            return;
         }
-        $this->redirect('/welfare/discipline');
+        $record = $this->service->findDisciplinary($id);
+        if ($record === null) {
+            http_response_code(404);
+            $this->view('errors/404');
+            return;
+        }
+        $events = $this->service->incidentHistory($id);
+        $next = $this->service->nextStates((string) $record['status']);
+        $this->view('welfare/incident', compact('record', 'events', 'next'));
+    }
+
+    /** POST /welfare/discipline/{id}/transition */
+    public function transitionDiscipline(Request $request): void
+    {
+        $id = $request->paramInt('id');
+        $to = $request->post('to', '') ?? '';
+        $note = $request->post('note', '') ?? '';
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        if ($id === null) {
+            $this->redirect('/welfare/discipline');
+
+            return;
+        }
+        try {
+            $this->service->transitionDisciplinary($id, $to, $note, $userId ?: null);
+            Flash::set('success', __('welfare.transition_saved'));
+        } catch (RuntimeException $e) {
+            $key = match ($e->getMessage()) {
+                'illegal_transition' => 'welfare.illegal_transition',
+                'note_required'      => 'welfare.note_required',
+                default              => 'validation.required',
+            };
+            Flash::set('danger', __($key));
+        }
+        $this->redirect('/welfare/discipline/' . $id);
     }
 
     /** GET /welfare/health — school-wide health log. */
@@ -89,13 +124,23 @@ final class WelfareController extends Controller
         $this->redirect('/welfare/health');
     }
 
-    /** POST /welfare/health/{id}/delete */
-    public function deleteHealth(Request $request): void
+    /** POST /welfare/health/{id}/void */
+    public function voidHealth(Request $request): void
     {
         $id = $request->paramInt('id');
         if ($id !== null) {
-            $this->service->deleteHealth($id);
-            Flash::set('success', __('welfare.deleted'));
+            try {
+                $this->service->voidHealth(
+                    $id,
+                    (string) ($request->post('reason') ?? ''),
+                    isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null
+                );
+                Flash::set('success', __('welfare.health_voided'));
+            } catch (RuntimeException $e) {
+                $key = 'welfare.err_' . $e->getMessage();
+                $message = __($key);
+                Flash::set('danger', $message === $key ? __('validation.required') : $message);
+            }
         }
         $this->redirect('/welfare/health');
     }

@@ -9,8 +9,10 @@ use App\Flash;
 use App\Middleware\AcademicYearContext;
 use App\Repositories\ClassRepository;
 use App\Repositories\GradeRepository;
+use App\Repositories\TeacherAssignmentRepository;
 use App\Request;
 use App\Services\ClassService;
+use App\Services\WeeklyAssessmentService;
 use RuntimeException;
 
 final class ClassController extends Controller
@@ -34,6 +36,34 @@ final class ClassController extends Controller
             'classes' => $rows,
             'hasActiveYear' => $yearId !== null,
             'grades' => $yearId === null ? [] : $this->grades->all(true),
+        ]);
+    }
+
+    /**
+     * Class academic overview: who is enrolled, who teaches what, and how much
+     * of the recorded assessment work is actually entered. Assessment figures
+     * are computed by the assessment service, never in the template, and are
+     * hidden unless the viewer holds the assessment permission.
+     */
+    public function overview(Request $request): void
+    {
+        $id = $request->paramInt('id');
+        $class = $id === null ? null : $this->classes->find($id);
+        if ($class === null) {
+            $this->redirect('/classes');
+            return;
+        }
+
+        $yearId = (int) $class['academic_year_id'];
+        $assessments = hasPermission('exams.view')
+            ? (new WeeklyAssessmentService())->forClass($id, $yearId)
+            : null;
+
+        $this->view('classes/show', [
+            'class' => $class,
+            'enrolled' => $this->classes->activeEnrollmentCount($id),
+            'assignments' => (new TeacherAssignmentRepository())->forClass($id, $yearId),
+            'assessments' => $assessments,
         ]);
     }
 

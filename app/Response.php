@@ -17,10 +17,16 @@ final class Response
         exit;
     }
 
-    /** @param array<string,mixed> $data */
-    public static function view(string $name, array $data = []): void
+    /**
+     * @param array<string,mixed> $vars
+     *
+     * The parameter must not be called $data: EXTR_SKIP would then refuse to
+     * populate a view variable named $data, which is exactly the name several
+     * views use for their payload (track-change among them).
+     */
+    public static function view(string $name, array $vars = []): void
     {
-        extract($data, EXTR_SKIP);
+        extract($vars, EXTR_SKIP);
         require dirname(__DIR__) . "/views/{$name}.php";
     }
 

@@ -2,9 +2,9 @@
  * NIZAM document platform — browser side.
  *
  * One controller for the whole application:
- *   - Print opens the document itself in a hidden frame and prints it there,
- *     so the print dialog is instant and no pop-up is involved.
- *   - Preview shows that same document with zoom, page navigation and live
+ *   - Every print request opens the full review first; the reviewed document
+ *     then prints from a hidden frame with no pop-up or application chrome.
+ *   - Review shows the exact document with zoom, page navigation and live
  *     appearance options.
  *   - Every format is fetched (never navigated to), so a server error becomes
  *     a readable message instead of a broken tab.
@@ -35,6 +35,7 @@
       page: 1,
       scale: 1,
       width: 794,
+      ready: false,
       timer: null
     },
     bulk: {
@@ -226,13 +227,32 @@
     }
   }
 
+  function sizeExportMenu(dropdown) {
+    if (!dropdown || !dropdown.classList.contains('n-export-shell')) {
+      return;
+    }
+    var menu = one('.n-export-menu', dropdown);
+    var toggle = one('[data-bs-toggle="dropdown"]', dropdown);
+    if (!menu || !toggle) {
+      return;
+    }
+    var trigger = toggle.getBoundingClientRect();
+    var placement = menu.getAttribute('data-popper-placement') || '';
+    var room = placement.indexOf('top') === 0
+      ? trigger.top - 12
+      : window.innerHeight - trigger.bottom - 12;
+    // A short viewport still receives a usable, internally scrollable menu;
+    // a tall viewport never gets an unnecessarily towering command surface.
+    menu.style.maxHeight = Math.max(220, Math.min(560, Math.floor(room))) + 'px';
+  }
+
   function reportError(error, context) {
     var message = error && error.message ? error.message : t('bulkError', 'Something went wrong.');
     var code = error && error.code ? error.code : '';
     if (code === 'renderer_unavailable' || code === 'renderer_failed' || code === 'renderer_timeout') {
       toast(message, 'danger', {
         label: t('print', 'Print'),
-        onClick: function () { printDocument(context); }
+        onClick: function () { openPreview(context); }
       });
       return;
     }
@@ -391,8 +411,19 @@
   function setPageLabel() {
     var label = one('[data-doc-page-label]');
     if (label) {
-      label.textContent = state.preview.page + ' / ' + state.preview.pages;
+      label.textContent = state.preview.ready
+        ? state.preview.page + ' / ' + state.preview.pages
+        : '— / —';
     }
+    all('[data-doc-page="prev"]').forEach(function (button) {
+      button.disabled = !state.preview.ready || state.preview.page <= 1;
+    });
+    all('[data-doc-page="next"]').forEach(function (button) {
+      button.disabled = !state.preview.ready || state.preview.page >= state.preview.pages;
+    });
+    all('[data-doc-zoom]').forEach(function (button) {
+      button.disabled = !state.preview.ready;
+    });
   }
 
   function setZoomLabel() {
@@ -407,11 +438,15 @@
     if (!frame) {
       return;
     }
-    var available = Math.max(280, frame.clientWidth - 28);
+    // Preserve a calm paper margin at every modal width while using the
+    // available desk. The old 1.25 ceiling left an A4 page needlessly small
+    // on a wide review screen and made "Fit width" an inaccurate label.
+    var gutter = Math.max(32, Math.min(72, frame.clientWidth * 0.06));
+    var available = Math.max(280, frame.clientWidth - gutter);
     var pageWidth = state.preview.width > 200 ? state.preview.width : 794;
-    var scale = Math.min(1.25, Math.max(0.35, available / pageWidth));
-    state.preview.scale = scale;
-    postToFrame({ type: 'nizam:document-zoom', scale: scale });
+    var scale = Math.min(1.6, Math.max(0.35, available / pageWidth));
+    state.preview.scale = Math.round(scale * 100) / 100;
+    postToFrame({ type: 'nizam:document-zoom', scale: state.preview.scale });
     setZoomLabel();
   }
 
@@ -441,6 +476,8 @@
     state.preview.pages = 1;
     state.preview.page = 1;
     state.preview.scale = 1;
+    state.preview.width = 794;
+    state.preview.ready = false;
 
     var titleNode = one('[data-doc-preview-title]');
     if (titleNode) {
@@ -470,7 +507,9 @@
 
     var shown = function () {
       modal.removeEventListener('shown.bs.modal', shown);
-      window.requestAnimationFrame(fitWidth);
+      if (state.preview.ready) {
+        window.requestAnimationFrame(fitWidth);
+      }
     };
     modal.addEventListener('shown.bs.modal', shown);
   }
@@ -490,6 +529,8 @@
     }
     hidePreviewError();
     setLoading(true);
+    state.preview.ready = false;
+    setPageLabel();
     frame.src = documentUrl(state.preview.key, state.preview.params, Object.assign({ embed: '1' }, optionQuery()));
   }
 
@@ -864,6 +905,15 @@
 
   /* --------------------------------------------------------------- wiring */
 
+  document.addEventListener('shown.bs.dropdown', function (event) {
+    var source = event.target;
+    var dropdown = source && source.closest ? source.closest('.n-export-shell') : null;
+    if (!dropdown && source && source.querySelector) {
+      dropdown = source.querySelector('.n-export-shell');
+    }
+    sizeExportMenu(dropdown);
+  });
+
   document.addEventListener('click', function (event) {
     var trigger = event.target.closest('[data-doc-action]');
     if (trigger) {
@@ -876,7 +926,10 @@
       closeMenu(trigger);
 
       if (action === 'print') {
-        printDocument(context);
+        // Printing is intentionally gated by the full document review. The
+        // only control that starts the browser print dialog lives inside that
+        // review after every page and option can be inspected.
+        openPreview(context);
         return;
       }
       if (action === 'preview') {
@@ -986,6 +1039,7 @@
       setLoading(false);
       state.preview.pages = Math.max(1, Number(data.pages) || 1);
       state.preview.width = Number(data.width) || 794;
+      state.preview.ready = true;
       state.preview.page = 1;
       setPageLabel();
 

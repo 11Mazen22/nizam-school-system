@@ -27,7 +27,15 @@
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nizam_app') THEN
-    CREATE ROLE nizam_app WITH LOGIN PASSWORD 'CHANGE_ME_AT_APPLY_TIME';
+    BEGIN
+      CREATE ROLE nizam_app WITH LOGIN PASSWORD 'CHANGE_ME_AT_APPLY_TIME';
+    EXCEPTION WHEN duplicate_object OR unique_violation THEN
+      -- Roles are cluster-wide. Two fresh databases initialised at the same
+      -- time (two test runs, or two containers sharing one server) can both
+      -- pass the check above before either creates the role; the loser must
+      -- not abort the whole migration. Nothing to do: the role now exists.
+      NULL;
+    END;
   END IF;
 END
 $$;

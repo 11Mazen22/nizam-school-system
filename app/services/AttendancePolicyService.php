@@ -131,7 +131,10 @@ final class AttendancePolicyService
             'absent' => $absent,
             'consecutive' => $consecutive,
             'percent' => $percent,
-            'eligible' => $percent === null || $percent >= $rules['min_percent'],
+            // Deliberately not called "eligible": no verified ministerial rule
+            // makes an attendance percentage an examination gate (see REQ-5.4 /
+            // D-003). This is the school's own attendance alert threshold.
+            'meets_attendance_threshold' => $percent === null || $percent >= $rules['min_percent'],
             'level' => $level,
             'rules' => $rules,
         ];

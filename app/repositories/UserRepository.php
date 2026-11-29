@@ -8,12 +8,19 @@ use App\Database;
 
 final class UserRepository
 {
+    /**
+     * Security columns are selected everywhere a user row is read so that the
+     * one place that enforces "password changed elsewhere" (RoleGuardMiddleware)
+     * never has to issue a second query.
+     */
+    private const SECURITY_COLUMNS = 'u.id, u.username, u.password_hash, u.full_name, u.role_id, u.is_active,
+                    u.failed_attempts, u.locked_until, u.mfa_secret, u.mfa_enabled_at,
+                    u.session_epoch, u.must_change_password';
+
     public function findByUsername(string $username): ?array
     {
         $stmt = Database::connection()->prepare(
-            'SELECT u.id, u.username, u.password_hash, u.full_name, u.role_id, u.is_active,
-                    u.failed_attempts, u.locked_until, u.mfa_secret, u.mfa_enabled_at,
-                    r.code AS role_code
+            'SELECT ' . self::SECURITY_COLUMNS . ', r.code AS role_code
              FROM users u JOIN roles r ON r.id = u.role_id
              WHERE u.username = :username'
         );
@@ -22,13 +29,11 @@ final class UserRepository
         return $row ?: null;
     }
 
-    /** @return string[] permission codes granted to this user's role */
+    /** @return array|null the auth row plus session_epoch / must_change_password */
     public function findForAuth(int $id): ?array
     {
         $stmt = Database::connection()->prepare(
-            'SELECT u.id, u.username, u.password_hash, u.full_name, u.role_id, u.is_active,
-                    u.failed_attempts, u.locked_until, u.mfa_secret, u.mfa_enabled_at,
-                    r.code AS role_code
+            'SELECT ' . self::SECURITY_COLUMNS . ', r.code AS role_code
              FROM users u JOIN roles r ON r.id = u.role_id
              WHERE u.id = :id'
         );
@@ -82,13 +87,80 @@ final class UserRepository
     {
         $stmt = Database::connection()->prepare(
             'SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.is_active,
-                    u.mfa_secret, u.mfa_enabled_at, r.code AS role_code
+                    u.mfa_secret, u.mfa_enabled_at, u.session_epoch, u.must_change_password,
+                    r.code AS role_code
              FROM users u JOIN roles r ON r.id = u.role_id
              WHERE u.id = :id'
         );
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
         return $row ?: null;
+    }
+
+    /**
+     * Replace a password and invalidate every existing session in one write.
+     *
+     * $mustChange is true for an administrator-issued temporary password and
+     * false for a password the account holder chose. Both paths increment
+     * session_epoch: a signed-in session carries the epoch it was created
+     * with, so every other session is refused on its next request.
+     *
+     * @return int the new session_epoch
+     */
+    public function replacePassword(int $id, string $passwordHash, bool $mustChange): int
+    {
+        $pdo = Database::connection();
+        $false = $this->booleanLiteral(false);
+        $true = $this->booleanLiteral(true);
+        $stmt = $pdo->prepare(
+            'UPDATE users
+             SET password_hash = :hash,
+                 must_change_password = ' . ($mustChange ? $true : $false) . ',
+                 failed_attempts = 0,
+                 locked_until = NULL,
+                 session_epoch = session_epoch + 1
+             WHERE id = :id'
+        );
+        $stmt->execute(['hash' => $passwordHash, 'id' => $id]);
+
+        $epoch = $pdo->prepare('SELECT session_epoch FROM users WHERE id = :id');
+        $epoch->execute(['id' => $id]);
+        return (int) $epoch->fetchColumn();
+    }
+
+    /** Administrator sets a password directly: same revocation as recovery. */
+    public function updatePassword(int $id, string $passwordHash): void
+    {
+        $this->replacePassword($id, $passwordHash, false);
+    }
+
+    public function clearMustChangePassword(int $id): int
+    {
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'UPDATE users SET must_change_password = ' . $this->booleanLiteral(false) . '
+             WHERE id = :id'
+        );
+        $stmt->execute(['id' => $id]);
+
+        $epoch = $pdo->prepare('SELECT session_epoch FROM users WHERE id = :id');
+        $epoch->execute(['id' => $id]);
+        return (int) $epoch->fetchColumn();
+    }
+
+    public function unlock(int $id): void
+    {
+        $stmt = Database::connection()->prepare(
+            'UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = :id'
+        );
+        $stmt->execute(['id' => $id]);
+    }
+
+    private function booleanLiteral(bool $value): string
+    {
+        return Database::connection()->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'pgsql'
+            ? ($value ? 'TRUE' : 'FALSE')
+            : ($value ? '1' : '0');
     }
 
     public function usernameExists(string $username, ?int $excludeId = null): bool
@@ -119,12 +191,6 @@ final class UserRepository
             'UPDATE users SET username = :username, full_name = :name, email = :email, role_id = :role WHERE id = :id'
         );
         $stmt->execute(['username' => $username, 'name' => $fullName, 'email' => $email, 'role' => $roleId, 'id' => $id]);
-    }
-
-    public function updatePassword(int $id, string $passwordHash): void
-    {
-        $stmt = Database::connection()->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
-        $stmt->execute(['hash' => $passwordHash, 'id' => $id]);
     }
 
     public function setActive(int $id, bool $active): void

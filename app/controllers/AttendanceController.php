@@ -75,13 +75,13 @@ final class AttendanceController extends Controller
         }
 
         // Build records map from POST: statuses[studentId] + notes[studentId]
-        $statuses = $_POST['statuses'] ?? [];
-        $notes    = $_POST['notes']    ?? [];
-        $records  = [];
+        $statuses = $request->postMap('statuses');
+        $notes = $request->postMap('notes');
+        $records = [];
         foreach ($statuses as $sid => $status) {
             $records[(int) $sid] = [
                 'status' => $status,
-                'notes'  => $notes[$sid] ?? null,
+                'notes' => $notes[$sid] ?? null,
             ];
         }
 

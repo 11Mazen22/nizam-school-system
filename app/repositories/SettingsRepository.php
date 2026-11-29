@@ -19,6 +19,22 @@ final class SettingsRepository
         return $row ?: null;
     }
 
+    /**
+     * Insert a default only when the key has no row. Used for generated,
+     * stable values (the recovery site code) where two first visitors must
+     * converge on one value instead of overwriting each other.
+     */
+    public function setIfAbsent(string $key, string $value, string $valueType): void
+    {
+        $pdo = Database::connection();
+        $sql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
+            ? 'INSERT INTO settings (setting_key, value, value_type) VALUES (:key, :value, :type)
+               ON CONFLICT (setting_key) DO NOTHING'
+            : 'INSERT IGNORE INTO settings (setting_key, value, value_type) VALUES (:key, :value, :type)';
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute(['key' => $key, 'value' => $value, 'type' => $valueType]);
+    }
+
     public function set(string $key, string $value, string $valueType): void
     {
         $pdo = Database::connection();

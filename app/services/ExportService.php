@@ -16,7 +16,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
  * Nizam -- §K's shared PDF/Excel export builders (§Q "ExportService | toPdf,
  * toExcel"). Deliberately generic: both methods take the exact same
  * {title, generated_at, year_label, filters_summary, headers, rows} shape
- * ReportService::build() already returns for every one of the six reports,
+ * ReportService::build() already returns for every report,
  * so this class carries no per-report knowledge at all.
  */
 final class ExportService

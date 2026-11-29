@@ -21,6 +21,7 @@ ob_start(); ?>
           </button>
         </form>
       <?php endif; ?>
+<a href="/notifications/preferences" class="btn btn-outline-secondary"><?= icon("settings") ?> <?= e(__("notifications.preferences_link")) ?></a>
 <?php
 $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';

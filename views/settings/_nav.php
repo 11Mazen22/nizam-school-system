@@ -13,6 +13,7 @@
 $tabs = [
     'profile' => ['icon' => 'building', 'label' => 'settings.tab.profile'],
     'modules' => ['icon' => 'puzzle', 'label' => 'settings.tab.modules'],
+    'roles' => ['icon' => 'shield-check', 'label' => 'settings.tab.roles'],
     'localization' => ['icon' => 'grid', 'label' => 'settings.tab.localization'],
     'academic' => ['icon' => 'calendar', 'label' => 'settings.tab.academic'],
     'signatures' => ['icon' => 'edit', 'label' => 'settings.tab.signatures'],
@@ -23,7 +24,7 @@ $tabs = [
     'offline' => ['icon' => 'inbox', 'label' => 'settings.tab.offline'],
 ];
 ?>
-<div class="n-settings-layout">
+<div class="n-settings-layout<?= ($settingsWide ?? false) ? ' n-settings-layout--wide' : '' ?>">
   <nav class="n-settings-nav" aria-label="<?= e(__('settings.title')) ?>">
     <?php foreach ($tabs as $slug => $tab): ?>
       <a class="nav-link<?= $activeSettingsTab === $slug ? ' active' : '' ?>" href="/settings/<?= e($slug) ?>"

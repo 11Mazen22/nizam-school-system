@@ -10,14 +10,17 @@ use App\Request;
 use App\Response;
 use App\Repositories\StudentRepository;
 use App\Repositories\TransportRepository;
+use App\Services\TransportService;
 
 final class TransportController extends Controller
 {
     private TransportRepository $repository;
+    private TransportService $service;
 
     public function __construct(?TransportRepository $repository = null)
     {
         $this->repository = $repository ?? new TransportRepository();
+        $this->service = new TransportService($this->repository);
     }
 
     public function index(Request $request): void
@@ -47,6 +50,7 @@ final class TransportController extends Controller
             'route'       => $route,
             'students'    => $students,
             'allStudents' => $allStudents,
+            'stops'       => $this->repository->stopsForRoute((int) $id),
         ]);
     }
 
@@ -89,12 +93,13 @@ final class TransportController extends Controller
             return;
         }
         $studentId = (int) $request->post('student_id');
+        $stopId = (int) ($request->post('stop_id', '0') ?? '0');
         $pickup = trim((string) $request->post('pickup_point')) ?: null;
         $dropoff = trim((string) $request->post('dropoff_point')) ?: null;
 
         if ($studentId > 0) {
             try {
-                $this->repository->assignStudent($studentId, (int) $id, $pickup, $dropoff);
+                $this->service->assignStudent($studentId, (int) $id, $stopId > 0 ? $stopId : null, $pickup, $dropoff);
                 Flash::success(__('transport.assigned_success'));
             } catch (\RuntimeException $e) {
                 $key = 'transport.' . $e->getMessage();
@@ -104,5 +109,81 @@ final class TransportController extends Controller
         }
 
         Response::redirect('/transport/' . $id);
+    }
+
+    /** POST /transport/{id}/stops -- add an ordered stop to a route. */
+    public function storeStop(Request $request): void
+    {
+        $routeId = $request->paramInt('id') ?? 0;
+        try {
+            $this->service->addStop(
+                $routeId,
+                (string) ($request->post('name', '') ?? ''),
+                (int) ($request->post('sequence_no', '0') ?? '0') ?: null,
+                $request->post('pickup_time'),
+                $request->post('dropoff_time'),
+                $request->post('fee_amount') === null || $request->post('fee_amount') === ''
+                    ? null
+                    : (float) $request->post('fee_amount'),
+            );
+            Flash::success(__('transport.stop_added'));
+        } catch (\RuntimeException $e) {
+            Flash::error($this->stopError($e->getMessage()));
+        }
+        Response::redirect('/transport/' . $routeId);
+    }
+
+    /** POST /transport/stops/{stopId}/deactivate */
+    public function deactivateStop(Request $request): void
+    {
+        $stopId = $request->paramInt('stopId') ?? 0;
+        $stop = $this->repository->findStop($stopId);
+        $routeId = $stop === null ? 0 : (int) $stop['route_id'];
+        try {
+            $this->service->deactivateStop($stopId);
+            Flash::success(__('transport.stop_deactivated'));
+        } catch (\RuntimeException $e) {
+            Flash::error($this->stopError($e->getMessage()));
+        }
+        Response::redirect('/transport/' . $routeId);
+    }
+
+    /** POST /transport/stops/{stopId}/reactivate */
+    public function reactivateStop(Request $request): void
+    {
+        $stopId = $request->paramInt('stopId') ?? 0;
+        $stop = $this->repository->findStop($stopId);
+        $routeId = $stop === null ? 0 : (int) $stop['route_id'];
+        try {
+            $this->service->reactivateStop($stopId);
+            Flash::success(__('transport.stop_reactivated'));
+        } catch (\RuntimeException $e) {
+            Flash::error($this->stopError($e->getMessage()));
+        }
+        Response::redirect('/transport/' . $routeId);
+    }
+
+    /** POST /transport/{id}/stops/reorder -- sequence[stopId] = position. */
+    public function reorderStops(Request $request): void
+    {
+        $routeId = $request->paramInt('id') ?? 0;
+        $sequence = $request->postMap('sequence') ?? [];
+        asort($sequence, SORT_NUMERIC);
+        $ids = array_map('intval', array_keys($sequence));
+        try {
+            $this->service->reorder($routeId, $ids);
+            Flash::success(__('transport.stops_reordered'));
+        } catch (\RuntimeException $e) {
+            Flash::error($this->stopError($e->getMessage()));
+        }
+        Response::redirect('/transport/' . $routeId);
+    }
+
+    private function stopError(string $code): string
+    {
+        $key = 'transport.' . $code;
+        $message = __($key);
+
+        return $message === $key ? __('transport.missing_fields') : $message;
     }
 }

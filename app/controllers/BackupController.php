@@ -81,7 +81,7 @@ final class BackupController extends Controller
             echo json_encode(['error' => __('backups.upload_required')], JSON_UNESCAPED_UNICODE);
             return;
         }
-        if (strtolower(pathinfo((string) $_FILES['backup_file']['name'], PATHINFO_EXTENSION)) !== 'sql') {
+        if (!$this->isAcceptedBackupFilename((string) $_FILES['backup_file']['name'])) {
             http_response_code(422);
             echo json_encode(['error' => __('backups.invalid_extension')], JSON_UNESCAPED_UNICODE);
             return;
@@ -113,22 +113,10 @@ final class BackupController extends Controller
     public function scheduled(Request $request): void
     {
         $configured = getenv('SCHEDULED_BACKUP_TOKEN');
-        // Apache/mod_php doesn't pass Authorization through to $_SERVER by
-        // default (apache-nizam.conf's own SetEnvIf works around this at
-        // the vhost level) -- apache_request_headers() reads it directly
-        // from the request regardless, so this stays correct even if that
-        // vhost-level workaround is ever missing (e.g. a differently
-        // configured host).
-        $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-        if ($header === '' && function_exists('apache_request_headers')) {
-            foreach (apache_request_headers() as $name => $value) {
-                if (strcasecmp($name, 'Authorization') === 0) {
-                    $header = $value;
-                    break;
-                }
-            }
-        }
-        $provided = str_starts_with($header, 'Bearer ') ? substr($header, 7) : '';
+        // Request::header() carries the Apache REDIRECT_ and
+        // apache_request_headers() fallbacks, so the controller never reads
+        // the server environment directly.
+        $provided = \App\Services\ScheduledTokenGuard::fromRequest($request) ?? '';
 
         header('Content-Type: text/plain');
         // is_string() narrows getenv()'s false, and the guard rejects the
@@ -165,7 +153,24 @@ final class BackupController extends Controller
             return;
         }
 
-        Response::download($contents, basename($backup['filename']), 'application/sql');
+        $isArchive = strtolower(pathinfo((string) $backup['filename'], PATHINFO_EXTENSION)) === 'zip';
+        Response::download(
+            $contents,
+            basename((string) $backup['filename']),
+            $isArchive ? 'application/zip' : 'application/sql'
+        );
+    }
+
+    /**
+     * A backup artifact is a `.zip` container (database + attachments) for
+     * every backup this version writes. `.sql` stays accepted so a file
+     * exported by an older install can still be restored. The extension is
+     * only the cheap first filter -- the archive's own signature and checksum
+     * remain the authority (RestoreService).
+     */
+    private function isAcceptedBackupFilename(string $name): bool
+    {
+        return in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ['zip', 'sql'], true);
     }
 
     public function restore(Request $request): void
@@ -183,7 +188,7 @@ final class BackupController extends Controller
         // real authority. Rejecting an obviously-wrong file here just gives
         // a faster, friendlier message than reading its content first.
         $originalName = (string) $_FILES['backup_file']['name'];
-        if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) !== 'sql') {
+        if (!$this->isAcceptedBackupFilename($originalName)) {
             Flash::set('danger', __('backups.invalid_extension'));
             $this->redirect('/backups');
             return;

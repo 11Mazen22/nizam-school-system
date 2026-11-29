@@ -29,10 +29,22 @@ use RuntimeException;
 final class UploadService
 {
     private const MAX_BYTES = 2 * 1024 * 1024; // 2 MB -- a photo/logo, not a document
+    private const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
     /** @var array<string,string> real (finfo-detected) MIME -> canonical extension */
     private const ALLOWED_MIME = [
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
+    ];
+    /** @var array<string,string> canonical MIME => extension for office documents */
+    private const DOCUMENT_MIME = [
+        'application/pdf' => 'pdf',
+        'text/plain' => 'txt',
+        'text/csv' => 'csv',
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
     ];
 
     /** Supabase Storage bucket for the pgsql/online path -- private, mirrors the local storage/uploads/ directory name. */
@@ -165,10 +177,145 @@ final class UploadService
         return $relativePath;
     }
 
+    /**
+     * Store a document uploaded through a normal multipart request.
+     *
+     * @param array{name:string,type:string,tmp_name:string,error:int,size:int} $file
+     * @return array{stored_name:string,original_name:string,mime_type:string,size_bytes:int,checksum_sha256:string}
+     * @throws RuntimeException 'no_file'|'upload_error'|'too_large'|'invalid_type'|'write_failed'
+     */
+    public function storeDocument(array $file, string $type = 'executive_documents'): array
+    {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            throw new RuntimeException('no_file');
+        }
+        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+            throw new RuntimeException('upload_error');
+        }
+        if (!is_uploaded_file((string) $file['tmp_name'])) {
+            throw new RuntimeException('upload_error');
+        }
+        return $this->persistDocument((string) $file['tmp_name'], (string) ($file['name'] ?? 'document'), $type);
+    }
+
+    /**
+     * Store a document from a path already controlled by the server (trusted
+     * import or automated lifecycle test). Never pass a request parameter as
+     * $path: this bypasses the is_uploaded_file() check by design.
+     *
+     * @return array{stored_name:string,original_name:string,mime_type:string,size_bytes:int,checksum_sha256:string}
+     */
+    public function storeDocumentFromPath(string $path, string $originalName, string $type = 'executive_documents'): array
+    {
+        if (!is_file($path)) {
+            throw new RuntimeException('no_file');
+        }
+        return $this->persistDocument($path, $originalName, $type);
+    }
+
+    /** @return array{stored_name:string,original_name:string,mime_type:string,size_bytes:int,checksum_sha256:string} */
+    private function persistDocument(string $path, string $originalName, string $type): array
+    {
+        $size = filesize($path);
+        if ($size === false || $size <= 0 || $size > self::DOCUMENT_MAX_BYTES) {
+            throw new RuntimeException('too_large');
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $realMime = $finfo !== false ? finfo_file($finfo, $path) : false;
+        if ($finfo !== false) {
+            finfo_close($finfo);
+        }
+        $realMime = is_string($realMime) ? strtolower($realMime) : '';
+
+        $originalName = basename(str_replace('\\', '/', $originalName));
+        $originalName = trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', $originalName));
+        $originalExt = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+
+        $mime = $realMime;
+        $extension = self::DOCUMENT_MIME[$realMime] ?? null;
+
+        // finfo reports OOXML packages as application/zip or octet-stream on
+        // some Windows builds. Accept that only when the original extension
+        // is a supported OOXML type AND the package really contains the
+        // required [Content_Types].xml plus its document folder.
+        if (($realMime === 'application/zip' || $realMime === 'application/octet-stream')
+            && in_array($originalExt, ['docx', 'xlsx', 'pptx'], true)
+            && $this->isValidOoxml($path, $originalExt)) {
+            $extension = $originalExt;
+            $mime = match ($extension) {
+                'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            };
+        }
+
+        // A plain-text sniff cannot distinguish CSV/TXT reliably; choose the
+        // extension the user supplied only after the bytes were sniffed as text.
+        if ($realMime === 'text/plain' && in_array($originalExt, ['csv', 'txt'], true)) {
+            $extension = $originalExt;
+            $mime = $originalExt === 'csv' ? 'text/csv' : 'text/plain';
+        }
+
+        if ($extension === null || !in_array($extension, self::DOCUMENT_MIME, true)) {
+            throw new RuntimeException('invalid_type');
+        }
+
+        $contents = file_get_contents($path);
+        if ($contents === false) {
+            throw new RuntimeException('write_failed');
+        }
+
+        $storedName = $type . '/' . bin2hex(random_bytes(16)) . '.' . $extension;
+        if (self::isCloudStorage()) {
+            try {
+                self::storage()->upload(self::BUCKET, $storedName, $contents, $mime);
+            } catch (RuntimeException) {
+                throw new RuntimeException('write_failed');
+            }
+        } else {
+            $dir = self::directory($type);
+            if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+                throw new RuntimeException('write_failed');
+            }
+            if (file_put_contents(self::root() . '/' . $storedName, $contents, LOCK_EX) === false) {
+                throw new RuntimeException('write_failed');
+            }
+        }
+
+        return [
+            'stored_name' => $storedName,
+            'original_name' => mb_substr($originalName !== '' ? $originalName : ('document.' . $extension), 0, 200),
+            'mime_type' => $mime,
+            'size_bytes' => $size,
+            'checksum_sha256' => hash('sha256', $contents),
+        ];
+    }
+
+    private function isValidOoxml(string $path, string $extension): bool
+    {
+        if (!class_exists(\ZipArchive::class)) {
+            return false;
+        }
+        $zip = new \ZipArchive();
+        if ($zip->open($path) !== true) {
+            return false;
+        }
+        $requiredDir = match ($extension) {
+            'docx' => 'word/',
+            'xlsx' => 'xl/',
+            'pptx' => 'ppt/',
+        };
+        $valid = $zip->locateName('[Content_Types].xml') !== false && $zip->locateName($requiredDir) !== false;
+        $zip->close();
+        return $valid;
+    }
+
     /** Removes a previously stored file. Only ever called with a path this class itself generated and the caller read back from its own database row -- never client input (§S-10). */
     public function delete(?string $relativePath): void
     {
-        if ($relativePath === null || $relativePath === '') {
+        $relativePath = self::safeRelative($relativePath);
+        if ($relativePath === null) {
             return;
         }
 
@@ -216,7 +363,8 @@ final class UploadService
      */
     public static function retrieve(?string $relativePath): ?string
     {
-        if ($relativePath === null || $relativePath === '') {
+        $relativePath = self::safeRelative($relativePath);
+        if ($relativePath === null) {
             return null;
         }
 
@@ -239,6 +387,30 @@ final class UploadService
     {
         $extension = strtolower(pathinfo((string) $relativePath, PATHINFO_EXTENSION));
         return $extension === 'png' ? 'image/png' : 'image/jpeg';
+    }
+
+    /**
+     * A stored path is a class-generated relative path such as
+     * "executive_documents/<32 hex>.pdf". Refusing any absolute path or a
+     * `..` segment here means a caller mistake can never read or unlink a
+     * file outside the uploads directory, even though callers are already
+     * required to use database-owned paths (A'S-10 / A'O-18).
+     */
+    private static function safeRelative(?string $path): ?string
+    {
+        if ($path === null) {
+            return null;
+        }
+        $path = str_replace('\\', '/', $path);
+        $path = trim($path);
+        if ($path === '' || str_starts_with($path, '/') || preg_match('#(^|/)\.\.(/|$)#', $path) === 1) {
+            return null;
+        }
+        if (preg_match('/[\x00-\x1F\x7F]/', $path) === 1) {
+            return null;
+        }
+
+        return $path;
     }
 
     private static function isCloudStorage(): bool

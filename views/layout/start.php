@@ -23,6 +23,7 @@ $allAcademicYears = hasPermission('academic_years.manage')
 $navItemsList = navItems();
 $navGroups = [
     'main' => 'nav.group.main',
+    'executive' => 'nav.group.executive',
     'academic' => 'nav.group.academic',
     'people' => 'nav.group.people',
     'operations' => 'nav.group.operations',
@@ -34,16 +35,31 @@ $navGroups = [
 ];
 $visibleNavGroups = [];
 foreach ($navItemsList as $item) {
-    if ($item['permission'] === null || hasPermission($item['permission'])) {
+    // A navigation entry may name one permission or several. Several means
+    // "any of these": the workspace hub is for every portal identity, and
+    // spelling that as four separate entries would put four doors in the
+    // sidebar where there is one.
+    $navItemPermission = $item['permission'];
+    $navItemAllowed = $navItemPermission === null;
+    foreach ((array) $navItemPermission as $code) {
+        if (hasPermission((string) $code)) {
+            $navItemAllowed = true;
+            break;
+        }
+    }
+    if ($navItemAllowed) {
         $visibleNavGroups[$item['group']][] = $item;
     }
 }
 
 $navIconByKey = array_column($navItemsList, 'icon', 'key');
-$pageIcon = $navIconByKey[$activeNav ?? ''] ?? 'dashboard';
+// The Executive Office owns one sidebar entry; all of its screens map back to
+// that entry so the subnav, not the platform sidebar, carries the module.
+$sidebarActiveNav = str_starts_with((string) ($activeNav ?? ''), 'executive') ? 'executive' : (string) ($activeNav ?? '');
+$pageIcon = $navIconByKey[$sidebarActiveNav] ?? 'dashboard';
 $activeNavItem = null;
 foreach ($navItemsList as $item) {
-    if (($activeNav ?? '') === $item['key']) {
+    if ($sidebarActiveNav === $item['key']) {
         $activeNavItem = $item;
         break;
     }
@@ -136,6 +152,7 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
   <link rel="stylesheet" href="<?= e(assetUrl('/assets/css/theme.css')) ?>">
   <link rel="stylesheet" href="<?= e(assetUrl('/assets/css/components.css')) ?>">
   <link rel="stylesheet" href="<?= e(assetUrl('/assets/css/documents-ui.css')) ?>">
+  <link rel="stylesheet" href="<?= e(assetUrl('/assets/css/executive.css')) ?>">
 </head>
 <body class="n-app-body" data-locale="<?= e(currentLocale()) ?>" data-direction="<?= e(currentDirection()) ?>">
 <a class="n-skip-link" href="#main-content"><?= e($pageTitle) ?></a>
@@ -186,7 +203,7 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
         <?= icon('search', 'n-icon-lg') ?>
         <span><?= e(__('shell.command_empty')) ?></span>
       </div>
-      <?php $renderNavGroups($visibleNavGroups, $navGroups, $activeNav ?? ''); ?>
+      <?php $renderNavGroups($visibleNavGroups, $navGroups, $sidebarActiveNav); ?>
     </nav>
 
     <div class="n-sidebar-user-card">
@@ -246,95 +263,110 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
       </button>
 
       <div class="n-topbar-actions">
-        <?php if (AcademicYearContext::activeYearId() !== null): ?>
-          <?php if ($allAcademicYears !== []): ?>
-            <div class="dropdown d-none d-xl-block">
-              <button class="n-year-pill dropdown-toggle" type="button" data-bs-toggle="dropdown"
-                      aria-expanded="false" title="<?= e(__('shell.current_year')) ?>">
-                <?= icon('calendar') ?><span dir="ltr"><?= e(AcademicYearContext::label() ?? '') ?></span>
-              </button>
-              <ul class="dropdown-menu dropdown-menu-end n-year-menu">
-                <li><h6 class="dropdown-header"><?= e(__('shell.switch_year')) ?></h6></li>
-                <?php foreach ($allAcademicYears as $year): ?>
-                  <li>
-                    <form method="post" action="/academic-years/<?= (int) $year['id'] ?>/activate">
-                      <?= CsrfMiddleware::field() ?>
-                      <button type="submit" class="dropdown-item <?= (int) $year['id'] === AcademicYearContext::activeYearId() ? 'active' : '' ?>">
-                        <span dir="ltr"><?= e($year['label']) ?></span>
-                        <?php if (!empty($year['is_closed'])): ?><span class="badge text-bg-light ms-1"><?= e(__('academic_years.closed')) ?></span><?php endif; ?>
-                      </button>
-                    </form>
-                  </li>
-                <?php endforeach; ?>
-              </ul>
-            </div>
-          <?php else: ?>
-            <span class="n-year-pill d-none d-xl-inline-flex" title="<?= e(__('shell.current_year')) ?>">
-              <?= icon('calendar') ?><span dir="ltr"><?= e(AcademicYearContext::label() ?? '') ?></span>
-            </span>
-          <?php endif; ?>
-        <?php endif; ?>
+        <?php $hasTopbarContext = AcademicYearContext::activeYearId() !== null || $quickActions !== []; ?>
+        <?php if ($hasTopbarContext): ?>
+          <div class="n-topbar-cluster n-topbar-cluster--context">
+            <?php if (AcademicYearContext::activeYearId() !== null): ?>
+              <?php if ($allAcademicYears !== []): ?>
+                <div class="dropdown n-topbar-year">
+                  <button class="n-year-pill" type="button" data-bs-toggle="dropdown"
+                          aria-expanded="false" aria-haspopup="menu"
+                          title="<?= e(__('shell.current_year')) ?>: <?= e(AcademicYearContext::label() ?? '') ?>"
+                          aria-label="<?= e(__('shell.current_year')) ?>: <?= e(AcademicYearContext::label() ?? '') ?>">
+                    <?= icon('calendar') ?>
+                    <span class="n-year-pill-text" dir="ltr"><?= e(AcademicYearContext::label() ?? '') ?></span>
+                    <?= icon('chevron-down', 'n-icon-xs n-year-pill-caret') ?>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end n-year-menu">
+                    <li><h6 class="dropdown-header"><?= e(__('shell.switch_year')) ?></h6></li>
+                    <?php foreach ($allAcademicYears as $year): ?>
+                      <li>
+                        <form method="post" action="/academic-years/<?= (int) $year['id'] ?>/activate">
+                          <?= CsrfMiddleware::field() ?>
+                          <button type="submit" class="dropdown-item <?= (int) $year['id'] === AcademicYearContext::activeYearId() ? 'active' : '' ?>">
+                            <span dir="ltr"><?= e($year['label']) ?></span>
+                            <?php if (!empty($year['is_closed'])): ?><span class="badge text-bg-light ms-1"><?= e(__('academic_years.closed')) ?></span><?php endif; ?>
+                          </button>
+                        </form>
+                      </li>
+                    <?php endforeach; ?>
+                  </ul>
+                </div>
+              <?php else: ?>
+                <span class="n-year-pill n-topbar-year" title="<?= e(__('shell.current_year')) ?>: <?= e(AcademicYearContext::label() ?? '') ?>">
+                  <?= icon('calendar') ?>
+                  <span class="n-year-pill-text" dir="ltr"><?= e(AcademicYearContext::label() ?? '') ?></span>
+                </span>
+              <?php endif; ?>
+            <?php endif; ?>
 
-        <?php if ($quickActions !== []): ?>
-          <div class="dropdown d-none d-sm-block">
-            <button class="btn btn-icon btn-primary" type="button" data-bs-toggle="dropdown"
-                    aria-expanded="false" aria-label="<?= e(__('shell.quick_actions')) ?>" title="<?= e(__('shell.quick_actions')) ?>">
-              <?= icon('plus') ?>
-            </button>
-            <div class="dropdown-menu dropdown-menu-end n-quick-menu">
-              <div class="dropdown-header"><?= e(__('shell.quick_actions')) ?></div>
-              <?php foreach ($quickActions as $action): ?>
-                <a class="dropdown-item" href="<?= e($action['href']) ?>">
-                  <?= icon($action['icon']) ?><span><?= e($action['label']) ?></span>
-                </a>
-              <?php endforeach; ?>
-            </div>
+            <?php if ($quickActions !== []): ?>
+              <div class="dropdown d-none d-sm-block">
+                <button class="btn btn-icon btn-primary" type="button" data-bs-toggle="dropdown"
+                        aria-expanded="false" aria-label="<?= e(__('shell.quick_actions')) ?>" title="<?= e(__('shell.quick_actions')) ?>">
+                  <?= icon('plus') ?>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end n-quick-menu">
+                  <div class="dropdown-header"><?= e(__('shell.quick_actions')) ?></div>
+                  <?php foreach ($quickActions as $action): ?>
+                    <a class="dropdown-item" href="<?= e($action['href']) ?>">
+                      <?= icon($action['icon']) ?><span><?= e($action['label']) ?></span>
+                    </a>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            <?php endif; ?>
           </div>
+          <span class="n-topbar-divider" aria-hidden="true"></span>
         <?php endif; ?>
 
-        <div class="n-lang-switch" role="group" aria-label="<?= e(__('nav.language')) ?>">
-          <a class="<?= currentLocale() === 'ar' ? 'active' : '' ?>" href="/lang?to=ar" lang="ar" title="<?= e(__('common.language_ar')) ?>">ع</a>
-          <a class="<?= currentLocale() === 'en' ? 'active' : '' ?>" href="/lang?to=en" lang="en" title="<?= e(__('common.language_en')) ?>">EN</a>
+        <div class="n-topbar-cluster n-topbar-cluster--tools">
+          <div class="n-lang-switch" role="group" aria-label="<?= e(__('nav.language')) ?>">
+            <a class="<?= currentLocale() === 'ar' ? 'active' : '' ?>" href="/lang?to=ar" lang="ar" title="<?= e(__('common.language_ar')) ?>">ع</a>
+            <a class="<?= currentLocale() === 'en' ? 'active' : '' ?>" href="/lang?to=en" lang="en" title="<?= e(__('common.language_en')) ?>">EN</a>
+          </div>
+
+          <?php if (!empty($_SESSION['user_id'])): ?>
+            <div class="dropdown" id="notif-bell-wrapper"
+                 data-empty-label="<?= e(__('notifications.empty')) ?>"
+                 data-new-label="<?= e(__('notifications.new')) ?>"
+                 data-priority-label="<?= e(__('notifications.priority_high')) ?>"
+                 data-just-now="<?= e(__('common.just_now')) ?>"
+                 data-minutes-ago="<?= e(__('common.minutes_ago')) ?>"
+                 data-hours-ago="<?= e(__('common.hours_ago')) ?>"
+                 data-days-ago="<?= e(__('common.days_ago')) ?>"
+                 data-locale="<?= e(currentLocale()) ?>">
+              <button class="btn btn-icon btn-ghost position-relative" id="notifBellBtn"
+                      data-bs-toggle="dropdown" aria-expanded="false"
+                      aria-label="<?= e(__('notifications.title')) ?>">
+                <?= icon('bell') ?>
+                <span id="notif-badge" class="n-notification-count" hidden>0</span>
+              </button>
+              <div class="dropdown-menu dropdown-menu-end n-notification-menu" aria-labelledby="notifBellBtn">
+                <div class="n-notification-menu-head">
+                  <strong><?= e(__('notifications.title')) ?></strong>
+                  <button type="button" class="btn btn-link btn-sm" id="notif-markall-link"><?= e(__('notifications.mark_all_read')) ?></button>
+                </div>
+                <ul id="notif-list" class="n-notification-menu-list" aria-live="polite">
+                  <li class="n-notification-menu-empty"><?= e(__('notifications.empty')) ?></li>
+                </ul>
+                <a class="n-notification-menu-footer" href="/notifications"><?= e(__('notifications.view_all')) ?></a>
+              </div>
+            </div>
+          <?php endif; ?>
         </div>
 
-        <?php if (!empty($_SESSION['user_id'])): ?>
-          <div class="dropdown" id="notif-bell-wrapper"
-               data-empty-label="<?= e(__('notifications.empty')) ?>"
-               data-new-label="<?= e(__('notifications.new')) ?>"
-               data-priority-label="<?= e(__('notifications.priority_high')) ?>"
-               data-just-now="<?= e(__('common.just_now')) ?>"
-               data-minutes-ago="<?= e(__('common.minutes_ago')) ?>"
-               data-hours-ago="<?= e(__('common.hours_ago')) ?>"
-               data-days-ago="<?= e(__('common.days_ago')) ?>"
-               data-locale="<?= e(currentLocale()) ?>">
-            <button class="btn btn-icon btn-ghost position-relative" id="notifBellBtn"
-                    data-bs-toggle="dropdown" aria-expanded="false"
-                    aria-label="<?= e(__('notifications.title')) ?>">
-              <?= icon('bell') ?>
-              <span id="notif-badge" class="n-notification-count" hidden>0</span>
-            </button>
-            <div class="dropdown-menu dropdown-menu-end n-notification-menu" aria-labelledby="notifBellBtn">
-              <div class="n-notification-menu-head">
-                <strong><?= e(__('notifications.title')) ?></strong>
-                <button type="button" class="btn btn-link btn-sm" id="notif-markall-link"><?= e(__('notifications.mark_all_read')) ?></button>
-              </div>
-              <ul id="notif-list" class="n-notification-menu-list" aria-live="polite">
-                <li class="n-notification-menu-empty"><?= e(__('notifications.empty')) ?></li>
-              </ul>
-              <a class="n-notification-menu-footer" href="/notifications"><?= e(__('notifications.view_all')) ?></a>
-            </div>
-          </div>
-        <?php endif; ?>
+        <span class="n-topbar-divider" aria-hidden="true"></span>
 
-        <div class="dropdown">
-          <button class="n-user-trigger" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <div class="dropdown n-topbar-account">
+          <button class="n-user-trigger" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
             <span class="visually-hidden"><?= e(__('shell.user_profile')) ?>: <?= e($_SESSION['full_name'] ?? '') ?></span>
             <span class="n-avatar" aria-hidden="true"><?= e(mb_substr($_SESSION['full_name'] ?? '?', 0, 1)) ?></span>
-            <span class="n-user-trigger-copy d-none d-xl-flex">
+            <span class="n-user-trigger-copy">
               <strong><?= e($_SESSION['full_name'] ?? '') ?></strong>
               <small><?= e(ucfirst((string) ($_SESSION['role_code'] ?? ''))) ?></small>
             </span>
-            <?= icon('chevron-down', 'd-none d-xl-inline-block') ?>
+            <?= icon('chevron-down', 'n-icon-xs n-user-trigger-caret') ?>
           </button>
           <div class="dropdown-menu dropdown-menu-end n-account-menu">
             <div class="n-account-summary">
@@ -381,7 +413,7 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
         <button type="button" class="n-command-trigger w-100 mb-3" data-command-open data-bs-dismiss="offcanvas">
           <?= icon('search') ?><span><?= e(__('shell.search_placeholder')) ?></span>
         </button>
-        <?php $renderNavGroups($visibleNavGroups, $navGroups, $activeNav ?? ''); ?>
+        <?php $renderNavGroups($visibleNavGroups, $navGroups, $sidebarActiveNav); ?>
       </div>
       <div class="n-sidebar-user-card">
         <div class="n-user-avatar-badge" aria-hidden="true">
@@ -423,14 +455,25 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
             <div class="d-flex align-items-start gap-3">
               <span class="n-page-head-icon"><?= icon($pageIcon) ?></span>
               <div>
-                <span class="n-hero-eyebrow">
-                  <?= e(__($navGroups[$activeNavItem['group'] ?? 'main'] ?? 'nav.group.main')) ?>
-                </span>
+                <?php
+                $heroGroupLabel = $sidebarActiveNav === 'executive'
+                    ? __('nav.group.executive')
+                    : __($navGroups[$activeNavItem['group'] ?? 'main'] ?? 'nav.group.main');
+                ?>
+                <span class="n-hero-eyebrow"><?= e($heroGroupLabel) ?></span>
                 <h1 class="n-hero-title"><?= e($pageTitle) ?></h1>
                 <?php if (!empty($pageSubtitleHtml)): ?>
                   <?= $pageSubtitleHtml /* trusted markup built by the view */ ?>
                 <?php elseif (!empty($pageSubtitle)): ?>
                   <p class="n-hero-sub"><?= e($pageSubtitle) ?></p>
+                <?php else: ?>
+                  <?php /* REQ-20.3 -- every screen states where it is and which year it operates on, even when the view adds no copy of its own. */ ?>
+                  <p class="n-hero-sub text-muted small mb-0" data-screen-context>
+                    <?= e(__('shell.screen_context', [
+                        'group' => $heroGroupLabel,
+                        'year' => AcademicYearContext::label() ?? __('shell.no_active_year'),
+                    ])) ?>
+                  </p>
                 <?php endif; ?>
               </div>
             </div>
@@ -439,6 +482,10 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
             <?php endif; ?>
           </div>
         </section>
+      <?php endif; ?>
+
+      <?php if ($sidebarActiveNav === 'executive'): ?>
+        <?php require dirname(__DIR__) . '/executive/_subnav.php'; ?>
       <?php endif; ?>
 
     <!-- Shared dialogs -->
@@ -474,13 +521,13 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
     </div>
     <div class="n-command-meta"><strong id="nizamCommandTitle"><?= e(__('shell.command_title')) ?></strong><span><?= e(__('shell.search_shortcut')) ?></span></div>
     <div class="n-command-results" id="nizamCommandResults">
-      <?php foreach ($visibleNavGroups as $groupKey => $items): ?>
+      <?php foreach ($visibleNavGroups as $groupKey => $groupItems): ?>
         <div class="n-command-group" data-command-group>
           <div class="n-command-group-label"><?= e(__($navGroups[$groupKey])) ?></div>
-          <?php foreach ($items as $item): ?>
-            <a href="<?= e($item['href']) ?>" class="n-command-item" data-command-item data-search="<?= e(mb_strtolower(__($item['label']))) ?>">
-              <span class="n-command-item-icon"><?= icon($item['icon']) ?></span>
-              <span><?= e(__($item['label'])) ?></span>
+          <?php foreach ($groupItems as $groupItem): ?>
+            <a href="<?= e($groupItem['href']) ?>" class="n-command-item" data-command-item data-search="<?= e(mb_strtolower(__($groupItem['label']))) ?>">
+              <span class="n-command-item-icon"><?= icon($groupItem['icon']) ?></span>
+              <span><?= e(__($groupItem['label'])) ?></span>
               <?= icon('arrow-forward', 'n-command-arrow n-flip-rtl') ?>
             </a>
           <?php endforeach; ?>

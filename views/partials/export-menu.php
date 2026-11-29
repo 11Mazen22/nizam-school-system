@@ -30,6 +30,7 @@ if ($docKey === '' || !$registry->has($docKey)) {
 }
 
 $docType = $registry->make($docKey);
+$docLevel = $docType->classification();
 $docFormats = $docFormats ?? $docType->formats();
 $docBulk = $docBulk ?? ($docType->bulkScopes($docParams) !== []);
 $payload = e(json_encode($docParams, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
@@ -50,13 +51,14 @@ $title = __('document.title.' . $docKey);
      data-doc-params="<?= $payload ?>"
      data-doc-title="<?= e($title) ?>"
      data-doc-bulk="<?= $docBulk ? '1' : '0' ?>"
+     data-doc-classification="<?= e($docLevel) ?>"
      data-doc-formats="<?= e(implode(',', array_column($formats, 'key'))) ?>">
 
   <div class="n-export-shell dropdown">
     <button type="button" class="n-export-main" data-doc-action="print"
-            title="<?= e(__('document.format.print_desc')) ?>">
+            title="<?= e(__('document.review.action_desc')) ?>">
       <?= icon('printer', 'n-icon-sm') ?>
-      <span><?= e($docLabel ?? __('document.print')) ?></span>
+      <span><?= e($docLabel ?? __('document.review.action')) ?></span>
     </button>
     <button type="button" class="n-export-toggle" data-bs-toggle="dropdown"
             data-bs-auto-close="true" aria-expanded="false" aria-haspopup="menu"
@@ -64,7 +66,13 @@ $title = __('document.title.' . $docKey);
       <?= icon('chevron-down', 'n-icon-sm') ?>
     </button>
 
-    <ul class="dropdown-menu dropdown-menu-end n-export-menu">
+    <ul class="dropdown-menu n-export-menu">
+      <li class="n-export-heading">
+        <?= e(__('document.classification')) ?>:
+        <span class="badge <?= $docLevel === 'public' ? 'text-bg-secondary' : ($docLevel === 'internal' ? 'text-bg-info' : ($docLevel === 'confidential' ? 'text-bg-warning' : 'text-bg-danger')) ?>">
+          <?= e(__('data.class.level.' . $docLevel)) ?>
+        </span>
+      </li>
       <li class="n-export-heading"><?= e(__('document.preview_title')) ?></li>
       <li>
         <button type="button" class="n-export-item" data-doc-action="preview">

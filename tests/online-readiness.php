@@ -56,9 +56,109 @@ onlineCheck(
     'Module updates use native-boolean SQL literals'
 );
 
+// The online target is PostgreSQL. Any MySQL-only function left in runtime SQL
+// fails there at the first request, not at deploy time -- so the whole
+// repository and service tree is scanned, not a hand-picked list that goes stale
+// the moment a subsystem is added.
+$runtimeCode = '';
+foreach (array_merge(glob($root . '/app/repositories/*.php') ?: [], glob($root . '/app/services/*.php') ?: []) as $runtimeFile) {
+    $runtimeCode .= "\n// " . basename($runtimeFile) . "\n" . (string) file_get_contents($runtimeFile);
+}
+
+$mysqlOnlyPatterns = [
+    'GROUP_CONCAT(' => 'GROUP_CONCAT',
+    'DATE_FORMAT(' => 'DATE_FORMAT',
+    'INTERVAL ' => 'INTERVAL n UNIT',
+    'ON DUPLICATE KEY' => 'ON DUPLICATE KEY',
+    'IFNULL(' => 'IFNULL',
+    'CURDATE()' => 'CURDATE',
+];
+
+foreach ($mysqlOnlyPatterns as $needle => $label) {
+    if ($label === 'ON DUPLICATE KEY') {
+        // Allowed only where the same file also branches on the pg driver.
+        $offenders = [];
+        foreach (glob($root . '/app/repositories/*.php') ?: [] as $file) {
+            $code = (string) file_get_contents($file);
+            if (str_contains($code, 'ON DUPLICATE KEY') && !str_contains($code, 'pgsql')) {
+                $offenders[] = basename($file);
+            }
+        }
+        onlineCheck($offenders === [],
+            'MySQL upserts are paired with a PostgreSQL branch'
+            . ($offenders === [] ? '' : ' (unpaired: ' . implode(', ', $offenders) . ')'));
+        continue;
+    }
+
+    $offenders = [];
+    foreach (array_merge(glob($root . '/app/repositories/*.php') ?: [], glob($root . '/app/services/*.php') ?: []) as $file) {
+        $code = (string) file_get_contents($file);
+        if (str_contains($code, $needle) && !str_contains($code, 'pgsql')) {
+            $offenders[] = basename($file);
+        }
+    }
+    onlineCheck($offenders === [],
+        "Runtime SQL does not rely on MySQL-only {$label} without a PostgreSQL branch"
+        . ($offenders === [] ? '' : ' (unpaired: ' . implode(', ', $offenders) . ')'));
+}
+
 $migrationFiles = glob($root . '/database/migrations-pg/*.sql') ?: [];
 sort($migrationFiles, SORT_STRING);
 onlineCheck(count($migrationFiles) >= 28, 'Postgres migration set is present');
+
+// "Some .sql files exist" is not a deployment contract. The manifest names the
+// exact migrations/seeds this release ships and the tables, columns and bands
+// they must create; the static check compares that list with the files. A
+// deleted migration cannot hide behind a smaller but self-consistent count.
+$schemaErrors = App\Services\SchemaContractService::staticErrors($root);
+onlineCheck(
+    $schemaErrors === [],
+    'PostgreSQL migration/seed manifest matches the shipped files and required schema objects'
+    . ($schemaErrors === [] ? '' : ' (' . implode('; ', array_slice($schemaErrors, 0, 5)) . ')')
+);
+
+// A set being "present" is not the same as being complete. The offline target
+// is MySQL; the online target is this PostgreSQL set. Every table the MySQL
+// migrations create must exist here too, or a subsystem simply does not exist
+// on the online deployment -- silently, because nothing else compares the two.
+// This is a static comparison (no server needed), so it cannot pass by being
+// skipped.
+$mysqlMigrationSql = '';
+foreach (glob($root . '/database/migrations/*.sql') ?: [] as $mysqlFile) {
+    $mysqlMigrationSql .= "\n" . (string) file_get_contents($mysqlFile);
+}
+
+$mysqlTables = [];
+if (preg_match_all('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([a-z_][a-z0-9_]*)`?/mi', $mysqlMigrationSql, $mysqlMatches)) {
+    foreach ($mysqlMatches[1] as $table) {
+        $mysqlTables[strtolower($table)] = true;
+    }
+}
+
+$pgTables = [];
+foreach ($migrationFiles as $pgFile) {
+    if (preg_match_all('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/mi', (string) file_get_contents($pgFile), $pgMatches)) {
+        foreach ($pgMatches[1] as $table) {
+            $pgTables[strtolower($table)] = true;
+        }
+    }
+}
+
+// Tables the MySQL track creates inside a migration but the PostgreSQL track
+// deliberately names differently, or that only exist on one platform by design.
+// Kept explicit, and asserted non-empty below, so this list cannot quietly grow
+// into "everything missing".
+$pgPlatformOnly = ['migrations'];
+$pgIntentionalTwins = [];
+
+$missingOnPg = array_values(array_diff(array_keys($mysqlTables), array_keys($pgTables), $pgPlatformOnly, $pgIntentionalTwins));
+sort($missingOnPg);
+onlineCheck(
+    $missingOnPg === [],
+    'Every table created by the MySQL migrations also exists in the PostgreSQL set'
+    . ($missingOnPg === [] ? '' : ' (missing: ' . implode(', ', $missingOnPg) . ')')
+);
+onlineCheck(count($mysqlTables) >= 40, 'The MySQL migration set actually parsed (' . count($mysqlTables) . ' tables)');
 
 $allMigrationSql = '';
 $createdTables = [];
@@ -122,6 +222,7 @@ foreach (array_keys($createdTables) as $table) {
 
 $entrypoint = (string) file_get_contents($root . '/packaging-online/entrypoint.sh');
 onlineCheck(str_contains($entrypoint, 'database/migrate-pg.php'), 'Container applies Postgres migrations on start');
+onlineCheck(str_contains($entrypoint, 'bin/schema-gate.php'), 'Container verifies the live schema contract before Apache');
 onlineCheck(str_contains($entrypoint, 'bin/production-smoke.php'), 'Container runs live PostgreSQL smoke checks before Apache');
 onlineCheck(str_contains($entrypoint, 'DB_ADMIN_USERNAME'), 'Migration and runtime DB identities are separate');
 onlineCheck(str_contains($entrypoint, 'NIZAM_DATA_PATH'), 'Container uses the persistent data root');

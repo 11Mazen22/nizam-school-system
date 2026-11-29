@@ -1,47 +1,188 @@
-# Nizam Developer Guide
+# Developer guide
 
-## 1. Project Structure
-- `app/`: Core application logic (Controllers, Models, Services, Repositories, Middleware).
-- `config/`: Environment and runtime configuration.
-- `database/`: Migrations, Seeders, and the secured `backups/` directory.
-- `docs/`: System blueprints, admin guides, and developer guides.
-- `public/`: The web root. Contains `index.php` (front controller) and CSS/JS assets only -- nothing user-uploaded ever lives here.
-- `storage/logs/`: Application error and debug logs.
-- `storage/uploads/`: Student/teacher photos and the school logo (decision #11). Outside the web root entirely, with its own execution-lockout `.htaccess` (§O-18) on top of the root deny-all; every file is served back through a controller route resolved by database id, never a direct URL.
-- `views/`: Vanilla PHP view templates.
+Nizam is an offline-first school operating system: PHP 8.2, MariaDB in the
+school, PostgreSQL for the online deployment, vanilla PHP views, no build step.
+This document describes the architecture the code actually implements. The
+inventory block at the end is generated from the live tree and database by
+`tests/docs-consistency.php`; edit the prose, never the numbers by hand.
 
-## 2. Architecture & Responsibilities
-Nizam uses a classic MVC architecture tailored for high performance and offline reliability:
-- **Front Controller (`public/index.php`)**: Bootstraps the app, initializes error handling, and dispatches via a simple router.
-- **Controllers**: Handle HTTP requests, input validation, and view assembly.
-- **Services**: Contain complex, multi-entity business logic (e.g., `PromotionService`, `RestoreService`).
-- **Repositories**: Encapsulate all database interaction. Controllers should never write raw SQL.
-- **Views**: Strictly escaped output using the `e()` helper. No raw variables are ever echoed.
+## 1. Layers and the one-way dependency rule
 
-## 3. Security & RBAC
-- **Authentication**: Managed via session cookies. Lockout thresholds are enforced per Username+IP and IP-wide to prevent brute forcing.
-- **Authorization**: Handled via `RoleGuardMiddleware`. Routes are explicitly protected by role (`admin`, `staff`).
-- **Protection**: A root `.htaccess` enforces a strict deny-all policy. Only `public/` is accessible. All file-serving routes (backups/uploads) resolve via database IDs, never by client-supplied paths.
-- **CSRF**: All POST operations require a CSRF token validated via `hash_equals()`.
+```
+HTTP request
+  public/index.php          route table
+  app/Middleware/*          session, CSRF, academic-year context, module gate,
+                            permission guard, executive authority
+  app/Controllers/*         read the Request, call one service, choose a view
+  app/Services/*            business rules, transactions, audit
+  app/Repositories/*        all SQL for one aggregate
+  MariaDB / PostgreSQL
+```
 
-## 4. Database & Migrations
-- **Migrations**: Forward-only. There are no `down()` migrations. The rollback strategy for Nizam is to restore a pre-migration database backup. This reduces complexity for local school deployments.
-- **Safety**: Applying a pending migration (including `009_promotion_locks`) is a normal, additive, non-destructive operation like any other -- it just hasn't been decided for a given live database yet. Apply pending migrations deliberately, with the same discipline as any schema change to a database already holding real school data: back it up first.
+- **Controllers never issue SQL.** Eight controllers hold a named, justified
+  exception (`tests/architecture-contract.php`): Assessment, Finance, Homework,
+  Import, Intervention, Recovery, Settings and Setup. Everything else must go
+  through a repository.
+- **Controllers never read superglobals.** Input arrives through `App\Request`
+  (`post()`, `postArray()`, `query()`, `file()`, route parameters). The signed-in
+  user id is the single `$_SESSION['user_id']` exception.
+- **Services own the rules.** A state transition, a legal score, a roster check
+  or a "closed period refuses payment" rule is enforced in the service, not in
+  the view and not only in the controller. The controller translates `ERR_*`
+  codes into bilingual flash messages.
+- **Repositories own SQL.** Parameter binding only; a repository never reads the
+  request and never decides policy.
+- **Views render.** They escape with `e()`, compute no business figure and carry
+  no inline JavaScript (CSP is `script-src 'self'`).
 
-## 5. Development Workflow & Constraints
-- **Zero External Dependencies**: You must never link to an external CDN (e.g., Google Fonts, unpkg). All assets must be bundled in `public/assets/vendor`. Nizam must work 100% offline.
-- **Pagination**: Any module displaying large lists (e.g., Students, Backups) must implement server-side pagination (O-25 constraint) enforcing a strict `MAX_PER_PAGE` limit on the backend, irrespective of client requests.
-- **Testing**: Destructive tests must explicitly guard themselves by checking `SELECT DATABASE()` to ensure they are operating on `nizam_test`, never `nizam`.
+`tests/architecture-contract.php` makes the rule executable: it counts
+controllers, repositories and services, refuses a superglobal in a controller,
+refuses a controller bypassing its repository, and refuses a repository that
+does not prepare a statement.
 
-## 6. Modifying the Project
-- When adding new modules, utilize the existing UI components (tables, modals, pagination) rather than writing custom HTML.
-- Always implement the standard `archive` behavior instead of `DELETE` for core entities (Students, Teachers) to preserve historical enrollment and assignment data.
+## 2. Request lifecycle
 
-## 7. Closed gaps (post-Phase 9 completion pass)
-The following were identified during the Final Blueprint Reconciliation audit as blueprint-specified but never scheduled by any phase in §F/§T, and have since been built:
-- **Users** (`UserController`/`UserService`, routes under `/users`, gated on `users.manage`): list, add/edit, archive/restore. A dedicated invariant (`UserService::wouldRemoveLastAdmin()`) blocks archiving or role-changing the last active Administrator, matching the same "at least one active Administrator" rule RestoreService already enforced after a restore.
-- **Settings** (`SettingsController`, routes under `/settings/*`, gated on `settings.manage`): the five §O-21 screens (Profile, Localization, Academic Rules, Security, Backup), each a separate page/POST action so saving one group can never touch another's fields.
-- **Activity Log** (`ActivityLogController`, `GET /activity-log`, gated on `activity_log.view`): a paginated list, scope (own actions vs. everything) resolved by role since §J defines `activity_log.view` as one code with role-dependent scope, not two codes. The Dashboard's "recent activity" widget now shares the same `ActivityLogRepository::paginate()` query instead of duplicating it.
-- **Photo/logo uploads** (`UploadService`, decision #11 / §O-18): student/teacher photos and the school logo. Files live under `storage/uploads/<type>/` with random filenames, are re-encoded through GD on the way in, and are only ever served back through a controller route resolved by database id (`/students/{id}/photo`, `/teachers/{id}/photo`, `/logo`) -- never a direct URL to the stored file.
-- **`schools.logo_path` vs. `school.logo_path`**: resolved in favor of the `schools.logo_path` column (migration `010_settings_logo_cleanup.sql` removes the redundant settings-table key), the same precedent `SchoolRepository::current()` already established for `name`/`name_ar` under decision #6. The school logo is now embedded directly in exported PDF report headers (`ExportService::logoDataUri()`) alongside the existing text-only school name.
-- **`backup.default_folder`**: was seeded but never read by `BackupService`, which hardcoded `database/backups`. `BackupService::directory()` now reads the setting (validated for writability at save time in Settings -> Backup); moving the folder does not relocate backups already written to the old location.
+1. `public/index.php` matches the route with its ordered table (literal segments
+   before placeholders; `{id}` is digits, other placeholders `[a-z0-9_-]+`).
+2. Middleware runs in the order the route declares: session, CSRF (POST),
+   academic-year context, module gate, permission guard, executive authority.
+3. The controller resolves *which* record the account may see (own class, own
+   child, own record) and calls the owning service.
+4. The service validates, runs its transaction (`DbTransaction::run()` nests
+   with savepoints), writes its audit entry, and returns a projection.
+5. The controller flashes a result and redirects, or renders one view under
+   `views/layout/start.php` / `end.php`.
+
+A route is the only door. Navigation is a convenience: hiding a link is never
+the security boundary, and every route is asserted to name a real controller
+method by `tests/route-integrity.php`.
+
+## 3. Modules, permissions and navigation
+
+- A **module** is a switchable area (`modules` table, `ModuleGateMiddleware`).
+  The permission catalogue carries its own `module` grouping: 39 groups cover
+  the 129 permissions.
+- A **permission** is an action code (`homework.manage`, `finance.manage`,
+  `reflections.write`). Roles hold permissions through `role_permissions`.
+  The full role × permission matrix is generated into `docs/access-matrix.md`
+  and verified against the database by `tests/access-matrix.php`.
+- The **sidebar** is one catalogue (`navItems()` in `app/helpers/functions.php`):
+  63 destinations in ten groups (`main`, `academic`, `people`, `operations`,
+  `welfare`, `reports`, `system`, `business`, `portals`, `executive`). A group
+  key outside that set fails the design checks.
+- Portal permissions are separate (`portal.student`, `portal.family`,
+  `portal.teacher`). A guardian also needs a verified, non-revoked relationship
+  link; a data-entry draft link grants nothing (migration 090).
+
+## 4. Data ownership and history
+
+- Each table has one owning repository. A second writer is a defect, not a
+  shortcut.
+- State machines are explicit: `draft → published → closed` (homework),
+  `pending → partial → paid | cancelled` (invoices, where a closed period
+  refuses new payments), `waiting → ready → fulfilled | cancelled` (library
+  holds), `draft → active → completed | cancelled` (improvement plans),
+  `submitted → assigned → started → resolved → closed` (front office),
+  `pending → verified | revoked` (guardian links).
+- Where an audit trail is required, history is append-only and written in the
+  same transaction as the state change: `*_events`, `guardian_link_events`,
+  `academic_calculation_snapshots`, `activity_log`, document versions.
+- Deactivation replaces hard deletion for facilities, users and academic
+  records; a verified guardian link is revoked, never deleted.
+- Historical academic output is reproduced from a snapshot, not from current
+  configuration: `academic_calculation_snapshots` stores the grading bands,
+  rules version, algorithm and raw inputs, and replay recomputes from it.
+
+## 5. Two engines, one contract
+
+- `database/migrations/` is MariaDB; `database/migrations-pg/` is the
+  PostgreSQL twin. `database/migrations-pg/manifest.json` names the required
+  tables, RLS tables and policies for the online deployment.
+- Migrations are forward-only. The rollback strategy is a pre-migration backup.
+- `php database/migrate-pg.php` applies the PostgreSQL set; `/readyz` reports
+  `schema_pending:N` until it is clean (`tests/online-readiness.php`).
+- Schema parity is checked by `tests/schema-parity.php`; workflow parity by
+  `tests/postgres-workflows.php`; the HTTP pipeline has its own disposable
+  database in `tests/http/run.php`.
+
+## 6. Security and audit
+
+- Session cookies are regenerated at login; CSRF tokens are required on every
+  POST; login is rate-limited and can require MFA.
+- Every state change writes `ActivityLogger::log(action, entity, id,
+  description, context)`. Context never carries a password, token or secret.
+- File uploads are sniffed by content, size-capped, stored outside the web root
+  and served through a database id (`UploadService`, `DocumentService`).
+- Sensitive areas are permission-gated and reviewed in
+  `docs/security-asvs-review.md`; backups are one authenticated `.zip`
+  (`database.sql`, `manifest.json`, `files/…`) and are verified/restored by
+  `tests/backup-archive.php` and `tests/http/backup-roundtrip.php`.
+
+## 7. Bilingual, RTL, offline
+
+- `lang/en.php` and `lang/ar.php` define exactly the same keys
+  (`tests/i18n-parity.php`).
+- Layout sets `dir` from the locale; icons are inline SVG (`icon()`), never an
+  icon font or CDN; no view loads a remote asset.
+- Tables stack on narrow screens (`n-table-stack`), targets meet the WCAG 2.2
+  exceptions recorded in `docs/accessibility-report.md`, and screens are
+  rendered at 360/390/768/1024/1366 in the Playwright evidence stored under
+  `storage/qa/shots/`.
+
+## 8. Tests
+
+`npm test` runs the service/repository contracts, the authorization and
+academic invariants, the design and architecture contracts, the online and
+backup contracts, and finally `tests/http/run.php`, which builds a throwaway
+database and data path and drives the application over HTTP and headless
+Chromium.
+
+Useful focused commands:
+
+```bash
+php tests/architecture-contract.php
+php tests/access-matrix.php
+php tests/route-integrity.php
+php tests/i18n-parity.php
+php tests/http/run.php
+php tests/postgres-workflows.php
+```
+
+## 9. Adding a module (the checklist the code enforces)
+
+1. MySQL migration + PostgreSQL twin + manifest entry.
+2. Permission rows (`INSERT IGNORE`) in both migration trees, plus role grants.
+3. Repository (bound parameters), service (rules, transaction, audit), thin
+   controller.
+4. Routes with the right middleware; `tests/route-integrity.php` must resolve
+   every handler and view.
+5. View under `views/layout/start.php`, Arabic and English keys, inline SVG,
+   responsive tables, no inline JavaScript.
+6. Explicit sidebar entry when the module has a screen.
+7. A tracked test that measures the rules, and an HTTP assertion when the
+   route is user-facing.
+
+## 10. Measured inventory
+
+<!-- inventory:start -->
+| Measure | Value |
+| --- | --- |
+| Controllers | 96 |
+| Repositories | 89 |
+| Services | 140 |
+| View templates | 263 |
+| Test suites | 128 |
+| GET routes | 252 |
+| POST routes | 413 |
+| Registered routes | 665 |
+| Sidebar destinations | 71 |
+| Roles | 19 |
+| Permissions | 133 |
+| Permission modules | 40 |
+| MySQL migration files | 105 (highest 109; intentional gaps 037, 038, 039, 040, 060, 061) |
+| PostgreSQL migration files | 111 (001-109) |
+| Base tables | 188 |
+| Language keys (per locale) | 6925 |
+<!-- inventory:end -->
+
+Last reviewed: 2026-11-28.

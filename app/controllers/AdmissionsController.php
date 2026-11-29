@@ -12,6 +12,7 @@ use App\Response;
 use App\Repositories\AdmissionsRepository;
 use App\Repositories\ClassRepository;
 use App\Repositories\GradeRepository;
+use App\Services\AdmissionDocumentService;
 use App\Services\AdmissionsService;
 
 final class AdmissionsController extends Controller
@@ -58,7 +59,24 @@ final class AdmissionsController extends Controller
             ? (new ClassRepository())->forGradeAndYear((int) $app['grade_id'], $activeYearId)
             : [];
 
-        $this->view('admissions/show', ['application' => $app, 'classes' => $classes]);
+        // The depth screen: checklist, trail, and whether a decision is even
+        // open. Assembled by the service so the controller stays thin.
+        $depth = (new AdmissionDocumentService())->sheet($id);
+
+        $stages = [];
+        foreach (AdmissionsRepository::STATUSES as $status) {
+            $stages[$status] = __('admissions.status_' . $status);
+        }
+
+        $this->view('admissions/show', [
+            'application'  => $depth['application'],
+            'classes'      => $classes,
+            'documents'    => $depth['documents'],
+            'completeness' => $depth['completeness'],
+            'history'      => $depth['history'],
+            'decidable'    => $depth['decidable'],
+            'stages'       => $stages,
+        ]);
     }
 
     public function create(Request $request): void
@@ -109,8 +127,14 @@ final class AdmissionsController extends Controller
         $status = (string) $request->post('status');
         $notes = trim((string) $request->post('notes')) ?: null;
 
-        $this->repository->updateStatus((int) $id, $status, $notes);
-        Flash::success(__('admissions.status_updated'));
+        try {
+            (new AdmissionDocumentService())->moveStage((int) $id, $status, $notes, $this->actorId());
+            Flash::success(__('admissions.status_updated'));
+        } catch (\RuntimeException $e) {
+            $key = 'admissions.err_' . $e->getMessage();
+            $message = __($key);
+            Flash::error($message === $key ? __('admissions.err_generic') : $message);
+        }
         Response::redirect('/admissions/' . $id);
     }
 
@@ -140,8 +164,14 @@ final class AdmissionsController extends Controller
         $decision = (string) $request->post('decision');
         $notes = trim((string) $request->post('decision_notes')) ?: null;
 
-        $this->repository->recordDecision((int) $id, $decision, $notes);
-        Flash::success(__('admissions.decision_recorded'));
+        try {
+            (new AdmissionDocumentService())->decide((int) $id, $decision, $notes, $this->actorId());
+            Flash::success(__('admissions.decision_recorded'));
+        } catch (\RuntimeException $e) {
+            $key = 'admissions.err_' . $e->getMessage();
+            $message = __($key);
+            Flash::error($message === $key ? __('admissions.err_generic') : $message);
+        }
         Response::redirect('/admissions/' . $id);
     }
 
@@ -162,5 +192,10 @@ final class AdmissionsController extends Controller
             Flash::error(__($result['error'] ?? 'admissions.convert_error'));
             Response::redirect('/admissions/' . $id);
         }
+    }
+
+    private function actorId(): ?int
+    {
+        return isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
     }
 }

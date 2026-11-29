@@ -29,15 +29,16 @@ final class TimetableService
         private readonly AcademicYearRepository $years = new AcademicYearRepository(),
         private readonly TeacherRepository $teachers = new TeacherRepository(),
         private readonly TimetableGapRepository $gaps = new TimetableGapRepository(),
+        private readonly \App\Repositories\RoomRepository $roomRepo = new \App\Repositories\RoomRepository(),
     ) {
     }
 
     /**
      * Add a slot after strict conflict detection.
      *
-     * @throws RuntimeException 'no_active_year' | 'teacher_conflict' | 'class_conflict' | 'validation_error'
+     * @throws RuntimeException 'no_active_year' | 'teacher_conflict' | 'class_conflict' | 'room_conflict' | 'room_invalid' | 'validation_error'
      */
-    public function addSlot(int $classId, int $day, int $period, int $subjectId, int $teacherId): int
+    public function addSlot(int $classId, int $day, int $period, int $subjectId, int $teacherId, ?int $roomId = null): int
     {
         $yearId = AcademicYearContext::activeYearId();
         if ($yearId === null) { throw new RuntimeException('no_active_year'); }
@@ -45,14 +46,68 @@ final class TimetableService
         $this->validateClassAndAssignment($classId, $yearId, $subjectId, $teacherId);
         $this->validateSlot($day, $period, $subjectId, $teacherId);
         $this->detectConflicts($yearId, $classId, $teacherId, $day, $period);
+        $this->assertRoomFree($yearId, $roomId, $day, $period);
 
-        $id = $this->repo->create(
-            $yearId, $classId, $day, $period, $subjectId, $teacherId,
-            null, null, 'manual', null, $this->userId()
-        );
+        $id = DbTransaction::run(function () use ($yearId, $classId, $day, $period, $subjectId, $teacherId, $roomId): int {
+            $id = $this->repo->create(
+                $yearId, $classId, $day, $period, $subjectId, $teacherId,
+                null, null, 'manual', null, $this->userId()
+            );
+            if ($roomId !== null) {
+                $this->repo->setRoom($id, $roomId);
+            }
+
+            return $id;
+        });
         ActivityLogger::log('timetable.add', 'classes', $classId,
             "Slot added: day={$day} period={$period}");
         return $id;
+    }
+
+    /**
+     * Put a lesson in a room, or take it out of one (null). The class and the
+     * teacher cannot move with this call: only "where" changes, so the change
+     * is exactly one decision.
+     *
+     * @throws RuntimeException 'not_found'|'year_closed'|'room_invalid'|'room_conflict'
+     */
+    public function assignRoom(int $id, ?int $roomId): void
+    {
+        $slot = $this->repo->find($id);
+        if ($slot === null) {
+            throw new RuntimeException('not_found');
+        }
+        $yearId = AcademicYearContext::activeYearId();
+        if ($yearId === null || (int) $slot['academic_year_id'] !== $yearId || $this->years->isClosed($yearId)) {
+            throw new RuntimeException('year_closed');
+        }
+
+        $this->assertRoomFree($yearId, $roomId, (int) $slot['day_of_week'], (int) $slot['period_number'], $id);
+        $previous = $slot['room_id'] === null ? null : (int) $slot['room_id'];
+        $this->repo->setRoom($id, $roomId);
+
+        if ($previous !== $roomId) {
+            ActivityLogger::log('timetable.room_assigned', 'timetables', $id, 'Lesson room changed', [
+                'from' => $previous, 'to' => $roomId,
+                'class_id' => (int) $slot['class_id'],
+                'day' => (int) $slot['day_of_week'], 'period' => (int) $slot['period_number'],
+            ]);
+        }
+    }
+
+    /** @throws RuntimeException 'room_invalid'|'room_conflict' */
+    private function assertRoomFree(int $yearId, ?int $roomId, int $day, int $period, ?int $excludeId = null): void
+    {
+        if ($roomId === null) {
+            return;
+        }
+        $room = $this->roomRepo->find($roomId);
+        if ($room === null || (int) $room['is_active'] !== 1) {
+            throw new RuntimeException('room_invalid');
+        }
+        if ($this->roomRepo->slotTaken($yearId, $roomId, $day, $period, $excludeId)) {
+            throw new RuntimeException('room_conflict');
+        }
     }
 
     /**

@@ -52,6 +52,12 @@ final class AuthController extends Controller
         $result = (new AuthService())->attempt($username, $password, $request->ip());
 
         if ($result['status'] === 'ok') {
+            // An administrator-issued temporary password cannot reach the
+            // dashboard: the account is asked to replace it first.
+            if (!empty($_SESSION['must_change_password'])) {
+                $this->redirect('/password/change');
+                return;
+            }
             $this->redirect('/dashboard');
             return;
         }

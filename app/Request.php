@@ -45,6 +45,27 @@ final class Request
     }
 
     /**
+     * The host the browser used, or an empty string when absent. Callers that
+     * build an absolute URL (the recovery-console kit) validate this value;
+     * controllers must not read $_SERVER for it directly.
+     */
+    public function host(): string
+    {
+        return is_string($_SERVER['HTTP_HOST'] ?? null) ? (string) $_SERVER['HTTP_HOST'] : '';
+    }
+
+    /** Whether the current request arrived over HTTPS or through a TLS proxy. */
+    public function isSecure(): bool
+    {
+        $https = $_SERVER['HTTPS'] ?? '';
+        if (is_string($https) && $https !== '' && $https !== 'off') {
+            return true;
+        }
+
+        return (string) ($_SERVER['SERVER_PORT'] ?? '') === '443';
+    }
+
+    /**
      * A request header, or null when absent.
      *
      * PHP exposes headers as HTTP_* server vars; Content-Type and
@@ -118,6 +139,28 @@ final class Request
     }
 
     /**
+     * Every scalar query-string parameter, trimmed. Used by screens that pass
+     * the current filter set through to a printer or export rather than naming
+     * each key. Nested arrays are dropped for the same reason postArray()
+     * drops them: an unexpected array must never reach a repository binding.
+     *
+     * @return array<string,string>
+     */
+    public function queryAll(): array
+    {
+        $params = [];
+        foreach ($this->query as $name => $value) {
+            if (is_string($value)) {
+                $params[(string) $name] = trim($value);
+            } elseif (is_numeric($value)) {
+                $params[(string) $name] = (string) $value;
+            }
+        }
+
+        return $params;
+    }
+
+    /**
      * POST body only, for a multi-select field submitted as key[] (e.g.
      * teacher qualifications, §E Teachers module). Every element is coerced
      * to a plain string -- a malicious client sending a nested array per
@@ -159,6 +202,35 @@ final class Request
                 $result[(string) $rowKey] = (string) $v;
             }
         }
+        return $result;
+    }
+
+    /**
+     * POST body only, for a two-level field submitted as key[rowId][columnId]
+     * (the rubric observation sheet's per-student, per-criterion level). Values
+     * are coerced to strings; anything deeper than two levels is dropped rather
+     * than passed through to a repository.
+     *
+     * @return array<string,array<string,string>>
+     */
+    public function postNested(string $key): array
+    {
+        $value = $this->body[$key] ?? [];
+        if (!is_array($value)) {
+            return [];
+        }
+        $result = [];
+        foreach ($value as $rowKey => $columns) {
+            if (!(is_string($rowKey) || is_int($rowKey)) || !is_array($columns)) {
+                continue;
+            }
+            foreach ($columns as $columnKey => $cell) {
+                if ((is_string($columnKey) || is_int($columnKey)) && (is_string($cell) || is_numeric($cell))) {
+                    $result[(string) $rowKey][(string) $columnKey] = (string) $cell;
+                }
+            }
+        }
+
         return $result;
     }
 

@@ -8,7 +8,7 @@ if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
     throw new RuntimeException('This fixture requires MySQL/MariaDB');
 }
 foreach ([
-    'users' => 'id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(80) UNIQUE, full_name TEXT, email TEXT, role_id INT, is_active INT, password_hash TEXT, mfa_secret VARCHAR(64), mfa_enabled_at DATETIME',
+    'users' => 'id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(80) UNIQUE, full_name TEXT, email TEXT, role_id INT, is_active INT, password_hash TEXT, mfa_secret VARCHAR(64), mfa_enabled_at DATETIME, failed_attempts INT DEFAULT 0, locked_until DATETIME NULL, last_login_at DATETIME NULL, session_epoch INT NOT NULL DEFAULT 0, must_change_password INT NOT NULL DEFAULT 0',
     'roles' => 'id INT, code VARCHAR(30)',
     'permissions' => 'id INT, code VARCHAR(60)',
     'role_permissions' => 'role_id INT, permission_id INT',

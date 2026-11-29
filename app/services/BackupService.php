@@ -7,8 +7,12 @@ namespace App\Services;
 use App\Database;
 use App\Repositories\BackupRepository;
 use PDO;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use RuntimeException;
+use SplFileInfo;
 use Throwable;
+use ZipArchive;
 
 /**
  * Nizam -- §I.2 backup engine (§Q "BackupService | run, verify"). Pure PHP,
@@ -40,6 +44,16 @@ final class BackupService
 {
     private const FORMAT_VERSION_MYSQL = 'v1';
     private const FORMAT_VERSION_PGSQL = 'v1-pg';
+
+    /**
+     * The container that wraps the database dump and the uploaded files.
+     * A backup artifact is one ZIP file: `database.sql` (the original,
+     * unchanged dump with its own signature + SHA-256 footer), `manifest.json`
+     * (counts and the dump's digest) and `files/...` (a byte-for-byte copy of
+     * storage/uploads). A plain `.sql` file is still accepted for restore, so
+     * backups written before this container existed keep working.
+     */
+    private const ARCHIVE_VERSION = 'nizam-archive-v1';
 
     /** Supabase Storage bucket for the pgsql/online path. */
     private const BUCKET = 'backups';
@@ -167,6 +181,16 @@ final class BackupService
     }
 
     /**
+     * The local attachment store, mirroring UploadService::root(). Backups
+     * include this tree so a restore brings back the files the database rows
+     * point at, not just the rows.
+     */
+    public static function uploadsRoot(): string
+    {
+        return dataPath() . '/storage/uploads';
+    }
+
+    /**
      * Pure path resolution, split out from directory() so Settings -> Backup
      * can validate a CANDIDATE value (does the resulting folder exist or can
      * it be created? is it writable?) before ever saving it as the active
@@ -205,7 +229,7 @@ final class BackupService
      * in memory, at creation time stays valid regardless, since the actual
      * .sql file on disk is never touched by a later restore.
      *
-     * @return array{id: int, filename: string, record_count: int, table_count: int}
+     * @return array{id: int, filename: string, record_count: int, table_count: int, files_count: int}
      */
     public function run(string $type, ?int $userId = null, ?string $notes = null): array
     {
@@ -233,13 +257,19 @@ final class BackupService
         // Railway's own Postgres + a persistent volume) keeps the dump on
         // that volume's disk like the mysql path always has.
         $toCloud = $isPgsql && SupabaseStorageClient::configured();
-        $filename = 'nizam_backup_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.sql';
-        // Cloud path: a scratch file just long enough to stream-write, hash
-        // and size the dump -- never the final resting place (see class
-        // docblock). Volume/disk path: this IS the final resting place.
+        $baseName = 'nizam_backup_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4));
+        // The artifact is a ZIP container (see ARCHIVE_VERSION). The SQL dump
+        // is streamed to a scratch file first -- it is still never held in
+        // memory -- and then joined in the archive with the attachment tree.
+        $filename = $baseName . '.zip';
+        $sqlPath = sys_get_temp_dir() . '/nizam_' . $baseName . '.sql';
+        // Cloud path: a scratch archive just long enough to build, hash and
+        // size -- never the final resting place (see class docblock).
+        // Volume/disk path: this IS the final resting place.
         $filepath = $toCloud ? sys_get_temp_dir() . '/nizam_' . $filename : self::directory() . '/' . $filename;
         $handle = false;
         $uploaded = false;
+        $filesIncluded = 0;
 
         // Resolve the table set once so both the manifest and the dump cover
         // exactly the same tables (including any added by newer migrations).
@@ -263,9 +293,9 @@ final class BackupService
         }
 
         try {
-            $handle = fopen($filepath, 'wb');
+            $handle = fopen($sqlPath, 'wb');
             if ($handle === false) {
-                throw new RuntimeException("Could not open {$filepath} for writing.");
+                throw new RuntimeException("Could not open {$sqlPath} for writing.");
             }
 
             $hashCtx = hash_init('sha256');
@@ -300,12 +330,15 @@ final class BackupService
             fclose($handle);
             $handle = false;
 
-            $size = (int) filesize($filepath);
+            $archive = $this->writeArchive($sqlPath, $filepath, $totalRecords, count($tablesToDump), $type);
+            $filesIncluded = $archive['files'];
+            @unlink($sqlPath);
+            $size = $archive['size'];
 
             if ($toCloud) {
                 $contents = (string) file_get_contents($filepath);
                 @unlink($filepath);
-                self::storage()->upload(self::BUCKET, $filename, $contents, 'application/sql');
+                self::storage()->upload(self::BUCKET, $filename, $contents, 'application/zip');
                 $uploaded = true;
             }
 
@@ -317,13 +350,25 @@ final class BackupService
                 'created_by' => $userId,
                 'notes'      => $notes,
             ]);
-            ActivityLogger::log('backup.created', 'backups', $id, "Created {$type} backup: {$filename} ({$size} bytes)");
+            ActivityLogger::log(
+                'backup.created',
+                'backups',
+                $id,
+                "Created {$type} backup: {$filename} ({$size} bytes, {$filesIncluded} attached file(s))"
+            );
 
-            return ['id' => $id, 'filename' => $filename, 'record_count' => $totalRecords, 'table_count' => count($tablesToDump)];
+            return [
+                'id' => $id,
+                'filename' => $filename,
+                'record_count' => $totalRecords,
+                'table_count' => count($tablesToDump),
+                'files_count' => $filesIncluded,
+            ];
         } catch (Throwable $e) {
             if (is_resource($handle)) {
                 fclose($handle);
             }
+            @unlink($sqlPath);
             if (is_file($filepath)) {
                 unlink($filepath);
             }
@@ -346,6 +391,119 @@ final class BackupService
             ]);
             throw new RuntimeException('backup_failed', 0, $e);
         }
+    }
+
+    /**
+     * Builds the one-file container: the finished SQL dump, a manifest, and
+     * every attachment under storage/uploads. Entries are stored with
+     * forward slashes and no leading separator, and nothing whose name could
+     * escape the extraction root is ever written into the archive.
+     *
+     * @return array{size:int, files:int}
+     */
+    private function writeArchive(string $sqlPath, string $archivePath, int $records, int $tables, string $type): array
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($archivePath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('archive_open_failed');
+        }
+
+        $files = 0;
+        try {
+            if ($zip->addFile($sqlPath, 'database.sql') === false) {
+                throw new RuntimeException('archive_add_failed');
+            }
+
+            $root = self::uploadsRoot();
+            if (is_dir($root)) {
+                $iterator = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS)
+                );
+                /** @var SplFileInfo $file */
+                foreach ($iterator as $file) {
+                    if (!$file->isFile() || $file->isLink()) {
+                        continue;
+                    }
+                    $pathname = str_replace('\\', '/', $file->getPathname());
+                    $relative = str_replace('\\', '/', substr($pathname, strlen(str_replace('\\', '/', $root)) + 1));
+                    if ($relative === '' || str_contains($relative, '..')) {
+                        continue;
+                    }
+                    // Dot-files are deployment controls (.htaccess), not school
+                    // data; a restore must never replace them from an archive.
+                    if (str_starts_with(basename($relative), '.')) {
+                        continue;
+                    }
+                    if ($zip->addFile($file->getPathname(), 'files/' . $relative) === false) {
+                        throw new RuntimeException('archive_add_failed');
+                    }
+                    $files++;
+                }
+            }
+
+            $manifest = [
+                'format' => self::ARCHIVE_VERSION,
+                'created_at' => date('c'),
+                'type' => $type,
+                'database' => 'database.sql',
+                'database_sha256' => hash_file('sha256', $sqlPath),
+                'table_count' => $tables,
+                'record_count' => $records,
+                'files_count' => $files,
+            ];
+            $zip->addFromString(
+                'manifest.json',
+                (string) json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            );
+        } finally {
+            $zip->close();
+        }
+
+        return ['size' => (int) filesize($archivePath), 'files' => $files];
+    }
+
+    /**
+     * Reads the container without trusting it: the manifest must identify the
+     * container format and match the SQL dump's own digest, and the dump is
+     * then verified exactly as a plain `.sql` file is (signature line plus its
+     * SHA-256 footer).
+     *
+     * @return array{sql:string, files_count:int, database_sha256:?string}
+     */
+    private function readArchive(string $path): array
+    {
+        $zip = new ZipArchive();
+        if ($zip->open($path) !== true) {
+            throw new RuntimeException('invalid_signature');
+        }
+
+        try {
+            $sql = $zip->getFromName('database.sql');
+            $manifestRaw = $zip->getFromName('manifest.json');
+            $files = 0;
+            for ($index = 0; $index < $zip->numFiles; $index++) {
+                $name = $zip->getNameIndex($index);
+                if (is_string($name) && str_starts_with($name, 'files/') && !str_ends_with($name, '/')) {
+                    $files++;
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+
+        if (!is_string($sql) || $sql === '' || !is_string($manifestRaw)) {
+            throw new RuntimeException('invalid_signature');
+        }
+        $manifest = json_decode($manifestRaw, true);
+        if (!is_array($manifest) || ($manifest['format'] ?? '') !== self::ARCHIVE_VERSION) {
+            throw new RuntimeException('invalid_signature');
+        }
+        $declaredDigest = $manifest['database_sha256'] ?? null;
+        if (is_string($declaredDigest) && $declaredDigest !== '' && !hash_equals($declaredDigest, hash('sha256', $sql))) {
+            throw new RuntimeException('checksum_mismatch');
+        }
+
+        return ['sql' => $sql, 'files_count' => $files, 'database_sha256' => is_string($declaredDigest) ? $declaredDigest : null];
     }
 
     /** @param callable(string):void $write */
@@ -456,7 +614,7 @@ final class BackupService
      * message rather than a generic one (§Q error catalog: "the specific
      * reason ... named in plain language").
      *
-     * @return array{sql: string, schemaVersion: int}
+     * @return array{sql: string, schemaVersion: int, archive: ?array{files_count:int,database_sha256:?string}}
      */
     public function verify(string $filepath): array
     {
@@ -467,6 +625,12 @@ final class BackupService
         $content = file_get_contents($filepath);
         if ($content === false || $content === '') {
             throw new RuntimeException('file_not_found');
+        }
+
+        $archive = null;
+        if (str_starts_with($content, "PK\x03\x04")) {
+            $archive = $this->readArchive($filepath);
+            $content = $archive['sql'];
         }
 
         if (!preg_match('/^-- NIZAM-BACKUP (\S+) schema=(\d+)\r?\n/', $content, $sig)) {
@@ -488,7 +652,13 @@ final class BackupService
             throw new RuntimeException('checksum_mismatch');
         }
 
-        return ['sql' => $sql, 'schemaVersion' => $schemaVersion];
+        return [
+            'sql' => $sql,
+            'schemaVersion' => $schemaVersion,
+            'archive' => $archive === null
+                ? null
+                : ['files_count' => $archive['files_count'], 'database_sha256' => $archive['database_sha256']],
+        ];
     }
 
     /**

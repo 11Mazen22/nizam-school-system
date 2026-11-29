@@ -32,6 +32,11 @@ final class AttendanceDocument extends DocumentType
         return 'attendance.view';
     }
 
+    public function classification(): string
+    {
+        return 'confidential';
+    }
+
 
     public function signatures(): array
     {

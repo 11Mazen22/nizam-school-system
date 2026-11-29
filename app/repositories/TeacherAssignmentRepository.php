@@ -62,6 +62,27 @@ final class TeacherAssignmentRepository
         return $row ?: null;
     }
 
+    /**
+     * One class's active subject/teacher assignments, for the class overview.
+     * Narrower than allForYear(), which is the whole-school directory.
+     */
+    public function forClass(int $classId, int $academicYearId): array
+    {
+        $stmt = Database::connection()->prepare(
+            "SELECT a.id, a.weekly_periods,
+                    s.id AS subject_id, s.code AS subject_code,
+                    s.name_en AS subject_name_en, s.name_ar AS subject_name_ar,
+                    t.id AS teacher_id, t.full_name AS teacher_name
+             FROM teacher_assignments a
+             JOIN subjects s ON s.id = a.subject_id
+             JOIN teachers t ON t.id = a.teacher_id
+             WHERE a.class_id = :class AND a.academic_year_id = :year AND a.status = 'active'
+             ORDER BY s.name_en ASC, t.full_name ASC"
+        );
+        $stmt->execute(['class' => $classId, 'year' => $academicYearId]);
+        return $stmt->fetchAll() ?: [];
+    }
+
     /** @return int[] ids of this teacher's active assignments in one year -- the narrow lookup TeacherService::archive() needs, without allForYear()'s display joins. */
     public function activeIdsForTeacherInYear(int $teacherId, int $academicYearId): array
     {

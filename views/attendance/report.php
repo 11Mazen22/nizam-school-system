@@ -41,12 +41,12 @@ require dirname(__DIR__) . '/layout/start.php';
       </select>
     </div>
     <div>
-      <label class="form-label fw-semibold"><?= e(__('attendance.from')) ?></label>
-      <input type="date" name="from" class="form-control" value="<?= e($from) ?>">
+      <label class="form-label fw-semibold" for="attendance-from"><?= e(__('attendance.from')) ?></label>
+      <input type="date" id="attendance-from" name="from" class="form-control" value="<?= e($from) ?>">
     </div>
     <div>
-      <label class="form-label fw-semibold"><?= e(__('attendance.to')) ?></label>
-      <input type="date" name="to" class="form-control" value="<?= e($to) ?>">
+      <label class="form-label fw-semibold" for="attendance-to"><?= e(__('attendance.to')) ?></label>
+      <input type="date" id="attendance-to" name="to" class="form-control" value="<?= e($to) ?>">
     </div>
     <button type="submit" class="btn btn-primary"><?= icon('filter') ?> <?= e(__('reports.apply_filters')) ?></button>
   </div>

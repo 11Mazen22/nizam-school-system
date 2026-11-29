@@ -53,12 +53,13 @@ $expected = [
     'students', 'student', 'teachers', 'teacher',
     'timetable-class', 'timetable-teacher', 'timetable-master',
     'report', 'attendance', 'finance', 'invoice', 'report-card',
-    'ranking', 'timetable-gaps', 'timetable-covers', 'promotion',
+    'ranking', 'baccalaureate-readiness', 'timetable-gaps', 'timetable-covers', 'calendar', 'promotion',
+    'executive-decision', 'executive-correspondence', 'executive-report',
 ];
 
 check($registry->keys() === $expected, 'Registry exposes exactly the reviewed document types');
 
-$permissions = ['students.view', 'students.promote', 'teachers.view', 'timetable.view', 'reports.view', 'attendance.view', 'finance.view', 'exams.view'];
+$permissions = ['students.view', 'students.promote', 'teachers.view', 'timetable.view', 'reports.view', 'attendance.view', 'finance.view', 'exams.view', 'calendar.view', 'executive.decisions.view', 'executive.correspondence.view', 'executive.reports.view'];
 $badPermission = [];
 $badFormat = [];
 $missingTitles = [];
@@ -88,6 +89,7 @@ check($badFormat === [], 'Every document offers the full platform format set');
 check($missingTitles === [], 'Every document has a title in both languages');
 
 $formatLabels = [];
+$missingFormatIcons = [];
 foreach (\App\Services\Documents\ExportFormat::all() as $formatKey) {
     $meta = \App\Services\Documents\ExportFormat::meta($formatKey);
     if ($meta['label'] === 'document.format.' . $formatKey || $meta['description'] === 'document.format.' . $formatKey . '_desc') {
@@ -96,8 +98,12 @@ foreach (\App\Services\Documents\ExportFormat::all() as $formatKey) {
     if ($meta['extension'] === '' || $meta['mime'] === '') {
         $formatLabels[] = $formatKey . ':meta';
     }
+    if (icon((string) $meta['icon']) === '') {
+        $missingFormatIcons[] = $formatKey . ':' . $meta['icon'];
+    }
 }
 check($formatLabels === [], 'Every export format has a localized label, extension and MIME type');
+check($missingFormatIcons === [], 'Every export format has a visible SVG icon');
 
 // Every view that names a document key must use a registered one, and must
 // render the shared export menu rather than its own print markup.
@@ -144,8 +150,17 @@ check($inlinePrint === [], 'No view prints itself with window.print()');
 
 $appJs = (string) file_get_contents($root . '/public/assets/js/app.js');
 $reportsJs = (string) file_get_contents($root . '/public/assets/js/reports-filter.js');
+$documentJs = (string) file_get_contents($root . '/public/assets/js/document-export.js');
+$viewerJs = (string) file_get_contents($root . '/public/assets/js/document-viewer.js');
+$exportMenu = (string) file_get_contents($root . '/views/partials/export-menu.php');
 check(str_contains($appJs, 'window.print();') === false, 'app.js no longer prints the application page');
 check(str_contains($reportsJs, 'window.print();') === false, 'reports-filter.js no longer prints the application page');
+check(
+    preg_match("/if \(action === 'print'\) \{[\s\S]{0,500}openPreview\(context\)/", $documentJs) === 1,
+    'The primary print action must open review before printing'
+);
+check(str_contains($exportMenu, "__('document.review.action')"), 'The primary print control is labelled as review and print');
+check(str_contains($viewerJs, "behavior: 'auto'"), 'Page buttons keep the visible sheet synchronized with the page counter');
 
 foreach ([
     'public/assets/css/document.css',

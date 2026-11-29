@@ -38,8 +38,8 @@ final class Logger
             '[%s] %s: %s %s%s',
             date('Y-m-d H:i:s'),
             $level,
-            $message,
-            empty($context) ? '' : json_encode($context, JSON_UNESCAPED_UNICODE),
+            self::redactMessage($message),
+            empty($context) ? '' : json_encode(self::redactContext($context), JSON_UNESCAPED_UNICODE),
             PHP_EOL
         );
         // Never let a logging failure itself become a fatal error.
@@ -53,5 +53,49 @@ final class Logger
         // stream, which the platform DOES capture -- harmless extra output
         // on the offline/Windows target, where the file already suffices.
         error_log(trim($line));
+    }
+
+    /** Keys whose value must never reach a log file. */
+    private const SECRET_KEY = '/(pass(?:word|wd)?|pwd|secret|token|api[_-]?key|authorization|cookie|csrf|session[_-]?id)/i';
+
+    /**
+     * Recursively replace secret values with a marker. A structure can be
+     * nested (a service may log a request snapshot), so the walk is deep.
+     *
+     * @param array<mixed> $context
+     * @return array<mixed>
+     */
+    public static function redactContext(array $context): array
+    {
+        $clean = [];
+        foreach ($context as $key => $value) {
+            if (is_string($key) && preg_match(self::SECRET_KEY, $key) === 1) {
+                $clean[$key] = '[redacted]';
+                continue;
+            }
+            if (is_array($value)) {
+                $clean[$key] = self::redactContext($value);
+                continue;
+            }
+            if (is_object($value)) {
+                $clean[$key] = '[object ' . $value::class . ']';
+                continue;
+            }
+            $clean[$key] = is_string($value) ? self::redactMessage($value) : $value;
+        }
+
+        return $clean;
+    }
+
+    /** Remove inline `password=...`, `token: ...` and `Bearer ...` fragments. */
+    public static function redactMessage(string $message): string
+    {
+        $message = preg_replace('/(Bearer)\s+[A-Za-z0-9._~+\/=-]+/i', '$1 [redacted]', $message) ?? $message;
+
+        return preg_replace(
+            '/(pass(?:word|wd)?|pwd|secret|token|api[_-]?key|authorization|csrf)\s*[=:]\s*([^\s,;&"\']+)/i',
+            '$1=[redacted]',
+            $message
+        ) ?? $message;
     }
 }

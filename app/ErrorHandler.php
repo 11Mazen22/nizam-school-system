@@ -25,6 +25,12 @@ final class ErrorHandler
     {
         $ref = self::logAndGetReference($e);
         self::render(500, $ref);
+        // A CLI script (tests, tools) has no browser to read the friendly
+        // page: without a non-zero status a crashed suite looks green. Web
+        // requests return normally so the response can finish.
+        if (PHP_SAPI === 'cli') {
+            exit(1);
+        }
     }
 
     /** Converts a PHP warning/notice into the same logged-and-continue path, per PHP's own error_reporting rules. */
@@ -45,6 +51,9 @@ final class ErrorHandler
             Logger::error('Fatal error', ['ref' => $ref, 'message' => $error['message'], 'file' => $error['file'], 'line' => $error['line']]);
             if (!headers_sent()) {
                 self::render(500, $ref);
+            }
+            if (PHP_SAPI === 'cli') {
+                exit(1);
             }
         }
     }
