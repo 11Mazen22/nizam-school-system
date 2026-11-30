@@ -60,6 +60,13 @@ counts are regenerated from the live tree and database by
 >   absent from the dump and the replay re-stamped every row with the restore
 >   time. `BackupService` now asks `information_schema` for a real generation
 >   expression; the isolated restore is byte-identical again (26/26).
+> - **A successful render was reported as a failure on PHP 8.2.** PHP before
+>   8.3 reports a child's exit code only on the first `proc_get_status()` after
+>   it exits, and `proc_close()` returns -1 once the child is reaped. The first
+>   CI run of this release therefore failed `bulk-scopes` with `document_empty`
+>   although the renderer had printed `ok:true`; PHP 8.3 and Windows were fine.
+>   `ProcessRunner` keeps the observed code and uses it when `proc_close()`
+>   loses it.
 > - **CI now installs a school, not an empty schema:** migrations, reference
 >   seeds, the two operator accounts the setup wizard creates
 >   (`.github/scripts/ci-baseline.php`), then the shipped official roster. The

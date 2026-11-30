@@ -64,10 +64,18 @@ final class ProcessRunner
 
         $deadline = microtime(true) + max(0.1, $timeout);
         $timedOut = false;
+        $observedExitCode = -1;
 
         while (true) {
             $status = proc_get_status($process);
             if (!$status['running']) {
+                // PHP before 8.3 reports a child's exit code only on the first
+                // proc_get_status() call after it exits, and proc_close() then
+                // returns -1 because the child has already been reaped. Windows
+                // caches the handle's code, so the loss only appeared on the
+                // PHP 8.2 Linux CI job: a successful Chromium render printed
+                // its ok:true payload and was still treated as a failure.
+                $observedExitCode = (int) ($status['exitcode'] ?? -1);
                 break;
             }
             if (microtime(true) > $deadline) {
@@ -79,6 +87,9 @@ final class ProcessRunner
         }
 
         $code = proc_close($process);
+        if ($code === -1 && !$timedOut && $observedExitCode >= 0) {
+            $code = $observedExitCode;
+        }
         $stdout = is_file($stdoutPath) ? (string) file_get_contents($stdoutPath) : '';
         $stderr = is_file($stderrPath) ? (string) file_get_contents($stderrPath) : '';
         @unlink($stdoutPath);
