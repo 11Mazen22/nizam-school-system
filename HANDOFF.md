@@ -81,7 +81,13 @@ counts are regenerated from the live tree and database by
 > **118 steps, exit 0, zero failing assertions** (log `C:/Users/mazen/AppData/Local/Temp/opencode/npmtest-mysql84m.log`).
 > **GitHub Actions is green for the first time** — run `46338830827` on `08f09c3`:
 > PHP 8.2 and 8.3 each ran the full 118-step chain, PostgreSQL parity passed,
-> and the production container built from `packaging-online/Dockerfile`.
+> and the production container built from `packaging-online/Dockerfile`. The
+> release commit `d90bf45` is itself green in run `46339568775`, and local
+> `HEAD` equals `origin/master` at that SHA. Re-verified on 2026-11-30: staging
+> deployment `d99ea49f` answers `/healthz` and `/readyz` 200 but still redirects
+> `/login` to `/setup`, so it is deployed and uninstalled; production still runs
+> `bca12f69` (`cf4a53f`). The developer-database chain was re-run on the same
+> tree: exit 0, HTTP 2 183/0/0 (`storage/qa/npm-test-final2.log`).
 >
 > **Staging** was built from this release line: environment `staging`, service
 > `nizam-staging`, startup log shows `Schema contract verified` over the shipped

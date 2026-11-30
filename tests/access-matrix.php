@@ -56,13 +56,13 @@ function renderMatrix(PDO $db): array
     $catalogue = $db->query(
         'SELECT code, name_en, name_ar, module FROM permissions ORDER BY module ASC, code ASC'
     )->fetchAll();
-    $roles = $db->query('SELECT id, code, name_en, name_ar FROM roles ORDER BY id ASC')->fetchAll();
+    $roles = $db->query('SELECT id, code, name_en, name_ar FROM roles ORDER BY code ASC')->fetchAll();
     $grants = $db->query(
         'SELECT r.code AS role_code, p.module, p.code
            FROM role_permissions rp
            JOIN roles r ON r.id = rp.role_id
            JOIN permissions p ON p.id = rp.permission_id
-          ORDER BY r.id ASC, p.module ASC, p.code ASC'
+          ORDER BY r.code ASC, p.module ASC, p.code ASC'
     )->fetchAll();
 
     $byRole = [];
@@ -130,7 +130,7 @@ function renderMatrix(PDO $db): array
 }
 
 $rendered = renderMatrix($db);
-$roles = $db->query('SELECT code, name_en, name_ar FROM roles ORDER BY id ASC')->fetchAll();
+$roles = $db->query('SELECT code, name_en, name_ar FROM roles ORDER BY code ASC')->fetchAll();
 $roleCodes = array_map(static fn (array $row): string => (string) $row['code'], $roles);
 $permissionCount = count($rendered['catalogue']);
 

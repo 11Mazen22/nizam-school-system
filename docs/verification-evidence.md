@@ -1777,3 +1777,35 @@ was attempted on 2026-11-29 and failed (`e43aadca`); it never served traffic.
 Auto-deploy is disabled on the service. `REQ-32.18` therefore stays `BL`: the
 authorization exists, but the external approvals (legal review, staff record
 scope, RPO/RTO, independent audit, roster reconciliation) do not.
+
+### 21.7 Re-verification of the release state (2026-11-30, later pass)
+
+- Local `HEAD`, `origin/master` and the release commit are the same SHA:
+  `d90bf45a889d0dd3da718e8695dbbd3a42d378d5`. The working tree was clean before
+  this pass.
+- GitHub Actions run `46339568775` on that SHA concluded **success** (the run on
+  `08f09c3`, `46338830827`, is also green).
+- Railway staging: deployment `d99ea49f` on service `nizam-staging`, volume
+  `nizam-staging-volume`; `/healthz` → 200 `ok`, `/readyz` → 200 `ready`,
+  `/login` → 302 and `/setup` → 200, i.e. deployed but **not installed**.
+- Railway production: active deployment `bca12f69` (commit `cf4a53f`, image
+  `sha256:1f4d195c…`, created 2026-11-23) still running; `/healthz` → 200,
+  `/readyz` → 200, `/login` → 200 and `/setup` → 302, i.e. installed and live on
+  the previous release. This pass made no production change.
+- Local full chain re-run on the developer MariaDB: see §21.8 for the result.
+
+### 21.8 The developer-database chain after the documentation fix
+
+The first full run of this pass aborted at `tests/access-matrix.php`: its
+substantive checks passed, but the generated role blocks were ordered by
+`roles.id`, so a database whose role ids differ from the generating one emits
+the same grants in a different order. The generator now orders roles by `code`
+in both queries, matching `tests/role-guides.php`; the document was regenerated
+and the suite passes 13/13 on the developer database. Nothing in the
+application changed.
+
+The full chain was then re-run from the start on the same tree: **exit 0, no
+`FAIL` line, no fatal error**, HTTP pipeline **2 183 passed, 0 failed, 0
+skipped**. Log: `storage/qa/npm-test-final2.log` (8 090 lines). The only
+working-tree changes after that run are the two documentation/test files named
+above and this evidence entry; the application code is exactly `d90bf45`.
