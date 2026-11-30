@@ -39,11 +39,18 @@ fi
 # Runtime writes (logs, uploads, backups, sessions and generated config) all
 # live under NIZAM_DATA_PATH. Railway mounts a persistent volume at /data;
 # the directories are also correct when /data is ordinary host storage.
+# storage/tmp/documents is the document renderer's workspace. It has to exist
+# with the web user's ownership before the first PDF/PNG export: the volume
+# root is created by the platform as root, so the application cannot create
+# its own top-level storage subdirectory.
 install -d -m 0750 -o www-data -g www-data \
     "$DATA_PATH/config" \
+    "$DATA_PATH/storage" \
     "$DATA_PATH/storage/logs" \
     "$DATA_PATH/storage/uploads" \
     "$DATA_PATH/storage/sessions" \
+    "$DATA_PATH/storage/tmp" \
+    "$DATA_PATH/storage/tmp/documents" \
     "$DATA_PATH/database/backups"
 
 # Write config.php atomically from either DB_ADMIN_* or DB_* variables.

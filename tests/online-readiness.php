@@ -228,6 +228,11 @@ onlineCheck(str_contains($entrypoint, 'DB_ADMIN_USERNAME'), 'Migration and runti
 onlineCheck(str_contains($entrypoint, 'NIZAM_DATA_PATH'), 'Container uses the persistent data root');
 onlineCheck(!preg_match('/required_vars=.*SUPABASE/', $entrypoint), 'Supabase is optional, not a startup requirement');
 
+onlineCheck(
+    str_contains($entrypoint, '$DATA_PATH/storage/tmp/documents'),
+    'The container pre-creates the document renderer workspace on the volume'
+);
+
 $dockerfile = (string) file_get_contents($root . '/packaging-online/Dockerfile');
 $fromLines = preg_grep('/^FROM /', preg_split('/\R/', $dockerfile) ?: []) ?: [];
 $externalFromLines = array_values(array_filter(
@@ -385,7 +390,7 @@ onlineCheck(
             'disable_functions = exec,passthru,shell_exec,system,proc_open,popen'
         )
         && str_contains(
-            (string) file_get_contents($root . '/app/services/Documents/ChromiumRenderer.php'),
+            (string) file_get_contents($root . '/app/services/documents/ChromiumRenderer.php'),
             'ProcessRunner::run'
         ),
     'Only the trusted seed CLI receives passthru; Apache may spawn just the document renderer'
