@@ -9,10 +9,10 @@ the register does not carry. Refresh with
 
 | Status | Rows | Share |
 |---|---|---|
-| **VC** — verified complete | **251** | 95.8 % |
+| **VC** — verified complete | **252** | 96.2 % |
 | **IU** — implemented, unverified | **0** | 0.0 % |
 | **NS** — not started | **0** | 0.0 % |
-| **BL** — blocked | **11** | 4.2 % |
+| **BL** — blocked | **10** | 3.8 % |
 | **NA** — not applicable | **0** | 0.0 % |
 | **Total requirement rows** | **262** | 100 % |
 
@@ -57,7 +57,7 @@ names the external dependency in the register and in
 | S29 visual acceptance | 3 | 3 | 0 | 0 | 0 |
 | S30 documentation | 2 | 2 | 0 | 0 | 0 |
 | S31 governance | 2 | 2 | 0 | 0 | 0 |
-| S32 final acceptance (45 conditions) | 28 | 26 | 0 | 0 | 2 |
+| S32 final acceptance (45 conditions) | 28 | 27 | 0 | 0 | 1 |
 | Addendum A | 3 | 3 | 0 | 0 | 0 |
 | Addendum B | 3 | 3 | 0 | 0 | 0 |
 | Addendum C | 3 | 3 | 0 | 0 | 0 |
@@ -89,7 +89,7 @@ names the external dependency in the register and in
 Every remaining row is listed here by id, so a claim of completeness can be checked
 against the register rather than against prose.
 
-### Unresolved required rows (8)
+### Unresolved required rows (7)
 
 | Id | Requirement | Status |
 |---|---|---|
@@ -97,7 +97,6 @@ against the register rather than against prose.
 | `REQ-14.7` | No cross-record access | BL |
 | `REQ-18.6` | Egyptian PDP Law 151/2020 and Decree 816/2025 | BL |
 | `REQ-26.1` | Inventory every accessible source | BL |
-| `REQ-32.18` | Online install works | BL |
 | `REQ-32.27` | No unauthorized record access | BL |
 | `REQ-T.3` | Documented RPO/RTO with the school | BL |
 | `REQ-W.1` | Final institutional completeness audit | BL |
@@ -118,5 +117,5 @@ None.
 
 Parse rows matching `^\| (REQ-[A-Za-z0-9.]+) \|`, read the applicability and status
 cells, and group by the id prefix. The totals above are the direct output of that
-parse over 262 rows: 251 VC, 0 IU, 0 NS, 11 BL, 0 NA.
+parse over 262 rows: 252 VC, 0 IU, 0 NS, 10 BL, 0 NA.
 

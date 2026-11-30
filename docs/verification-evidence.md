@@ -1816,3 +1816,73 @@ built locally from `packaging-online/Dockerfile` on the same tree (Docker
 29.9.3): `nizam-release-candidate:d90bf45`, image `5681f7eb633d`, 1.67 GB, exit
 0. The image was built and not started against a database in this pass; the
 container path is the one CI builds and `tests/online-readiness.php` asserts.
+
+## 22. Railway staging installation (2026-11-30)
+
+### 22.1 Deployment identity
+
+- Project `feisty-upliftment` (`d81757ed-050e-4be4-9de1-243ba1726bc7`),
+  environment `staging` (`f5c3721a-bbd2-4669-92a3-96526d6d656d`), service
+  `nizam-staging`, volume `nizam-staging-volume` mounted at `/data`.
+- Active staging deployment: **`88278cb2-37b2-43b8-b236-a0bd726dea99`** (a
+  restart of the image built from the `28a70f3` tree). Earlier staging
+  deployments this pass: `2930723e` (`fd06040` tree), `b5a25b2c` (`527a839`
+  tree), `d99ea49f` (previous release line).
+- Production was not touched and still serves `bca12f69` at `cf4a53f`.
+
+### 22.2 Installation
+
+A controlled synthetic administrator was created through the shipped wizard
+(`/setup/admin`), then the wizard's confirmation page was used to close it
+(`/setup/complete`). The generated password lives only in a 0600 file in the
+account's temp directory; it is not in this repository, any log, or this
+evidence file. The account is `staging.test.admin`, full name
+"Staging Test Administrator (synthetic)", explicitly a test identity.
+
+Evidence recorded by `storage/qa/staging-install.log` (times UTC):
+
+| Check | Result |
+|---|---|
+| `GET /setup` before install | 200, administrator step |
+| `POST /setup/admin` | 302 → `/setup` |
+| `POST /login` (installer) | 302 → `/dashboard` |
+| `GET /setup` (signed-in administrator) | 200, confirmation step |
+| `POST /setup/complete` | 302 → `/dashboard` |
+| `GET /dashboard` (fresh sign-in) | 200, authenticated chrome present |
+| `GET /setup` (anonymous) | 302 → `/login` |
+| `POST /setup/complete` (anonymous) | 302 → `/login` |
+| `GET /activity-log` | 200; `setup.admin_created` and `setup.completed` present |
+| `POST /logout` | 302 → `/login`; `/dashboard` afterwards 302 → `/login` |
+| `GET /healthz`, `/readyz` | 200 before and after a service restart |
+
+After a `railway restart`, `/setup` still redirected to `/login`, `/login`
+returned 200, a fresh sign-in reached `/dashboard` 200, and both audit entries
+were still present. The installation is durable across restarts.
+
+### 22.3 Two defects found by installing
+
+1. **The wizard's confirmation step was unreachable.** Creating the first
+   administrator makes `SetupStatusService::currentStep()` report `DONE`, which
+   made `SetupGateMiddleware` treat the installation as complete and redirect
+   `/setup` to `/login` before the confirmation screen could write
+   `system.setup_completed`. The gate now lets only a signed-in administrator
+   open `/setup` or `POST /setup/complete` after completion; everyone else is
+   redirected. The session starts before the gate so the gate can read the role.
+2. **Restarting the container broke Apache.** A Railway restart reuses the
+   container filesystem, where the previous start had written `Listen 8080`.
+   The entrypoint's `s/^Listen 80/Listen ${PORT}/` matched that prefix and wrote
+   `Listen 808080`, so Apache refused to start and the service returned 502.
+   `ports.conf` and the vhost are now written deterministically on every start,
+   and a non-numeric `PORT` fails before Apache reads it. Both deployments and
+   a restart after the fix were verified.
+
+### 22.4 What this does not claim
+
+- No role acceptance on staging yet: only the installation administrator exists.
+  The 19-role browser/API acceptance matrix remains outstanding.
+- No real school identity or record was created; the only account is the marked
+  synthetic administrator.
+- Email delivery, scheduled jobs and document rendering were not exercised on
+  the Railway runtime in this pass.
+- Production migration, backup/restore and cut-over remain gated by the
+  institutional decisions in `docs/decision-package.md`.

@@ -5,9 +5,7 @@ counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
 
 > **Release pass (2026-11-30) — the shipped install, then staging.** This box
-> supersedes the 2026-11-29 boxes below for release status. Register **251 VC /
-> 0 IU / 11 BL / 0 NS over 262 rows**; the eleven blockers are unchanged and all
-> external.
+> supersedes the 2026-11-29 boxes below for release status. Register **252 VC / 0 IU / 10 BL / 0 NS over 262 rows**; `REQ-32.18` moved to VC when staging was installed, and the ten remaining blockers are all external.
 >
 > **What this pass fixed — every one found on a clean MySQL 8.4.13 install, not
 > on the developer database:**
@@ -84,11 +82,21 @@ counts are regenerated from the live tree and database by
 > and the production container built from `packaging-online/Dockerfile`. The
 > release commit `d90bf45` is itself green in run `46339568775`; the follow-up
 > documentation/test commit `f94bb7b` is green in run `46355073287`, and local
-> `HEAD` equals `origin/master` at that SHA. Re-verified on 2026-11-30: staging
-> deployment `d99ea49f` answers `/healthz` and `/readyz` 200 but still redirects
-> `/login` to `/setup`, so it is deployed and uninstalled; production still runs
-> `bca12f69` (`cf4a53f`). The developer-database chain was re-run on the same
-> tree: exit 0, HTTP 2 183/0/0 (`storage/qa/npm-test-final2.log`).
+> `HEAD` equals `origin/master` at that SHA. The developer-database chain was
+> re-run on the same tree: exit 0, HTTP 2 183/0/0
+> (`storage/qa/npm-test-final2.log`).
+>
+> **Staging is now installed (2026-11-30).** Deployment `88278cb2` (restart of
+> the `28a70f3` build) serves a completed installation: one synthetic named
+> administrator, `system.setup_completed` written, `setup.admin_created` and
+> `setup.completed` in `/activity-log`, `/setup` → `/login` for anonymous and
+> for the installer, `/login` 200 and a fresh sign-in reaches `/dashboard` 200,
+> and all of that survives a service restart. Installing found and fixed two
+> real defects: the gate made the wizard's confirmation step unreachable, and a
+> container restart rewrote `Listen 8080` as `Listen 808080`, which returned
+> 502 until the entrypoint wrote both port files deterministically. Role
+> acceptance on staging has **not** been performed (only the installer account
+> exists), and production still runs `bca12f69` (`cf4a53f`).
 >
 > **Staging** was built from this release line: environment `staging`, service
 > `nizam-staging`, startup log shows `Schema contract verified` over the shipped
@@ -220,7 +228,7 @@ to resume from the first command in §4 without reading the conversation.
 > **Historical record.** Items 1–5 below describe the earlier reconstruction pass
 > and are kept as an audit trail; their figures (register roll-up, HTTP count,
 > migration totals) were true at that moment. The **current** measured state is:
-> register **251 VC / 0 IU / 11 BL / 0 NS over 262 rows**, HTTP suite **2 181
+> register **252 VC / 0 IU / 10 BL / 0 NS over 262 rows**, HTTP suite **2 181
 > passed, 0 failed, 0 skipped**, 665 registered routes and the canonical
 > inventory in `docs/developer_guide.md` (133 permissions, 188 base tables,
 > 96 controllers, 89 repositories). `tests/docs-consistency.php` and
