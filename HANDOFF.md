@@ -82,7 +82,8 @@ counts are regenerated from the live tree and database by
 > **GitHub Actions is green for the first time** — run `46338830827` on `08f09c3`:
 > PHP 8.2 and 8.3 each ran the full 118-step chain, PostgreSQL parity passed,
 > and the production container built from `packaging-online/Dockerfile`. The
-> release commit `d90bf45` is itself green in run `46339568775`, and local
+> release commit `d90bf45` is itself green in run `46339568775`; the follow-up
+> documentation/test commit `f94bb7b` is green in run `46355073287`, and local
 > `HEAD` equals `origin/master` at that SHA. Re-verified on 2026-11-30: staging
 > deployment `d99ea49f` answers `/healthz` and `/readyz` 200 but still redirects
 > `/login` to `/setup`, so it is deployed and uninstalled; production still runs

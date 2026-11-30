@@ -1809,3 +1809,10 @@ The full chain was then re-run from the start on the same tree: **exit 0, no
 skipped**. Log: `storage/qa/npm-test-final2.log` (8 090 lines). The only
 working-tree changes after that run are the two documentation/test files named
 above and this evidence entry; the application code is exactly `d90bf45`.
+
+That change was committed as `f94bb7b` and pushed to `master`; CI run
+`46355073287` on that commit concluded **success**. The production image was
+built locally from `packaging-online/Dockerfile` on the same tree (Docker
+29.9.3): `nizam-release-candidate:d90bf45`, image `5681f7eb633d`, 1.67 GB, exit
+0. The image was built and not started against a database in this pass; the
+container path is the one CI builds and `tests/online-readiness.php` asserts.
