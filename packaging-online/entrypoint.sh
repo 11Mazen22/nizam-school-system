@@ -134,11 +134,17 @@ fi
 # before Railway can promote it and send staff into a 500 page.
 php /var/www/html/bin/production-smoke.php
 
-# Railway/Render route to the injected PORT. The image itself starts from a
-# clean template on every deploy, so @@PORT@@ is present exactly once here.
+# Railway/Render route to the injected PORT. Both files are written to a
+# known state on every start rather than patched: a Railway *restart* reuses
+# the container filesystem, so a previous run's "Listen 8080" was matched by
+# the old `s/^Listen 80/.../` prefix rule and became "Listen 808080" -- an
+# invalid port that made Apache refuse to start. Rewriting is idempotent.
 PORT="${PORT:-80}"
-sed -i "s/@@PORT@@/${PORT}/" /etc/apache2/sites-available/000-default.conf
-sed -i "s/^Listen 80/Listen ${PORT}/" /etc/apache2/ports.conf
+case "$PORT" in
+    ''|*[!0-9]*) echo "FATAL: PORT is not a number: '$PORT'" >&2; exit 1 ;;
+esac
+sed -i -E "s#<VirtualHost \*:[^>]*>#<VirtualHost *:${PORT}>#" /etc/apache2/sites-available/000-default.conf
+printf 'Listen %s\n' "$PORT" > /etc/apache2/ports.conf
 
 # mod_php is not thread-safe and requires mpm_prefork. Enforce this against
 # the live container filesystem immediately before Apache starts; doing it in
