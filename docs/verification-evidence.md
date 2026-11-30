@@ -1754,6 +1754,12 @@ migrations, the reference seeds, the two CI baseline accounts and the official
 2026/2027 roster. **118 steps, exit 0, zero failing assertions.** Log:
 `C:/Users/mazen/AppData/Local/Temp/opencode/npmtest-mysql84m.log`.
 
+GitHub Actions run `46338830827` on the release commit `08f09c3` is the first
+green CI on `master`: the PHP 8.2 and PHP 8.3 jobs each ran the same 118-step
+chain against their own MySQL 8.4 service, the PostgreSQL parity and
+official-seed jobs passed, and the production container built from
+`packaging-online/Dockerfile`.
+
 ### 21.5 Staging
 
 Staging is a separate Railway environment (`staging`) with its own PostgreSQL

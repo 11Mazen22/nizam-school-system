@@ -79,6 +79,9 @@ counts are regenerated from the live tree and database by
 > `online-readiness` 551/551; PostgreSQL fresh install and upgrade 60/60 over a
 > 115-entry manifest. The full `npm test` chain on the clean 8.4 database:
 > **118 steps, exit 0, zero failing assertions** (log `C:/Users/mazen/AppData/Local/Temp/opencode/npmtest-mysql84m.log`).
+> **GitHub Actions is green for the first time** — run `46338830827` on `08f09c3`:
+> PHP 8.2 and 8.3 each ran the full 118-step chain, PostgreSQL parity passed,
+> and the production container built from `packaging-online/Dockerfile`.
 >
 > **Staging** was built from this release line: environment `staging`, service
 > `nizam-staging`, startup log shows `Schema contract verified` over the shipped
