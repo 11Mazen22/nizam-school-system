@@ -1,0 +1,68 @@
+name: Staging scheduled jobs
+
+permissions:
+  contents: read
+
+# Staging-only scheduler. The production schedules in this repository use the
+# shared NIZAM_URL / NIZAM_SCHEDULED_TOKEN secrets and must keep pointing at
+# production; this workflow deliberately uses its own STAGING_URL variable and
+# STAGING_TOKEN secret so staging acceptance can never redirect production's
+# backups, birthday scan, year reminder or cleanup.
+#
+# Repository configuration (Settings -> Secrets and variables -> Actions):
+#   variable NIZAM_STAGING_URL            https://<staging-origin> (no slash)
+#   secret   NIZAM_STAGING_SCHEDULED_TOKEN  must equal the staging service's
+#                                           SCHEDULED_BACKUP_TOKEN
+#
+# Schedule times are deliberately offset from the production workflows so the
+# two never share a runner minute and their logs are easy to tell apart.
+on:
+  schedule:
+    - cron: '15 2 * * *' # staging backup, 02:15 UTC daily
+    - cron: '15 8 * * *' # staging birthday scan, 08:15 UTC daily
+    - cron: '15 9 * * *' # staging year reminder, 09:15 UTC daily
+    - cron: '15 3 * * 0' # staging cleanup, 03:15 UTC every Sunday
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Which staging job to run now
+        required: true
+        type: choice
+        options: [backup, birthdays, year-reminder, cleanup]
+
+concurrency:
+  group: nizam-staging-scheduled
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the staging endpoint
+        env:
+          STAGING_URL: ${{ vars.NIZAM_STAGING_URL }}
+          STAGING_TOKEN: ${{ secrets.NIZAM_STAGING_SCHEDULED_TOKEN }}
+          SCHEDULE: ${{ github.event.schedule }}
+          DISPATCH_JOB: ${{ inputs.job }}
+        run: |
+          set -euo pipefail
+          test -n "$STAGING_URL" && test -n "$STAGING_TOKEN"
+          case "${DISPATCH_JOB:-$SCHEDULE}" in
+            "15 2 * * *"|backup)         endpoint="/backups/scheduled" ;;
+            "15 8 * * *"|birthdays)      endpoint="/scheduled/birthdays" ;;
+            "15 9 * * *"|year-reminder)  endpoint="/scheduled/year-rollover" ;;
+            "15 3 * * 0"|cleanup)        endpoint="/scheduled/cleanup" ;;
+            *) echo "::error::Unrecognised schedule '$SCHEDULE'"; exit 1 ;;
+          esac
+          echo "Calling staging ${endpoint}"
+          status=$(curl --silent --show-error \
+            --connect-timeout 15 --max-time 180 -o /tmp/response.txt -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer $STAGING_TOKEN" \
+            "${STAGING_URL%/}${endpoint}")
+          echo "HTTP status: $status"
+          cat /tmp/response.txt
+          if [ "$status" != "200" ]; then
+            echo "::error::Staging scheduled job failed (HTTP $status)"
+            exit 1
+          fi
