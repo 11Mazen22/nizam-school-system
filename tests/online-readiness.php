@@ -235,8 +235,8 @@ $externalFromLines = array_values(array_filter(
     static fn (string $line): bool => preg_match('/^FROM (?:php-base|composer-bin)(?:\s|$)/', $line) !== 1
 ));
 onlineCheck(
-    count($externalFromLines) === 2
-        && count(array_filter($externalFromLines, static fn (string $line): bool => str_contains($line, '@sha256:'))) === 2,
+    count($externalFromLines) === 3
+        && count(array_filter($externalFromLines, static fn (string $line): bool => str_contains($line, '@sha256:'))) === 3,
     'Every external container base is digest-pinned'
 );
 onlineCheck(str_contains($dockerfile, 'composer install'), 'Online vendor tree is rebuilt from composer.lock');
@@ -378,9 +378,17 @@ onlineCheck(
     str_contains($entrypoint, "disable_functions=exec,shell_exec,system,proc_open,popen")
         && str_contains(
             (string) file_get_contents($root . '/packaging-online/php-production.ini'),
+            'disable_functions = exec,passthru,shell_exec,system,popen'
+        )
+        && !str_contains(
+            (string) file_get_contents($root . '/packaging-online/php-production.ini'),
             'disable_functions = exec,passthru,shell_exec,system,proc_open,popen'
+        )
+        && str_contains(
+            (string) file_get_contents($root . '/app/services/Documents/ChromiumRenderer.php'),
+            'ProcessRunner::run'
         ),
-    'Only the trusted seed CLI receives passthru; Apache keeps process spawning disabled'
+    'Only the trusted seed CLI receives passthru; Apache may spawn just the document renderer'
 );
 onlineCheck(
     strpos($entrypoint, 'bin/seed-official-data.php') !== false
