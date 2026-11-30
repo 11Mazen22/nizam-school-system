@@ -208,6 +208,22 @@ try {
     $gradeId = (int) $pdo->query('SELECT id FROM grades ORDER BY sort_order LIMIT 1')->fetchColumn();
     check($yearId > 0 && $gradeId > 0, 'Seeds provide an active year and a grade');
 
+    // The calendar and student-affairs screens used MySQL-only date and
+    // ordering syntax (DATE(), TIME(), FIELD()) and answered 500 on
+    // PostgreSQL. This keeps the exact calls those screens make in the gate.
+    try {
+        $meetings = (new App\Repositories\CalendarRepository())->executiveMeetings('2026-01-01', '2026-12-31');
+        $interventions = (new App\Repositories\InterventionRepository())->allForYear($yearId);
+        $forStudent = (new App\Repositories\InterventionRepository())->forStudent(0, $yearId);
+        check(
+            is_array($meetings) && is_array($interventions) && is_array($forStudent),
+            'The calendar and student-affairs queries run on PostgreSQL'
+        );
+    } catch (Throwable $e) {
+        check(false, 'The calendar and student-affairs queries run on PostgreSQL');
+        fwrite(STDOUT, '        ' . $e->getMessage() . "\n");
+    }
+
     // PostgreSQL mirrors the MySQL SMALLINT flags, not booleans.
     $pdo->prepare('INSERT INTO classes (grade_id, academic_year_id, name, capacity, is_active) VALUES (?, ?, ?, 30, 1) RETURNING id')
         ->execute([$gradeId, $yearId, 'PG1']);

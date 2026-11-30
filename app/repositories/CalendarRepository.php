@@ -174,10 +174,10 @@ final class CalendarRepository
     public function executiveMeetings(string $from, string $to): array
     {
         $stmt = Database::connection()->prepare(
-            "SELECT id, title, DATE(scheduled_at) AS on_date, TIME(scheduled_at) AS at_time,
+            "SELECT id, title, CAST(scheduled_at AS DATE) AS on_date, CAST(scheduled_at AS TIME) AS at_time,
                     location, status
              FROM executive_meetings
-             WHERE DATE(scheduled_at) BETWEEN :from AND :to
+             WHERE CAST(scheduled_at AS DATE) BETWEEN :from AND :to
              ORDER BY scheduled_at ASC"
         );
         $stmt->execute(['from' => $from, 'to' => $to]);

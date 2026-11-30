@@ -45,7 +45,8 @@ final class InterventionRepository
             $sql .= ' AND p.class_id = :class';
             $params['class'] = $classId;
         }
-        $sql .= " ORDER BY FIELD(p.status, 'open', 'monitoring', 'achieved', 'closed'),
+        $sql .= " ORDER BY CASE p.status WHEN 'open' THEN 1 WHEN 'monitoring' THEN 2
+                               WHEN 'achieved' THEN 3 WHEN 'closed' THEN 4 ELSE 5 END,
                            p.review_on IS NULL, p.review_on ASC, p.id DESC
                   LIMIT 300";
 
@@ -60,7 +61,8 @@ final class InterventionRepository
     {
         $stmt = Database::connection()->prepare(
             self::SELECT . ' WHERE p.student_id = :student AND p.academic_year_id = :year
-             ORDER BY FIELD(p.status, \'open\', \'monitoring\', \'achieved\', \'closed\'), p.id DESC'
+             ORDER BY CASE p.status WHEN \'open\' THEN 1 WHEN \'monitoring\' THEN 2
+                           WHEN \'achieved\' THEN 3 WHEN \'closed\' THEN 4 ELSE 5 END, p.id DESC'
         );
         $stmt->execute(['student' => $studentId, 'year' => $yearId]);
 
