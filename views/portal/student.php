@@ -351,6 +351,7 @@ require dirname(__DIR__) . '/layout/start.php';
     $detail = $academicLife;
     $readinessShowIdentity = true;
     $readinessShowStaffNotes = false;
+    $readinessShowStaffLinks = false;
     require dirname(__DIR__) . '/partials/readiness-detail.php';
     ?>
   <?php endif; ?>

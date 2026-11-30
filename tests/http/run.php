@@ -2205,6 +2205,17 @@ try {
     same(200, $familyOn['status'], 'The family portal still renders with the policy on');
     ok(str_contains($familyOn['body'], 'family-readiness-title'), 'Switching the policy on shows the Baccalaureate explanation to the guardian');
     ok(str_contains($familyOn['body'], 'HTTP Family Baccalaureate'), 'The visible explanation belongs to the guardian\'s own child');
+    ok(!str_contains($familyOn['body'], '/students/' . $bacFamilyStudentId . '/exceptions'), 'The guardian view renders no staff-only learner link');
+
+    // The same partial is used by staff screens, where the Article 10 link is
+    // legitimate. A staff-capable account opening the family portal must still
+    // see the guardian projection: permission alone must not leak a staff link
+    // into a family screen.
+    $familyAsAdmin = $admin->get('/portal/family?guardian_id=' . $feeGuardianId . '&student_id=' . $bacFamilyStudentId);
+    same(200, $familyAsAdmin['status'], 'A staff viewer can open the family portal');
+    ok(str_contains($familyAsAdmin['body'], 'family-readiness-title'), 'The staff viewer sees the readiness section under the same policy');
+    ok(!str_contains($familyAsAdmin['body'], '/students/' . $bacFamilyStudentId . '/exceptions'), 'The family portal withholds the staff-only Article 10 link even from a permitted viewer');
+    ok(!str_contains($familyAsAdmin['body'], 'Evidence sources'), 'The family portal withholds the staff evidence block');
 
     $pdo->exec("DELETE FROM settings WHERE setting_key = 'academic.guardian_readiness_visible'");
     if ($readinessBefore !== null && $readinessBefore !== '') {

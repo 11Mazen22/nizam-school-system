@@ -11,10 +11,12 @@
  * @var array<string,mixed> $student
  * @var bool|null $readinessShowIdentity      show the class/grade identity card
  * @var bool|null $readinessShowStaffNotes    show the "notes for staff" block
+ * @var bool|null $readinessShowStaffLinks    show links into staff-only screens
  */
 $locale = currentLocale();
 $showIdentity = $readinessShowIdentity ?? true;
 $showStaffNotes = $readinessShowStaffNotes ?? true;
+$showStaffLinks = $readinessShowStaffLinks ?? true;
 
 $componentKeys = (array) ($detail['component_keys'] ?? []);
 $eligibility = (string) $detail['eligibility'];
@@ -296,7 +298,7 @@ $statusLabel = __(match ($eligibility) {
     <?php if (!empty($article10['unsupported_excused'])): ?>
       <p class="small text-warning-emphasis mb-2"><?= e(__('article10.unsupported_excused')) ?></p>
     <?php endif; ?>
-        <?php if (hasPermission('students.view')): ?>
+    <?php if ($showStaffLinks && hasPermission('students.view')): ?>
       <a href="/students/<?= (int) $detail['student_id'] ?>/exceptions" class="btn btn-sm btn-outline-secondary">
         <?= e(__('article10.cases')) ?>
       </a>
