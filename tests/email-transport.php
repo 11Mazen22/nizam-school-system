@@ -139,6 +139,22 @@ $broken = new EmailService();
 $result = $broken->send('nobody@example.test', 'should fail', 'body', false);
 check($result === false, 'An unreachable SMTP server returns false instead of throwing');
 
+// With no transport configured at all, the delivery test must be honest: the
+// best-effort send() treats "disabled" as a no-op success, but the scheduler's
+// test endpoint reports what a person would be told.
+putenv('SMTP_HOST');
+putenv('SMTP_PORT');
+putenv('SMTP_ENCRYPTION');
+putenv('SMTP_USER');
+putenv('SMTP_PASSWORD');
+putenv('MAIL_FROM_ADDRESS=noreply@school.local');
+$disabled = new EmailService();
+check($disabled->isEnabled() === false, 'No configured transport reports email disabled');
+check(
+    (new App\Services\NotificationService())->sendTestNotification('probe@example.test') === false,
+    'The delivery test reports failure when email is disabled'
+);
+
 @unlink($capture);
 
 fwrite(STDOUT, "\n" . str_repeat('=', 60) . "\n");

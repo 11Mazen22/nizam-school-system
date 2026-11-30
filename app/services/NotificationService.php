@@ -126,6 +126,12 @@ final class NotificationService
      */
     public function sendTestNotification(string $email): bool
     {
+        // send() returns true when email is disabled (best-effort no-op);
+        // a delivery test must never report that as a delivered email.
+        if (!$this->email->isEnabled()) {
+            return false;
+        }
+
         return $this->email->send(
             $email,
             'Hadaba Al-Ahram Language School — Email Test',
