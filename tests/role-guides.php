@@ -77,7 +77,7 @@ function navDestinations(): array
 fwrite(STDOUT, "Role guidance (REQ-Q.1)\n");
 fwrite(STDOUT, str_repeat('=', 70) . "\n");
 
-$roleRows = $pdo->query('SELECT id, code, name_en, name_ar FROM roles ORDER BY id')->fetchAll() ?: [];
+$roleRows = $pdo->query('SELECT id, code, name_en, name_ar FROM roles ORDER BY code')->fetchAll() ?: [];
 check($roleRows !== [], 'The roles were read from the database');
 
 $grid = [];
@@ -85,7 +85,8 @@ foreach ($pdo->query(
     'SELECT r.code AS role_code, p.code AS permission_code
        FROM role_permissions rp
        JOIN roles r ON r.id = rp.role_id
-       JOIN permissions p ON p.id = rp.permission_id'
+       JOIN permissions p ON p.id = rp.permission_id
+      ORDER BY r.code, p.code'
 ) as $row) {
     $grid[(string) $row['role_code']][(string) $row['permission_code']] = true;
 }

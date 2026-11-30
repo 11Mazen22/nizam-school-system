@@ -338,7 +338,7 @@ centerCheck(
 // ---------------------------------------------------------------------------
 centerSection('The engine on the real, fully migrated schema');
 
-$appConfig = require $root . '/config/config.php';
+$appConfig = require dataPath() . '/config/config.php';
 if (($appConfig['driver'] ?? 'mysql') === 'pgsql') {
     fwrite(STDERR, "BLOCKED: this integration leg uses the offline MySQL track.\n");
     exit(2);

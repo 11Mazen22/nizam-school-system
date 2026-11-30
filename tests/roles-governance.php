@@ -167,6 +167,8 @@ try {
         $roles->permissions(),
         static fn (array $permission): bool => !in_array((string) $permission['code'], $learnerOnly, true)
     ));
+    $administrableIds = array_map(static fn (array $permission): int => (int) $permission['id'], $administrableCodes);
+    sort($administrableIds);
     check(
         count($adminBefore) === count($administrableCodes),
         'Administrator starts with every non-learner permission'
@@ -174,13 +176,14 @@ try {
 
     $service->update($adminId, (string) $admin['name_en'], (string) $admin['name_ar'], [$firstThree[0]]);
     $adminAfter = $roles->permissionIds($adminId);
-    check(count($adminAfter) === count($allPermissionIds), 'Administrator keeps every permission even after a narrowed submission');
-    check($adminAfter === $allPermissionIds, 'Administrator permission set is byte-for-byte the catalogue');
+    check(count($adminAfter) === count($administrableIds), 'Administrator keeps every non-learner permission after a narrowed submission');
+    check($adminAfter === $administrableIds, 'Administrator permission set is byte-for-byte the non-learner catalogue');
+    check(!in_array($learnerOnly[0], $codesOf($adminAfter), true), 'A role edit never hands reflections.write back to the administrator');
 
     // An admin rename is still allowed; only its authority is locked.
     $service->update($adminId, 'System Administrator', 'مسؤول النظام', []);
     check((string) $roles->find($adminId)['name_en'] === 'System Administrator', 'Administrator identity can still be renamed');
-    check(count($roles->permissionIds($adminId)) === count($allPermissionIds), 'Renaming does not disturb the administrator catalogue');
+    check(count($roles->permissionIds($adminId)) === count($administrableIds), 'Renaming does not disturb the administrator catalogue');
 
     // --- Permission module grouping is fully translated ---------------------
     $modules = [];

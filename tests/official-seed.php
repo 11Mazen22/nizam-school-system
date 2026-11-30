@@ -97,7 +97,7 @@ if ($driver === 'pgsql') {
         'charset' => 'utf8mb4',
     ];
 } else {
-    $sourceConfig = require $root . '/config/config.php';
+    $sourceConfig = require dataPath() . '/config/config.php';
     if ((string) ($sourceConfig['driver'] ?? 'mysql') !== 'mysql') {
         fwrite(STDERR, "BLOCKED: set NIZAM_PG_PORT to run against PostgreSQL, or keep the MySQL config.\n");
         exit(2);

@@ -32,6 +32,10 @@ document's route and HTTP figures were unreproducible — re-running the checks
 showed **391 handlers and 1 524 HTTP assertions do reproduce**, and that claim
 has been withdrawn here rather than left standing.
 
+That snapshot is kept as written. The inventory below it was re-measured on
+2026-11-30 against both the developer database and a clean MySQL 8.4.13 install;
+the two agree on every row.
+
 | Fact | Value | How measured |
 |---|---|---|
 | PHP | 8.2.12 | `php -r 'echo PHP_VERSION;'` |
@@ -47,6 +51,18 @@ has been withdrawn here rather than left standing.
 | Translation keys | 3 666 top-level literals per locale (nested-array literals excluded) | extraction regex; `tests/i18n-parity.php` 5/5 asserts 1:1 parity |
 | HTTP assertions | 1 524 passed, 0 failed | `tests/http/run.php` (reproduced twice) |
 | Working tree | 220 changed paths at checkpoint (70 M, 2 D, 148 ??); 224 after the five state documents | `git status --porcelain` |
+
+**Current inventory (measured 2026-11-30, developer MariaDB and clean MySQL 8.4.13).**
+
+| Fact | Value | How measured |
+|---|---|---|
+| MySQL migration files | **109** (001–113; intentional gaps 037–040, 060, 061) | `glob('database/migrations/*.sql')` |
+| Migrations applied | 109, 0 pending, 0 failed | `migrations` table vs file diff |
+| PostgreSQL migration files | **115** (001–113; intentional gaps 037–040) | `database/migrations-pg` + `manifest.json` |
+| Tables | 188 base tables | `information_schema.tables` on both databases |
+| Permissions | 133 | `permissions` row count |
+| Roles | 19 templates | `roles` row count |
+| Server versions | MariaDB 10.4.32 (developer); MySQL 8.4.13 (clean install) | `PDO::ATTR_SERVER_VERSION` |
 
 ---
 
@@ -429,7 +445,7 @@ has been withdrawn here rather than left standing.
 | ID | Requirement | Acceptance criterion | App. | Status | Evidence |
 |---|---|---|---|---|---|
 | REQ-A.1 | Institutional map and process inventory | Every process traced to a capability or NA | REQUIRED | VC | **Measured:** `docs/institutional-map.md` is generated from the live tree and database by `tests/institutional-map.php` (**18/18**) and checked for drift on every run. It inventories 89 capabilities and 624 processes with the owning controller, the governing permission (or authentication), and the module gate; it lists the 24 routes that are not school processes with the reason each is open, and the test proves any other route must be guarded — a new unguarded route fails the build. Every process resolves to a real controller method, every named permission exists in the catalogue, and every module gate names an installed module (this check found and removed three inert gates for guardians, timetable and calendar). Every non-abstract controller is reachable; the only unrouted file is the abstract `ExecutiveBaseController`. |
-| REQ-A.2 | Stakeholder roles and access matrix | Per-role data, actions, restrictions | REQUIRED | VC | **Measured:** `docs/access-matrix.md` is generated from the live `roles`, `permissions` and `role_permissions` tables: 19 roles, 127 permissions across 39 modules, every permission with its bilingual label, and every role's held codes grouped by module. `tests/access-matrix.php` **13/13** regenerates the block and compares it byte for byte with the document, then asserts the governance rules the tables cannot express: the administrator holds 126 of 127 and the single exception is learner-only `reflections.write`; that permission is held by the learner role alone; the learner role holds exactly `announcements.view`, `portal.student`, `reflections.write`; the guardian role holds exactly `announcements.view`, `portal.family` and cannot open a learner workspace. Portal restrictions that are not permissions (verified, non-revoked guardian link; own record only; no identity from the query string) are stated in the document and proven by `guardian-verification` 45/45 and the HTTP portal scoping assertions. |
+| REQ-A.2 | Stakeholder roles and access matrix | Per-role data, actions, restrictions | REQUIRED | VC | **Measured (30 Nov 2026):** `docs/access-matrix.md` is generated from the live `roles`, `permissions` and `role_permissions` tables: 19 roles, 133 permissions across 40 modules, every permission with its bilingual label, and every role's held codes grouped by module. `tests/access-matrix.php` **13/13** regenerates the block and compares it byte for byte with the document, then asserts the governance rules the tables cannot express: the administrator holds 132 of 133 and the single exception is learner-only `reflections.write`; that permission is held by the learner role alone; the learner role holds exactly `announcements.view`, `portal.student`, `reflections.write`; the guardian role holds exactly `announcements.view`, `portal.family` and cannot open a learner workspace. Portal restrictions that are not permissions (verified, non-revoked guardian link; own record only; no identity from the query string) are stated in the document and proven by `guardian-verification` 45/45 and the HTTP portal scoping assertions. |
 | REQ-A.3 | Daily→annual operating calendar | Recurring processes configurable | REQUIRED | VC | **Measured:** the operating pattern is configuration, not a constant. Migration 102 (and its PG twin) adds `operating_weekdays` (per year, per ISO weekday, operating or not) and `calendar_routines` (weekly recurring processes with bilingual titles, type and audience). `OperatingCalendarService` reports the documented default school week (Saturday–Thursday) for a year nobody has configured and labels it as a default; saving the week is one transaction, refuses a week with no operating day, and re-saving does not duplicate rows. A routine needs both titles, a real weekday, a weekday the school actually operates, and a known type/audience; it is deactivated, never deleted. `summary()` counts calendar days, operating days, whole-school closure days and teaching days from the year window and the real `calendar_events` (class-level entries are not whole-school closures); `occurrences()` expands active routines only over operating days, skipping holidays and closures. The main calendar gained `routine` as its own filterable source and points each occurrence at `/calendar/operating`, which renders the school week, the annual figures and the routine list. `tests/operating-calendar.php` **47/47** proves the default, the configuration, the hand-checked 14-day window (12 operating, 2 closure → 10 teaching days), the refusal rules, the expansion dates, the holiday skip, and deactivate/reactivate history. `tests/calendar.php` **60/60** still passes. |
 | REQ-B.1 | Account lifecycle incl. suspension and offboarding | States + audit | REQUIRED | VC | Migration 075 `offboarding_cases` (open → completed/cancelled) + `offboarding_tasks`; `/offboarding` and `/offboarding/{id}` enforce a reasoned case, a checklist whose human items must be ticked, and completion that actually revokes: account disabled, `session_epoch` raised, MFA cleared, password change forced. Cancellation is reasoned and never reactivates. `tests/access-governance.php` 56/56; HTTP pipeline proves the flow persists and audits |
 | REQ-B.2 | Access reviews (stale/conflicting/excess privilege) | Review output + corrective actions | REQUIRED | VC | Migration 075 `access_reviews` + `access_review_decisions`; `/access-reviews` snapshots every in-scope account's role, permission count, last sign-in, MFA state and never-signed-in flag, requires a named decision (keep/reduce/suspend/offboard) with a reason, refuses completion while any account is undecided, and opens offboarding for every `offboard` decision. No invented inactivity threshold. `tests/access-governance.php` 56/56 |

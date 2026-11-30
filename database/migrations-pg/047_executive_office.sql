@@ -49,8 +49,14 @@ CREATE TRIGGER trg_executive_departments_updated_at
 
 CREATE TABLE executive_memberships (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id       INTEGER NULL REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
-  teacher_id    INTEGER NULL REFERENCES teachers(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+  -- No ON DELETE / ON UPDATE clause on the two identity keys: the identity
+  -- CHECK below is what stops a membership that names neither a login nor a
+  -- staff record, and MySQL refuses CHECK constraints on columns that carry a
+  -- referential action. Omitting the clauses keeps the engines' defaults
+  -- (delete RESTRICT, update NO ACTION), which is the same rejection an
+  -- explicit RESTRICT gave.
+  user_id       INTEGER NULL REFERENCES users(id),
+  teacher_id    INTEGER NULL REFERENCES teachers(id),
   position_id   INTEGER NOT NULL REFERENCES executive_positions(id) ON DELETE RESTRICT ON UPDATE CASCADE,
   department_id INTEGER NULL REFERENCES executive_departments(id) ON DELETE SET NULL ON UPDATE CASCADE,
   starts_on     DATE    NOT NULL,

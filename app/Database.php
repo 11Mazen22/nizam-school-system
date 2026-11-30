@@ -62,6 +62,23 @@ final class Database
                 // never had this constraint.
                 PDO::ATTR_EMULATE_PREPARES => true,
             ]);
+            // The application's clock and the database's clock must agree.
+            // Every date in this schema is a local school date written without
+            // an offset (see app/bootstrap.php), and NOW()/CURRENT_DATE stamp
+            // rows and age queues. A managed PostgreSQL instance defaults its
+            // session to UTC while the school works in Africa/Cairo, so between
+            // 22:00 and 00:00 UTC a row written "now" carried yesterday's date:
+            // an application moved ten minutes ago reported a full day of
+            // waiting. Align the session with the timezone the application
+            // already uses.
+            try {
+                self::$connection->exec(
+                    'SET TIME ZONE ' . self::$connection->quote(date_default_timezone_get())
+                );
+            } catch (\Throwable) {
+                // A server with an unusual timezone catalogue keeps running;
+                // the application clock is still correct for display.
+            }
             // Postgres has no equivalent of MySQL's non-strict sql_mode
             // coercion (§S-9) to guard against -- type/constraint violations
             // are rejected by default, not silently coerced.
@@ -84,8 +101,16 @@ final class Database
             // invalid ENUM value is only silently coerced under non-strict
             // sql_mode. Force a strict mode on every application connection so
             // that guarantee holds regardless of the server's own my.ini default.
-            PDO::MYSQL_ATTR_INIT_COMMAND =>
-                "SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION'",
+            //
+            // time_zone is set for the same reason as the PostgreSQL branch:
+            // dates are stored as local school dates without an offset, so
+            // NOW()/CURRENT_DATE must be read on the school's clock, not the
+            // server's. The offset is taken at connect time, so a DST change is
+            // picked up by the next request.
+            PDO::MYSQL_ATTR_INIT_COMMAND => sprintf(
+                "SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION', time_zone = '%s'",
+                (new \DateTimeImmutable('now'))->format('P')
+            ),
         ]);
 
         return self::$connection;

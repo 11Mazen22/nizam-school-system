@@ -51,6 +51,11 @@ try {
 $migrationsDir = __DIR__ . '/migrations';
 $service = new MigrationService();
 
+// The application stores local school dates without an offset (see
+// app/bootstrap.php). Stamp migrations on the same clock the application uses,
+// so a row created by a migration cannot land on the previous day.
+$pdo->exec("SET time_zone = '" . (new DateTimeImmutable('now'))->format('P') . "'");
+
 if (in_array('--status', $argv, true)) {
     $service->bootstrapMigrationsTable($pdo);
     $applied = $service->getAppliedMigrations($pdo);

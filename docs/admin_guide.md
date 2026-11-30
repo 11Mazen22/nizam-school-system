@@ -13,7 +13,7 @@ Welcome to Hadaba Al-Ahram Language School. This guide covers daily operations a
 - The system will not let you archive or demote the last active Administrator account away from the Administrator role -- there must always be at least one active Administrator who can sign in and manage the system.
 - Staff accounts cannot access Backup & Restore, Settings, Users, or any other administrator-only screen, even by typing the URL directly -- this is enforced by the server, not just hidden menu items.
 - **Activity Log** (sidebar) shows a history of consequential actions. Administrators see every user's actions; Staff see only their own.
-- **Roles and permissions**: Settings → **Roles** is the full governance screen. Choose a role to see its permission matrix by module, create a new role (optionally copying an existing one), and save changes. The Administrator role always keeps the complete catalogue. Permission checks are enforced by the server, so changing a role takes effect on the next request even if a menu item was already open.
+- **Roles and permissions**: Settings → **Roles** is the full governance screen. Choose a role to see its permission matrix by module, create a new role (optionally copying an existing one), and save changes. The Administrator role always keeps the complete staff catalogue; the one exception is `reflections.write`, which belongs to the learner alone, so even a narrowed Administrator submission or a rename cannot hand an adult the learner's reflection page. Permission checks are enforced by the server, so changing a role takes effect on the next request even if a menu item was already open.
 
 ### Account recovery (lost password)
 

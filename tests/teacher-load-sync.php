@@ -55,7 +55,12 @@ function removeTree(string $path): void
     @rmdir($path);
 }
 
-$sourceConfig = require $root . '/config/config.php';
+// This file reads its source configuration before loading the bootstrap (it
+// builds a throwaway data path first), so it resolves dataPath()'s rule itself:
+// NIZAM_DATA_PATH when set, the repository root otherwise.
+$dataPath = $_SERVER['NIZAM_DATA_PATH'] ?? getenv('NIZAM_DATA_PATH');
+$dataPath = is_string($dataPath) && $dataPath !== '' ? rtrim($dataPath, '/\\') : $root;
+$sourceConfig = require $dataPath . '/config/config.php';
 $driver = $sourceConfig['driver'] ?? 'mysql';
 if ($driver !== 'mysql') {
     fwrite(STDERR, "BLOCKED: this test needs a disposable MySQL/MariaDB server (driver is {$driver}).\n");

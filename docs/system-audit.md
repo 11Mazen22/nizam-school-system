@@ -36,8 +36,8 @@ The table is generated from the live tree and database by
 | Roles | 19 |
 | Permissions | 133 |
 | Permission modules | 40 |
-| MySQL migration files | 107 (highest 111; intentional gaps 037, 038, 039, 040, 060, 061) |
-| PostgreSQL migration files | 113 (001-111) |
+| MySQL migration files | 109 (highest 113; intentional gaps 037, 038, 039, 040, 060, 061) |
+| PostgreSQL migration files | 115 (001-113) |
 | Base tables | 188 |
 | Language keys (per locale) | 6925 |
 <!-- inventory:end -->

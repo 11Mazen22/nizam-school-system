@@ -44,6 +44,9 @@ try {
     exit(1);
 }
 
+// Same clock as the application (see app/bootstrap.php and app/Database.php).
+$pdo->exec("SET time_zone = '" . (new DateTimeImmutable('now'))->format('P') . "'");
+
 $seedsDir = __DIR__ . '/seeds';
 $result = (new SeedService())->run($pdo, $seedsDir);
 

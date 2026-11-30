@@ -63,8 +63,11 @@ CREATE INDEX idx_executive_document_link_entity ON executive_document_links (ent
 
 CREATE TABLE executive_delegations (
   id                      INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  delegator_membership_id INTEGER     NOT NULL REFERENCES executive_memberships(id) ON DELETE CASCADE ON UPDATE CASCADE,
-  delegate_membership_id  INTEGER     NOT NULL REFERENCES executive_memberships(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  -- Plain references: MySQL cannot combine the distinctness CHECK below with a
+  -- referential action on the same columns, so both trees use the defaults
+  -- (delete RESTRICT, update NO ACTION) and a delegation stays put.
+  delegator_membership_id INTEGER     NOT NULL REFERENCES executive_memberships(id),
+  delegate_membership_id  INTEGER     NOT NULL REFERENCES executive_memberships(id),
   scope                   VARCHAR(10) NOT NULL DEFAULT 'tasks',
   starts_on               DATE        NOT NULL,
   ends_on                 DATE        NOT NULL,

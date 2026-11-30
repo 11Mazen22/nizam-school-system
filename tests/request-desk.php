@@ -84,8 +84,19 @@ try {
     )->fetchColumn() ?: 0);
     check($managerRoleId > 0, 'A role holds front_office.manage');
 
-    $plainRoleId = (int) ($db->query('SELECT id FROM roles WHERE id <> ' . $managerRoleId . ' ORDER BY id LIMIT 1')->fetchColumn() ?: 0);
+    $plainRoleId = (int) ($db->query(
+        "SELECT r.id FROM roles r
+         WHERE NOT EXISTS (
+             SELECT 1 FROM role_permissions rp
+             JOIN permissions p ON p.id = rp.permission_id
+             WHERE rp.role_id = r.id AND p.code = 'front_office.manage'
+         )
+         ORDER BY r.id LIMIT 1"
+    )->fetchColumn() ?: 0);
     check($plainRoleId > 0, 'A role without front_office.manage exists');
+    // A fresh install creates the leadership templates first, and several of
+    // them legitimately hold front_office.manage; "the next id" is not a role
+    // without the permission on every installation.
 
     $insertUser = $db->prepare(
         'INSERT INTO users (username, password_hash, full_name, role_id, is_active, failed_attempts, session_epoch, must_change_password, created_at, updated_at)

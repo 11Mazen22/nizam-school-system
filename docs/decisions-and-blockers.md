@@ -119,7 +119,9 @@ edits, not by a flaky test.
 
 ## D-007 — No deployment, commit, push or production contact
 
-**Status:** standing constraint (from the specification and the plan).
+**Status:** superseded on 2026-11-29 by the owner's written release authorization
+(recorded in D-020). The constraint below governed every pass up to that point
+and is kept as history.
 
 Nothing was committed, pushed, merged, deployed or executed against production.
 Real school data was read only. External notifications and payment actions were
@@ -299,6 +301,106 @@ records sources, owners, review dates and retirement. It ships empty because a
 seeded list of spreadsheets, shelves and inboxes would be fiction. The school
 supplies the list; the software supplies the register, the review history and
 the overdue count.
+
+## D-020 — The owner authorized the release, staging and a conditional production deploy
+
+**Status:** decided; production still gated by the external approvals.
+
+The owner authorized, in writing, the Git commit/push/promotion, the build of the
+production artifact, a staging deployment, a production deployment **only** after
+the mandatory gates pass, production migrations after a backup and a validated
+rollback, smoke tests, and fixing genuine release-blocking defects. Railway
+authentication and a Docker runtime were installed to do that work. The
+authorization does not create the missing external facts: legal review
+(`REQ-18.6`), staff record scope (`REQ-14.7`/`REQ-32.27`), agreed RPO/RTO
+(`REQ-T.3`), the independent audit (`REQ-W.1`) and the school roster
+(`REQ-6.5`/`REQ-26.1`) remain open, so production stays on the last verified
+deployment and is not used as a test bed.
+
+Measured facts under this decision: release commit `692ed9d` pushed; staging
+environment `staging` built and served from the release line; production's live
+deployment remains `bca12f69` (2026-11-23, commit `cf4a53f`). A production build
+of `692ed9d` was attempted on 2026-11-29 and **failed** (`e43aadca`); it never
+served traffic and is not reported as a deployment. Production auto-deploy is
+disabled on the service so a push cannot silently replace the live deployment.
+
+## D-021 — The board template is read-only oversight
+
+**Status:** decided; the shipped seed is the definition.
+
+A fresh install grants the `owner` template every `*.view` permission plus
+`reports.export` and `backups.run` — 111 rights. The developer database carried
+21 additional hand-granted management rights on that template. Those were drift,
+not design (the same drift migration 021's header describes for `admin`), and
+they made every generated document describe a school no installer produces. The
+developer database was aligned to the shipped baseline; the release code was not
+widened. Oversight means reading and exporting, not administering.
+
+## D-022 — A learner's reflection is written only by the learner
+
+**Status:** decided; enforced for new and existing installs.
+
+`reflections.write` belongs to `student` alone. The administrator's
+self-maintaining seed grant used to include it, which let an adult author a
+learner's private reflection on a clean install. The seed cross-join now excludes
+the permission, and migration `113_learner_only_reflection_write` revokes it from
+every non-learner role on an install that already holds it. `tests/access-matrix.php`
+asserts the resulting grant map on both a fresh and an upgraded database.
+
+A later path had the same effect: saving the Administrator role rebuilt its
+authority from the whole catalogue, so any edit or rename of that role silently
+re-granted the right. `RoleService` now rebuilds the administrator's authority
+from every code **except** the learner-exclusive ones, and `tests/roles-governance.php`
+fails if an edit ever hands `reflections.write` back to an adult. Found by the
+clean-install HTTP suite, not by the upgraded developer database.
+
+## D-023 — One production image
+
+**Status:** decided.
+
+Railway builds `packaging-online/Dockerfile`; the root `Dockerfile` and the
+`docker/` directory were removed so there is exactly one artifact to verify. The
+root `railway.json` sets `build.dockerfilePath`, the `/healthz` health check, one
+replica and restart-on-failure. Railway's `builder` enum has no `DOCKERFILE`
+value, so the dockerfile path is set directly on the service instance.
+
+## D-024 — A fresh install must grant exactly what an upgrade grants
+
+**Status:** decided; regression-tested.
+
+The shipped install and an upgraded install are the same school. Migrations that
+grant by role code must therefore run after those roles exist, or a fresh install
+silently drops grants an upgraded install keeps. The legacy `admin` and `staff`
+templates are created inside the migration that creates the other seventeen role
+templates, before any module grant runs. The portability fixes in `047`, `048`,
+`099`, `111` and `112` follow the same rule: a guarantee is kept, but a MySQL 8.4
+incompatibility is removed rather than the guarantee.
+
+## D-025 — Railway config-as-code: keep `railway.json`, the service already pins the build
+
+**Status:** decided for this release; revisit when the IaC DSL can express a Dockerfile path.
+
+Railway's CLI warns that `railway.json` is deprecated and prints a **2026-12-01**
+date, while the current documentation says existing files keep working until
+**2027-01-01** (hard cutoff) and that new services cannot opt into Config as Code.
+The replacement is `.railway/railway.ts`.
+
+Measured on 2026-11-30: `railway config migrate` (dry run, CLI 5.57.7) emits
+`service(...)` with the health check, timeout and replicas, but writes the
+dockerfile path only as a comment — the DSL has no field for it. Applying the
+migration and deleting `railway.json` would therefore drop the one setting that
+makes the build produce the verified image. The build settings are not only in
+the file: `serviceInstanceUpdate` already stores `dockerfilePath =
+packaging-online/Dockerfile`, `healthcheckPath = /healthz`,
+`healthcheckTimeout = 120`, `restartPolicyType = ON_FAILURE` and
+`restartPolicyMaxRetries = 5` on both the production and staging service
+instances, confirmed by GraphQL on the same date. The file and the service agree.
+
+So the repository keeps its single `railway.json` for this release, and the
+migration is deferred until the authoring DSL can declare the image build or the
+service setting is the sole source of truth. No `.railway/` file is committed
+half-migrated, because a plan generated from it would not describe the build that
+was verified.
 
 ## Open questions for the school (not blocking current implementation)
 

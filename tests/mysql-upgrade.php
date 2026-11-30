@@ -60,7 +60,7 @@ function myCheck(bool $condition, string $label, string $detail = ''): void
 
 fwrite(STDOUT, "MySQL fresh install and upgrade\n" . str_repeat('=', 60) . "\n");
 
-$config = require $root . '/config/config.php';
+$config = require dataPath() . '/config/config.php';
 $host = getenv('NIZAM_MYSQL_HOST') ?: (string) ($config['host'] ?? '127.0.0.1');
 $port = (int) (getenv('NIZAM_MYSQL_PORT') ?: ($config['port'] ?? 3306));
 $user = getenv('NIZAM_MYSQL_USER') ?: (string) ($config['username'] ?? 'root');

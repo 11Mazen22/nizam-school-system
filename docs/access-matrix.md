@@ -159,11 +159,11 @@ Every permission the application knows, with its bilingual label and module. A p
 
 Each role lists the permission codes it actually holds, grouped by module. The count is the number of grants, not the number of modules.
 
-### admin -- Administrator / مدير النظام
+### owner -- School Owner / Board / مالك المدرسة / مجلس الإدارة
 
-**132 of 133 permissions.**
+**111 of 133 permissions.**
 
-- **academic_years** (3): `academic_years.close`, `academic_years.manage`, `academic_years.view`
+- **academic_years** (1): `academic_years.view`
 
 - **academics** (6): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`
 
@@ -171,15 +171,15 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 - **admissions** (3): `admissions.convert`, `admissions.manage`, `admissions.view`
 
-- **assignments** (2): `assignments.manage`, `assignments.view`
+- **assignments** (1): `assignments.view`
 
-- **attendance** (2): `attendance.manage`, `attendance.view`
+- **attendance** (1): `attendance.view`
 
-- **backups** (2): `backups.restore`, `backups.run`
+- **backups** (1): `backups.run`
 
 - **calendar** (2): `calendar.manage`, `calendar.view`
 
-- **classes** (2): `classes.manage`, `classes.view`
+- **classes** (1): `classes.view`
 
 - **committees** (2): `committees.manage`, `committees.view`
 
@@ -187,7 +187,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 - **data** (3): `data.manage`, `sources.manage`, `sources.view`
 
-- **exams** (3): `exams.manage`, `exams.publish`, `exams.view`
+- **exams** (2): `exams.publish`, `exams.view`
 
 - **executive** (18): `executive.configure`, `executive.correspondence.manage`, `executive.correspondence.view`, `executive.decisions.approve`, `executive.decisions.view`, `executive.delegations.manage`, `executive.delegations.view`, `executive.documents.confidential`, `executive.documents.manage`, `executive.documents.view`, `executive.manage`, `executive.meetings.manage`, `executive.meetings.view`, `executive.reports.view`, `executive.requests.process`, `executive.tasks.manage`, `executive.tasks.review`, `executive.view`
 
@@ -195,7 +195,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 - **finance** (3): `finance.approve`, `finance.manage`, `finance.view`
 
-- **grades** (2): `grades.manage`, `grades.view`
+- **grades** (1): `grades.view`
 
 - **help** (1): `help.manage`
 
@@ -225,161 +225,21 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 - **security** (2): `access.review`, `offboarding.manage`
 
-- **settings** (2): `modules.manage`, `settings.manage`
+- **settings** (1): `modules.manage`
 
-- **students** (6): `students.archive`, `students.create`, `students.edit`, `students.promote`, `students.restore`, `students.view`
-
-- **subjects** (2): `subjects.manage`, `subjects.view`
-
-- **teachers** (4): `teachers.archive`, `teachers.create`, `teachers.edit`, `teachers.view`
-
-- **timetable** (3): `timetable.manage`, `timetable.rooms`, `timetable.view`
-
-- **transport** (2): `transport.manage`, `transport.view`
-
-- **trips** (3): `trips.approve`, `trips.manage`, `trips.view`
-
-- **users** (1): `users.manage`
-
-- **welfare** (6): `affairs.view`, `health.manage`, `health.view`, `reflections.view`, `welfare.manage`, `welfare.view`
-
-### staff -- Staff / موظف
-
-**37 of 133 permissions.**
-
-- **academic_years** (1): `academic_years.view`
-
-- **academics** (2): `collaboration.post`, `collaboration.view`
-
-- **activity_log** (1): `activity_log.view`
-
-- **assignments** (1): `assignments.view`
-
-- **attendance** (2): `attendance.manage`, `attendance.view`
-
-- **calendar** (1): `calendar.view`
-
-- **classes** (1): `classes.view`
-
-- **committees** (1): `committees.view`
-
-- **communication** (1): `announcements.view`
-
-- **exams** (1): `exams.view`
-
-- **executive** (2): `executive.delegations.view`, `executive.view`
-
-- **facilities** (1): `facilities.view`
-
-- **grades** (1): `grades.view`
-
-- **homework** (1): `homework.view`
-
-- **operations** (6): `assets.view`, `front_office.view`, `gate.manage`, `gate.view`, `improvement.view`, `maintenance.view`
-
-- **projects** (1): `projects.view`
-
-- **reports** (2): `reports.export`, `reports.view`
-
-- **rubrics** (1): `rubrics.view`
-
-- **safety** (2): `emergency.view`, `safety.view`
-
-- **students** (3): `students.create`, `students.edit`, `students.view`
+- **students** (1): `students.view`
 
 - **subjects** (1): `subjects.view`
 
 - **teachers** (1): `teachers.view`
 
-- **timetable** (1): `timetable.view`
-
-- **trips** (1): `trips.view`
-
-- **welfare** (1): `welfare.view`
-
-### owner -- School Owner / Board / مالك المدرسة / مجلس الإدارة
-
-**132 of 133 permissions.**
-
-- **academic_years** (3): `academic_years.close`, `academic_years.manage`, `academic_years.view`
-
-- **academics** (6): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`
-
-- **activity_log** (1): `activity_log.view`
-
-- **admissions** (3): `admissions.convert`, `admissions.manage`, `admissions.view`
-
-- **assignments** (2): `assignments.manage`, `assignments.view`
-
-- **attendance** (2): `attendance.manage`, `attendance.view`
-
-- **backups** (2): `backups.restore`, `backups.run`
-
-- **calendar** (2): `calendar.manage`, `calendar.view`
-
-- **classes** (2): `classes.manage`, `classes.view`
-
-- **committees** (2): `committees.manage`, `committees.view`
-
-- **communication** (3): `announcements.manage`, `announcements.templates`, `announcements.view`
-
-- **data** (3): `data.manage`, `sources.manage`, `sources.view`
-
-- **exams** (3): `exams.manage`, `exams.publish`, `exams.view`
-
-- **executive** (18): `executive.configure`, `executive.correspondence.manage`, `executive.correspondence.view`, `executive.decisions.approve`, `executive.decisions.view`, `executive.delegations.manage`, `executive.delegations.view`, `executive.documents.confidential`, `executive.documents.manage`, `executive.documents.view`, `executive.manage`, `executive.meetings.manage`, `executive.meetings.view`, `executive.reports.view`, `executive.requests.process`, `executive.tasks.manage`, `executive.tasks.review`, `executive.view`
-
-- **facilities** (2): `facilities.manage`, `facilities.view`
-
-- **finance** (3): `finance.approve`, `finance.manage`, `finance.view`
-
-- **grades** (2): `grades.manage`, `grades.view`
-
-- **help** (1): `help.manage`
-
-- **homework** (2): `homework.manage`, `homework.view`
-
-- **hr** (2): `hr.manage`, `hr.view`
-
-- **library** (2): `library.manage`, `library.view`
-
-- **operations** (12): `assets.manage`, `assets.view`, `front_office.manage`, `front_office.view`, `gate.manage`, `gate.view`, `improvement.manage`, `improvement.review`, `improvement.view`, `maintenance.manage`, `maintenance.view`, `pickup.manage`
-
-- **people** (3): `guardians.manage`, `guardians.verify`, `guardians.view`
-
-- **portal** (3): `portal.family`, `portal.student`, `portal.teacher`
-
-- **privacy** (2): `privacy.manage`, `privacy.view`
-
-- **projects** (3): `projects.evaluate`, `projects.manage`, `projects.view`
-
-- **records** (2): `records.approve`, `records.manage`
-
-- **reports** (2): `reports.export`, `reports.view`
-
-- **rubrics** (2): `rubrics.manage`, `rubrics.view`
-
-- **safety** (6): `emergency.approve`, `emergency.manage`, `emergency.view`, `safety.manage`, `safety.verify`, `safety.view`
-
-- **security** (2): `access.review`, `offboarding.manage`
-
-- **settings** (2): `modules.manage`, `settings.manage`
-
-- **students** (6): `students.archive`, `students.create`, `students.edit`, `students.promote`, `students.restore`, `students.view`
-
-- **subjects** (2): `subjects.manage`, `subjects.view`
-
-- **teachers** (4): `teachers.archive`, `teachers.create`, `teachers.edit`, `teachers.view`
-
-- **timetable** (3): `timetable.manage`, `timetable.rooms`, `timetable.view`
+- **timetable** (2): `timetable.rooms`, `timetable.view`
 
 - **transport** (2): `transport.manage`, `transport.view`
 
 - **trips** (3): `trips.approve`, `trips.manage`, `trips.view`
 
-- **users** (1): `users.manage`
-
-- **welfare** (6): `affairs.view`, `health.manage`, `health.view`, `reflections.view`, `welfare.manage`, `welfare.view`
+- **welfare** (5): `affairs.view`, `health.manage`, `health.view`, `reflections.view`, `welfare.view`
 
 ### principal -- School Principal / مدير المدرسة
 
@@ -825,11 +685,11 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### auditor -- Read-only Auditor / مدقق / مراجع خارجي
 
-**46 of 133 permissions.**
+**50 of 133 permissions.**
 
 - **academic_years** (1): `academic_years.view`
 
-- **academics** (1): `collaboration.view`
+- **academics** (2): `collaboration.view`, `curriculum.view`
 
 - **activity_log** (1): `activity_log.view`
 
@@ -843,6 +703,8 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 - **classes** (1): `classes.view`
 
+- **committees** (1): `committees.view`
+
 - **communication** (1): `announcements.view`
 
 - **data** (1): `sources.view`
@@ -850,6 +712,8 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 - **exams** (1): `exams.view`
 
 - **executive** (7): `executive.correspondence.view`, `executive.decisions.view`, `executive.delegations.view`, `executive.documents.view`, `executive.meetings.view`, `executive.reports.view`, `executive.view`
+
+- **facilities** (1): `facilities.view`
 
 - **finance** (1): `finance.view`
 
@@ -889,6 +753,144 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 - **trips** (1): `trips.view`
 
-- **welfare** (3): `health.view`, `reflections.view`, `welfare.view`
+- **welfare** (4): `affairs.view`, `health.view`, `reflections.view`, `welfare.view`
+
+### admin -- Administrator / مدير النظام
+
+**132 of 133 permissions.**
+
+- **academic_years** (3): `academic_years.close`, `academic_years.manage`, `academic_years.view`
+
+- **academics** (6): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`
+
+- **activity_log** (1): `activity_log.view`
+
+- **admissions** (3): `admissions.convert`, `admissions.manage`, `admissions.view`
+
+- **assignments** (2): `assignments.manage`, `assignments.view`
+
+- **attendance** (2): `attendance.manage`, `attendance.view`
+
+- **backups** (2): `backups.restore`, `backups.run`
+
+- **calendar** (2): `calendar.manage`, `calendar.view`
+
+- **classes** (2): `classes.manage`, `classes.view`
+
+- **committees** (2): `committees.manage`, `committees.view`
+
+- **communication** (3): `announcements.manage`, `announcements.templates`, `announcements.view`
+
+- **data** (3): `data.manage`, `sources.manage`, `sources.view`
+
+- **exams** (3): `exams.manage`, `exams.publish`, `exams.view`
+
+- **executive** (18): `executive.configure`, `executive.correspondence.manage`, `executive.correspondence.view`, `executive.decisions.approve`, `executive.decisions.view`, `executive.delegations.manage`, `executive.delegations.view`, `executive.documents.confidential`, `executive.documents.manage`, `executive.documents.view`, `executive.manage`, `executive.meetings.manage`, `executive.meetings.view`, `executive.reports.view`, `executive.requests.process`, `executive.tasks.manage`, `executive.tasks.review`, `executive.view`
+
+- **facilities** (2): `facilities.manage`, `facilities.view`
+
+- **finance** (3): `finance.approve`, `finance.manage`, `finance.view`
+
+- **grades** (2): `grades.manage`, `grades.view`
+
+- **help** (1): `help.manage`
+
+- **homework** (2): `homework.manage`, `homework.view`
+
+- **hr** (2): `hr.manage`, `hr.view`
+
+- **library** (2): `library.manage`, `library.view`
+
+- **operations** (12): `assets.manage`, `assets.view`, `front_office.manage`, `front_office.view`, `gate.manage`, `gate.view`, `improvement.manage`, `improvement.review`, `improvement.view`, `maintenance.manage`, `maintenance.view`, `pickup.manage`
+
+- **people** (3): `guardians.manage`, `guardians.verify`, `guardians.view`
+
+- **portal** (3): `portal.family`, `portal.student`, `portal.teacher`
+
+- **privacy** (2): `privacy.manage`, `privacy.view`
+
+- **projects** (3): `projects.evaluate`, `projects.manage`, `projects.view`
+
+- **records** (2): `records.approve`, `records.manage`
+
+- **reports** (2): `reports.export`, `reports.view`
+
+- **rubrics** (2): `rubrics.manage`, `rubrics.view`
+
+- **safety** (6): `emergency.approve`, `emergency.manage`, `emergency.view`, `safety.manage`, `safety.verify`, `safety.view`
+
+- **security** (2): `access.review`, `offboarding.manage`
+
+- **settings** (2): `modules.manage`, `settings.manage`
+
+- **students** (6): `students.archive`, `students.create`, `students.edit`, `students.promote`, `students.restore`, `students.view`
+
+- **subjects** (2): `subjects.manage`, `subjects.view`
+
+- **teachers** (4): `teachers.archive`, `teachers.create`, `teachers.edit`, `teachers.view`
+
+- **timetable** (3): `timetable.manage`, `timetable.rooms`, `timetable.view`
+
+- **transport** (2): `transport.manage`, `transport.view`
+
+- **trips** (3): `trips.approve`, `trips.manage`, `trips.view`
+
+- **users** (1): `users.manage`
+
+- **welfare** (6): `affairs.view`, `health.manage`, `health.view`, `reflections.view`, `welfare.manage`, `welfare.view`
+
+### staff -- Staff / موظف
+
+**37 of 133 permissions.**
+
+- **academic_years** (1): `academic_years.view`
+
+- **academics** (2): `collaboration.post`, `collaboration.view`
+
+- **activity_log** (1): `activity_log.view`
+
+- **assignments** (1): `assignments.view`
+
+- **attendance** (2): `attendance.manage`, `attendance.view`
+
+- **calendar** (1): `calendar.view`
+
+- **classes** (1): `classes.view`
+
+- **committees** (1): `committees.view`
+
+- **communication** (1): `announcements.view`
+
+- **exams** (1): `exams.view`
+
+- **executive** (2): `executive.delegations.view`, `executive.view`
+
+- **facilities** (1): `facilities.view`
+
+- **grades** (1): `grades.view`
+
+- **homework** (1): `homework.view`
+
+- **operations** (6): `assets.view`, `front_office.view`, `gate.manage`, `gate.view`, `improvement.view`, `maintenance.view`
+
+- **projects** (1): `projects.view`
+
+- **reports** (2): `reports.export`, `reports.view`
+
+- **rubrics** (1): `rubrics.view`
+
+- **safety** (2): `emergency.view`, `safety.view`
+
+- **students** (3): `students.create`, `students.edit`, `students.view`
+
+- **subjects** (1): `subjects.view`
+
+- **teachers** (1): `teachers.view`
+
+- **timetable** (1): `timetable.view`
+
+- **trips** (1): `trips.view`
+
+- **welfare** (1): `welfare.view`
 
 <!-- access-matrix:end -->

@@ -87,10 +87,16 @@ CREATE TABLE executive_delegations (
   PRIMARY KEY (id),
   KEY idx_executive_delegation_delegate (delegate_membership_id, status, starts_on, ends_on),
   KEY idx_executive_delegation_delegator (delegator_membership_id, status),
+  -- Plain foreign keys: the distinctness CHECK below names these two columns,
+  -- and MySQL 8.0.16+ refuses a CHECK on a column carrying a referential
+  -- action (error 3823). The default action is delete RESTRICT, which is what
+  -- a delegation should do anyway: it is a record of who was allowed to act,
+  -- and deleting a membership that has one is refused rather than silently
+  -- erased.
   CONSTRAINT fk_executive_delegation_delegator
-    FOREIGN KEY (delegator_membership_id) REFERENCES executive_memberships(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (delegator_membership_id) REFERENCES executive_memberships(id),
   CONSTRAINT fk_executive_delegation_delegate
-    FOREIGN KEY (delegate_membership_id) REFERENCES executive_memberships(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (delegate_membership_id) REFERENCES executive_memberships(id),
   CONSTRAINT fk_executive_delegation_creator
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_executive_delegation_approver

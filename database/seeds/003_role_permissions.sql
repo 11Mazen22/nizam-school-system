@@ -84,8 +84,15 @@ JOIN permissions p ON p.code = mapping.perm_code;
 --
 -- Migration 021 remains the other half of the fix: it covers installations that
 -- already have an admin role and will never re-run this seed.
+--
+-- One permission is deliberately excluded. `reflections.write` is the learner's
+-- own voice: the learner writes it, staff read what the learner shares. A
+-- blanket grant handed it to the administrator too, which meant an adult could
+-- author a "learner reflection". Migration 113 removes the grant from any
+-- installation that already holds it, and tests/access-matrix.php keeps it
+-- that way.
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r
 CROSS JOIN permissions p
-WHERE r.code = 'admin';
+WHERE r.code = 'admin' AND p.code <> 'reflections.write';

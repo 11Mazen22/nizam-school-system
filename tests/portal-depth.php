@@ -321,10 +321,13 @@ try {
     )->fetchColumn() ?: 0);
     check($secondChildId > 0, 'A second child exists in the fixture class');
 
+    $parentRoleId = (int) ($db->query("SELECT id FROM roles WHERE code = 'parent'")->fetchColumn() ?: 0);
+    check($parentRoleId > 0, 'The guardian role exists on this installation');
+
     $db->prepare(
         "INSERT INTO users (username, password_hash, full_name, role_id, is_active, failed_attempts, session_epoch, must_change_password, created_at, updated_at)
-         VALUES (:username, 'probe', :name, 20, 1, 0, 0, 0, NOW(), NOW())"
-    )->execute(['username' => 'pdparent-' . $suffix, 'name' => 'Portal Parent ' . $suffix]);
+         VALUES (:username, 'probe', :name, :role, 1, 0, 0, 0, NOW(), NOW())"
+    )->execute(['username' => 'pdparent-' . $suffix, 'name' => 'Portal Parent ' . $suffix, 'role' => $parentRoleId]);
     $guardianUserId = (int) $db->lastInsertId();
     $db->prepare(
         "INSERT INTO guardians (full_name, phone, relationship_type, user_id, created_at, updated_at)
@@ -395,9 +398,21 @@ try {
     )->fetchColumn() ?: 0);
     if ($teacherId > 0) {
         $teacherWorkspace = $portals->teacherWorkspace($teacherId, $yearId);
-        foreach (['classes', 'today', 'review_queue', 'rosters', 'assessments', 'homework', 'projects', 'support_goals'] as $key) {
+        // These are the keys views/portal/teacher.php reads, not an older
+        // working set: the workspace was renamed when the portal was rebuilt.
+        $keys = [
+            'assignments', 'class_ids', 'learners_by_class', 'today_timetable',
+            'review_queue', 'assessments', 'projects', 'homework', 'support_plans', 'summary',
+        ];
+        foreach ($keys as $key) {
             check(array_key_exists($key, $teacherWorkspace), "The teacher workspace carries '{$key}'");
         }
+        $summary = $teacherWorkspace['summary'] ?? [];
+        check(
+            is_array($summary)
+            && (int) ($summary['classes'] ?? -1) === count($teacherWorkspace['assignments']),
+            'The teacher summary counts the assignments it carries'
+        );
     } else {
         check(true, 'No active teacher assignment in the fixture class (bulk sheet covered by tests/weekly-assessments.php)');
     }

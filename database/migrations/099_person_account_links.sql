@@ -25,6 +25,11 @@
 -- unambiguous (exactly one active match on either side). Anything ambiguous is
 -- deliberately left unlinked: the school resolves it on the identity screen.
 
+-- The two active_*_key columns are VIRTUAL, not STORED: MySQL refuses
+-- CASCADE/SET NULL on the base column of a stored generated column, and
+-- person_account_links.user_id is both a CASCADE foreign key and a base of
+-- active_user_key. A virtual column recomputes on read, so the unique keys
+-- still enforce one active link while the cascade keeps its meaning.
 CREATE TABLE IF NOT EXISTS person_account_links (
   id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id         INT UNSIGNED NOT NULL,
@@ -36,9 +41,9 @@ CREATE TABLE IF NOT EXISTS person_account_links (
   unlinked_by     INT UNSIGNED NULL,
   unlink_reason   VARCHAR(255) NULL,
   active_user_key VARCHAR(80) GENERATED ALWAYS AS
-                    (IF(unlinked_at IS NULL, CONCAT(user_id, ':', person_type), NULL)) STORED,
+                    (IF(unlinked_at IS NULL, CONCAT(user_id, ':', person_type), NULL)) VIRTUAL,
   active_person_key VARCHAR(80) GENERATED ALWAYS AS
-                    (IF(unlinked_at IS NULL, CONCAT(person_type, ':', person_id), NULL)) STORED,
+                    (IF(unlinked_at IS NULL, CONCAT(person_type, ':', person_id), NULL)) VIRTUAL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_pal_active_user (active_user_key),
   UNIQUE KEY uq_pal_active_person (active_person_key),

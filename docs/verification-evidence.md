@@ -1647,3 +1647,126 @@ blocking pipe path completes in **55 s** through the new runner (14 surfaces,
 0 failed, 2 deliberate skips), because a child no longer stalls when the parent
 is slow to drain a 64 KB pipe. The behaviour is unchanged: every surface still
 reports composed = renderer = PDF page count.
+
+## 21. Release pass (30 November 2026) — the shipped install, then staging
+
+This section supersedes §20 for release status. §20 remains the record of what was
+measured before the release work; where they differ, this section is later.
+
+### 21.1 What was actually broken, and where it was found
+
+Every defect below existed on a **clean MySQL 8.4.13 install**. None of them was
+visible on the developer MariaDB 10.4 database, because that database had been
+upgraded incrementally and carried grants a new install never received.
+
+| Defect | Evidence | Fix |
+|---|---|---|
+| The executive tables could not be created on MySQL 8.4 at all | Fresh install stopped at `047_executive_office.sql`: error 3823 (a CHECK-bearing column carried a referential action) and, after that, error 1215 (a stored generated column's base column carried `CASCADE`) | `047`, `048`, `099`, `111`, `112` (both trees) keep the CHECKs and keys and drop only the incompatible action clauses; `110` renames the reserved `rank` column |
+| A fresh install granted fewer permissions than an upgrade | `admin` reached 132 only on the upgraded database; the module grants ran before the seed created `admin`/`staff` | The two legacy templates are created inside the migration that creates the other seventeen (no non-`NNN` filename), so every grant-by-code finds its role; fresh and upgraded now produce the same grid |
+| The administrator could author a learner's private reflection | `reflections.write` present on `admin` after a clean seed | Seed cross-join excludes it; migration `113` revokes it from every non-learner role |
+| Editing the Administrator role handed that right back | Saving or renaming `admin` rebuilt its authority from the whole 133-code catalogue, so `reflections.write` returned to an adult account; the HTTP suite caught the resulting 133-vs-132 change | `RoleService` rebuilds the administrator's authority from every code except the learner-exclusive ones; `tests/roles-governance.php` asserts the exclusion explicitly |
+| The board template was wider in the developer database than in any install | `owner` held 132 rights in the developer database and 111 on a clean install | The 21 extra rights were drift; removed from the developer database, not encoded in a migration |
+| A UTC database session aged today's rows by one day | At 00:20 Cairo time an application moved minutes earlier reported `days_waiting = 1` | `app/Database.php` aligns the session timezone on MySQL and PostgreSQL; the migration and seed CLIs stamp on the same clock |
+| A MySQL 8.4 backup was not a copy of its source | Isolated restore differed on `created_at`/`updated_at` for every table with a defaulted timestamp: MySQL 8 reports `DEFAULT_GENERATED` in `SHOW COLUMNS.Extra`, and the dumper excluded anything matching "GENERATED", so the replay re-stamped the rows | `BackupService` asks `information_schema` for a real generation expression; `tests/backup-archive.php` 26/26, including the byte-for-byte table digest |
+
+### 21.2 Measured on both databases
+
+| Fact | Developer MariaDB 10.4.32 | Clean MySQL 8.4.13 |
+|---|---|---|
+| Tables | 188 | 188 |
+| Permissions | 133 | 133 |
+| Role templates | 19 | 19 |
+| `admin` grants | 132 | 132 |
+| `staff` grants | 37 | 37 |
+| `owner` grants | 111 | 111 |
+| Roles holding `reflections.write` | `student` only | `student` only |
+| Migrations applied | 109 | 109 |
+
+Suites run against both: `tests/access-matrix.php` **13/13**, `tests/role-guides.php`
+**160/160**, `tests/docs-consistency.php` **26/26**, `tests/online-readiness.php`
+**551/551**. The generated `docs/role-guides.md`, `docs/access-matrix.md`,
+`docs/developer_guide.md` and `docs/system-audit.md` were regenerated from the live
+database and are byte-identical whichever database produced them.
+
+PostgreSQL: `tests/postgres-upgrade.php` **60/60** (fresh install and upgrade over
+the 115-entry manifest), `tests/schema-parity.php` and the module smoke suites
+unchanged. The manifest now contains only `NNN_name.sql` entries; the earlier
+`019a` filename was folded into `019`/`023` because `SchemaContractService`
+refuses any name outside that form.
+
+### 21.3 A defect in the verification harness, not the product
+
+The first clean-database chain failed one assertion in `tests/security-sweep.php`:
+"Every inspected password is a one-way hash, never plaintext". The offending row
+was `scratch_user`, inserted by the disposable installer `mysql84-install.php` to
+prove the executive identity CHECK, with `password_hash = 'x'`, and never removed.
+The suite was right to refuse it. The installer now deletes the user and its
+membership and resets the empty table's auto-increment, so the CI-equivalent
+baseline creates the administrator as id 1 and the operator as id 2 — the ids the
+contract suites address.
+
+A second failure, `admissions-depth`'s "An application moved today has waited no
+days", was a real product defect (a UTC database clock against a Cairo school
+clock) and is fixed in `app/Database.php` as recorded in 21.1.
+
+A third failure was another harness artifact: the isolated test configuration
+`nizam84-data/config/config.php` had been written with a UTF-8 BOM, so every PHP
+process that loaded it printed the BOM before its own output. The two-process
+race test compares child output exactly and saw `\uFEFFERR 1062` instead of
+`ERR 1062`. Rewriting the file without the BOM makes `tests/concurrency.php`
+7/7; no product code was changed for it. The shipped configuration is written by
+`packaging-online/entrypoint.sh` from PHP, which never emits a BOM.
+
+Running the whole chain against a fresh install also exposed six test fixtures
+that encoded facts of the upgraded developer database rather than the shipped
+schema. They were corrected in the tests, not by weakening an assertion:
+
+- `request-desk` chose "the next role id" as its user without
+  `front_office.manage`. A fresh install creates the leadership templates first
+  and several legitimately hold that permission; the fixture now selects a role
+  that genuinely lacks it.
+- `portal-depth` inserted a guardian with `role_id` 20 (the developer database's
+  `parent` id) and asserted an older teacher-workspace key set. It now reads the
+  parent role id from `roles` and asserts the keys `views/portal/teacher.php`
+  actually reads.
+- `bulk-scopes` assumed the school timetable has gaps. The official roster ships
+  a complete timetable, so the suite inserts one gap for a real class, exercises
+  the gap scope and its PDF archive, and rolls back.
+- The HTTP fixture assumed the administrator holds all 133 permissions. It holds
+  132; copy-from now compares against the source profile, and the recovery
+  assertion expects the non-learner catalogue.
+- The same HTTP fixture matched audit metadata as raw JSON text. MySQL stores
+  JSON in binary form and renders it with a space after every colon and comma;
+  MariaDB keeps the submitted bytes. The assertion now decodes the object and
+  checks `area`, `changes.name.old/new` and `actor`.
+- Six suites (`http`, `official-seed`, `teacher-load`, `schema-parity`,
+  `mysql-upgrade`, `recovery-center`) read `config/config.php` from the
+  repository root while connecting through the active data path, so with
+  `NIZAM_DATA_PATH` set they created a throwaway database on a different server
+  from the one they inspected. They now read `dataPath()`, which is the
+  repository root when the variable is unset, so CI is unchanged.
+
+### 21.4 The full chain on the clean database
+
+`npm test` was run against the clean MySQL 8.4.13 database with the shipped
+migrations, the reference seeds, the two CI baseline accounts and the official
+2026/2027 roster. **118 steps, exit 0, zero failing assertions.** Log:
+`C:/Users/mazen/AppData/Local/Temp/opencode/npmtest-mysql84m.log`.
+
+### 21.5 Staging
+
+Staging is a separate Railway environment (`staging`) with its own PostgreSQL
+service and volume; it contains no real learner data
+(`NIZAM_SEED_OFFICIAL_DATA=0`). It was built from the release line and its startup
+log records the schema contract, the production smoke checks, Apache starting and
+a 200 health check; `/healthz`, `/readyz`, `/login` and `/setup` were checked
+directly.
+
+### 21.6 Production
+
+Production was not replaced. The live deployment remains `bca12f69`
+(2026-11-23, commit `cf4a53f`, image `sha256:1f4d195c…`). A build of `692ed9d`
+was attempted on 2026-11-29 and failed (`e43aadca`); it never served traffic.
+Auto-deploy is disabled on the service. `REQ-32.18` therefore stays `BL`: the
+authorization exists, but the external approvals (legal review, staff record
+scope, RPO/RTO, independent audit, roster reconciliation) do not.

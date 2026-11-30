@@ -17,7 +17,7 @@ jobs:
   php:
     name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -77,14 +77,20 @@ jobs:
           PHP
 
       - name: Install the disposable database schema
-        # Most suites create connection-local temporary tables, but a few read
-        # real reference tables (settings, grades, academic years). CI therefore
-        # installs the same schema a school install gets, instead of running the
-        # chain against an empty database.
-        run: php database/migrate.php
+        # The contract suites run against a school, not an empty schema: a few
+        # read real reference tables, several need classes and learners, and
+        # some separate a requester from a decider. CI installs the same data a
+        # school install gets -- migrations, reference seeds, the shipped
+        # official roster, and the operator accounts the setup wizard creates --
+        # so the suites do not depend on a developer machine's history.
+        run: |
+          php database/migrate.php
+          php database/seed.php
+          php .github/scripts/ci-baseline.php
+          php bin/seed-official-data.php
 
       - name: Lint first-party PHP
-        run: find app bin database tests views -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find app bin database tests views .github/scripts -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Run contract and HTTP suites
         run: npm test

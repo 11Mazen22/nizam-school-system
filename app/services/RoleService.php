@@ -14,6 +14,14 @@ final class RoleService
     public const ERR_DUPLICATE = 'duplicate';
     public const ERR_NOT_FOUND = 'not_found';
 
+    /**
+     * Permission codes that belong to the learner alone and are never part of
+     * the administrator's recovery catalogue (migration 113). A learner writes
+     * their own reflection; an adult account must not be able to author one on
+     * a learner's behalf, even through the "restore the administrator" path.
+     */
+    private const LEARNER_EXCLUSIVE = ['reflections.write'];
+
     public function __construct(private readonly RoleRepository $roles = new RoleRepository())
     {
     }
@@ -49,9 +57,11 @@ final class RoleService
         [$nameEn, $nameAr] = $this->names($nameEn, $nameAr);
         // Administrator is the recovery authority. Its complete catalogue is
         // an invariant, not a collection of checkboxes that can lock the school
-        // out of its own installation.
+        // out of its own installation -- but "complete" excludes the codes the
+        // catalogue reserves to the learner (migration 113), which no role edit
+        // may hand back to an adult.
         $permissions = (string) $role['code'] === 'admin'
-            ? $this->roles->allPermissionIds()
+            ? $this->administratorCatalogue()
             : $this->roles->existingPermissionIds(array_map('intval', $permissionIds));
 
         // A permission change is an authority change. An auditor reading the
@@ -75,6 +85,28 @@ final class RoleService
             'removed' => $removed,
             'name_changed' => (string) $role['name_en'] !== $nameEn || (string) $role['name_ar'] !== $nameAr,
         ]);
+    }
+
+    /**
+     * The administrator's recovery catalogue: every permission except the codes
+     * reserved to the learner. Filtering by code rather than by hard-coded id
+     * keeps this correct on an installation whose catalogue grew or was rebuilt.
+     *
+     * @return list<int>
+     */
+    private function administratorCatalogue(): array
+    {
+        $excluded = [];
+        foreach ($this->roles->permissions() as $permission) {
+            if (in_array((string) $permission['code'], self::LEARNER_EXCLUSIVE, true)) {
+                $excluded[] = (int) $permission['id'];
+            }
+        }
+
+        return array_values(array_filter(
+            $this->roles->allPermissionIds(),
+            static fn (int $id): bool => !in_array($id, $excluded, true)
+        ));
     }
 
     /**

@@ -199,8 +199,8 @@ onlineCheck(
     'Academic-year seeds honor the PostgreSQL SMALLINT flag contract'
 );
 onlineCheck(
-    str_contains($allSeedSql, "WHERE r.code = 'admin'\nON CONFLICT (role_id, permission_id) DO NOTHING"),
-    'Fresh Postgres administrators receive the complete permission catalogue'
+    str_contains($allSeedSql, "WHERE r.code = 'admin' AND p.code <> 'reflections.write'\nON CONFLICT (role_id, permission_id) DO NOTHING"),
+    'Fresh Postgres administrators receive every permission except the learner-only write'
 );
 onlineCheck(
     is_file($root . '/database/seeds-pg/008_role_template_permissions.sql'),

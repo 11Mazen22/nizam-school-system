@@ -76,9 +76,13 @@ ON CONFLICT (role_id, permission_id) DO NOTHING;
 -- role is created by seed 001, after all migrations, so migration 025 cannot
 -- grant it anything; this post-permission seed is the load-bearing half of
 -- the fix (same contract as the MySQL twin).
+--
+-- reflections.write is excluded for the same reason as the MySQL twin: it is
+-- the learner's own voice and no adult role may author a learner reflection.
+-- Migration 113 removes a grant that an earlier install already holds.
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r
 CROSS JOIN permissions p
-WHERE r.code = 'admin'
+WHERE r.code = 'admin' AND p.code <> 'reflections.write'
 ON CONFLICT (role_id, permission_id) DO NOTHING;

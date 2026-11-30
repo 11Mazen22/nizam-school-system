@@ -72,6 +72,11 @@ try {
 // when this short-lived CLI process exits, including on a fatal error.
 $pdo->query("SELECT pg_advisory_lock(hashtext('nizam-schema-migrations'))");
 
+// The application stores local school dates without an offset
+// (app/bootstrap.php). Stamp migrations on the same clock the application
+// uses, so a row created by a migration cannot land on the previous day.
+$pdo->exec('SET TIME ZONE ' . $pdo->quote(date_default_timezone_get()));
+
 $service = new MigrationService();
 $migrationsDir = __DIR__ . '/migrations-pg';
 

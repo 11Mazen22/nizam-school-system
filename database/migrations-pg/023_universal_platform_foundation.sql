@@ -368,7 +368,9 @@ INSERT INTO roles (code, name_en, name_ar) VALUES
   ('transport_manager', 'Transport Supervisor', 'مشرف النقل والمواصلات'),
   ('parent', 'Parent / Guardian', 'ولي الأمر'),
   ('student', 'Student', 'الطالب'),
-  ('auditor', 'Read-only Auditor', 'مدقق / مراجع خارجي')
+  ('auditor', 'Read-only Auditor', 'مدقق / مراجع خارجي'),
+  ('admin', 'Administrator', 'مدير النظام'),
+  ('staff', 'Staff', 'موظف')
 ON CONFLICT (code) DO UPDATE SET name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar;
 
 INSERT INTO permissions (code, name_en, name_ar, module) VALUES

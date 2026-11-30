@@ -1,19 +1,20 @@
--- MySQL 8.4 refuses a CHECK constraint on a column that also carries a
--- referential action of SET NULL (error 3823), and MariaDB allows it. The
--- membership identity check ("a membership must name a login or a staff
--- record") is worth keeping, so the two identity foreign keys move from
--- SET NULL to RESTRICT instead of dropping the check.
+-- MySQL 8.0.16+ refuses a CHECK constraint on a column that also appears in a
+-- foreign-key referential action (error 3823). MariaDB 10.4 accepts the
+-- combination, so 047's membership identity check installed on every machine
+-- the team used and failed on the first fresh MySQL 8.4 install.
 --
--- Semantics are unchanged for normal operation: people are deactivated, never
--- deleted, and an executive membership is a historical record. What changes is
--- that deleting a person who holds a recorded membership is now refused
--- outright rather than silently detaching the membership from its subject.
+-- 047 now declares executive_memberships.user_id and .teacher_id as plain
+-- foreign keys, keeping the identity check. This migration brings databases
+-- installed from the earlier definition to the same shape. Only those two keys
+-- are touched: every other key in the file keeps its explicit actions.
 --
--- 047 carries the same definition for fresh installs; this migration brings
--- already-installed databases to it.
+-- The drop and the add are separate statements on purpose: a single ALTER that
+-- drops and re-adds the same constraint name fails with errno 121.
 --
--- The drop and the add are separate statements on purpose: MySQL rejects a
--- single ALTER that drops and re-adds the same constraint name with errno 121.
+-- Behaviour is unchanged for normal operation. The default delete rule is
+-- RESTRICT in both engines, so deleting a person who holds a recorded
+-- membership is still refused (people are deactivated, never deleted), and the
+-- default update rule is NO ACTION, which is what the identity columns need.
 
 ALTER TABLE executive_memberships
   DROP FOREIGN KEY fk_executive_membership_user,
@@ -21,8 +22,8 @@ ALTER TABLE executive_memberships
 
 ALTER TABLE executive_memberships
   ADD CONSTRAINT fk_executive_membership_user
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE;
+    FOREIGN KEY (user_id) REFERENCES users(id);
 
 ALTER TABLE executive_memberships
   ADD CONSTRAINT fk_executive_membership_teacher
-    FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE RESTRICT ON UPDATE CASCADE;
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id);

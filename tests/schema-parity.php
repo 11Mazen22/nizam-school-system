@@ -253,7 +253,7 @@ if (!extension_loaded('pdo_mysql') || !extension_loaded('pdo_pgsql')) {
 }
 
 require_once $root . '/app/bootstrap.php';
-$myCfg = require $root . '/config/config.php';
+$myCfg = require dataPath() . '/config/config.php';
 $host = getenv('NIZAM_PG_HOST') ?: '127.0.0.1';
 $port = (int) (getenv('NIZAM_PG_PORT') ?: 55432);
 $user = getenv('NIZAM_PG_USER') ?: 'postgres';

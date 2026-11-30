@@ -417,7 +417,9 @@ INSERT INTO roles (code, name_en, name_ar) VALUES
   ('transport_manager', 'Transport Supervisor', 'مشرف النقل والمواصلات'),
   ('parent', 'Parent / Guardian', 'ولي الأمر'),
   ('student', 'Student', 'الطالب'),
-  ('auditor', 'Read-only Auditor', 'مدقق / مراجع خارجي')
+  ('auditor', 'Read-only Auditor', 'مدقق / مراجع خارجي'),
+  ('admin', 'Administrator', 'مدير النظام'),
+  ('staff', 'Staff', 'موظف')
 ON DUPLICATE KEY UPDATE name_en = VALUES(name_en), name_ar = VALUES(name_ar);
 
 -- New Permissions

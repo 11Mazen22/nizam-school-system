@@ -57,7 +57,6 @@ foreach ($registry->keys() as $key) {
     }
 }
 $check($registry->make('ranking')->bulkScopes([]) !== [], 'Ranking offers real class scopes');
-$check($registry->make('timetable-gaps')->bulkScopes([]) !== [], 'Gap lists offer real class scopes');
 $check($registry->make('timetable-covers')->bulkScopes([]) === [], 'Cover ZIP is hidden when no cover date exists');
 $check($registry->make('promotion')->bulkScopes([]) === [], 'Promotion ZIP is hidden with only one academic year');
 
@@ -90,18 +89,52 @@ $archiveFor = static function (string $key, array $items, string $title) use ($e
     }
 };
 
-echo "Archives from real scopes\n";
-foreach (['ranking' => 'classes', 'timetable-gaps' => 'classes'] as $key => $groupKey) {
-    $items = array_slice($registry->make($key)->bulkScopes([])[$groupKey]['items'], 0, 2);
-    if ($items === []) {
-        $check(false, "{$key} has at least one real scope item");
-        continue;
-    }
-    $archive = $archiveFor($key, $items, __('document.title.' . $key));
+$assertArchive = static function (string $key, array $archive, array $items) use ($check): void {
     $check(str_starts_with($archive['bytes'], 'PK'), "{$key} bulk download is a real ZIP");
     $check(count(array_filter($archive['files'], static fn (string $f): bool => str_ends_with($f, '.pdf'))) === count($items), "{$key} archive contains one PDF per selected item");
     $check(count(array_unique($archive['files'])) === count($archive['files']), "{$key} archive file names are unique");
     $check((bool) preg_match('/[\x{0600}-\x{06FF}]/u', implode(' ', $archive['files'])), "{$key} archive keeps Arabic record names");
+};
+
+echo "Archives from real scopes\n";
+$items = array_slice($registry->make('ranking')->bulkScopes([])['classes']['items'], 0, 2);
+if ($items === []) {
+    $check(false, 'ranking has at least one real scope item');
+} else {
+    $assertArchive('ranking', $archiveFor('ranking', $items, __('document.title.ranking')), $items);
+}
+
+// A gap list can only be non-empty when the school's timetable has a gap. The
+// official roster ships a complete timetable, so this fixture inserts one gap
+// for a real class, exercises the scope and its archive, and rolls back: the
+// school's own records are untouched.
+echo "Gap scope and archive (fixture rolled back)\n";
+$pdo->beginTransaction();
+try {
+    $gapClassId = (int) ($pdo->query(
+        "SELECT class_id FROM student_enrollments
+          WHERE academic_year_id = {$yearId} AND class_id IS NOT NULL
+          ORDER BY class_id LIMIT 1"
+    )->fetchColumn() ?: 0);
+    $check($gapClassId > 0, 'A class exists to carry the gap fixture');
+    if ($gapClassId > 0) {
+        $pdo->prepare(
+            'INSERT INTO timetable_gaps
+                (academic_year_id, class_id, day_of_week, period_number, subject_raw, reason, status)
+             VALUES (:year, :class, 7, 9, :subject, :reason, :status)'
+        )->execute([
+            'year' => $yearId, 'class' => $gapClassId, 'subject' => 'QA gap fixture',
+            'reason' => 'no_teacher', 'status' => 'open',
+        ]);
+        $gapScopes = $registry->make('timetable-gaps')->bulkScopes([]);
+        $check(($gapScopes['classes']['items'] ?? []) !== [], 'Gap lists offer real class scopes');
+        $gapItems = array_slice($gapScopes['classes']['items'] ?? [], 0, 2);
+        if ($gapItems !== []) {
+            $assertArchive('timetable-gaps', $archiveFor('timetable-gaps', $gapItems, __('document.title.timetable-gaps')), $gapItems);
+        }
+    }
+} finally {
+    $pdo->rollBack();
 }
 
 echo "Fixtures for the empty scopes (rolled back)\n";

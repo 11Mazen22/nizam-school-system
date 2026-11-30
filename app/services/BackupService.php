@@ -528,12 +528,23 @@ final class BackupService
         // "1906 ... has been ignored" under this connection's strict
         // sql_mode, aborting the whole replay. mysqldump itself has the
         // same exclusion for the same reason.
+        //
+        // Ask information_schema for a real generation expression rather than
+        // matching "GENERATED" in SHOW COLUMNS' Extra: MySQL 8 reports
+        // `DEFAULT_GENERATED` there for an ordinary `timestamp DEFAULT
+        // CURRENT_TIMESTAMP` column. Excluding those dropped created_at and
+        // updated_at from the dump, and the replay re-stamped them with the
+        // restore time -- a backup that was not byte-identical to its source
+        // (found by tests/backup-archive.php on MySQL 8.4).
         $generated = [];
-        $colStmt = $pdo->query("SHOW COLUMNS FROM `{$table}`");
+        $colStmt = $pdo->prepare(
+            'SELECT COLUMN_NAME AS column_name FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = :table
+               AND COALESCE(generation_expression, \'\') <> \'\''
+        );
+        $colStmt->execute(['table' => $table]);
         foreach ($colStmt->fetchAll(PDO::FETCH_ASSOC) as $col) {
-            if (stripos($col['Extra'], 'GENERATED') !== false) {
-                $generated[] = $col['Field'];
-            }
+            $generated[] = (string) $col['column_name'];
         }
 
         $stmt = $pdo->query("SELECT * FROM `{$table}`" . $orderClause);

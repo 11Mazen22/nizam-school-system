@@ -57,10 +57,17 @@ CREATE TABLE executive_memberships (
   KEY idx_executive_membership_teacher (teacher_id),
   KEY idx_executive_membership_department (department_id, status),
   KEY idx_executive_membership_position (position_id),
+  -- No ON DELETE / ON UPDATE clause on the two identity keys on purpose:
+  -- MySQL 8.0.16+ refuses a CHECK constraint on a column that carries a
+  -- foreign-key referential action (error 3823), and the identity CHECK below
+  -- is the guarantee that a membership names a login or a staff record.
+  -- Leaving the clauses off keeps both engines' default (delete RESTRICT,
+  -- update NO ACTION), which is the same rejection the explicit RESTRICT
+  -- gave, without tripping the MySQL restriction.
   CONSTRAINT fk_executive_membership_user
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id),
   CONSTRAINT fk_executive_membership_teacher
-    FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (teacher_id) REFERENCES teachers(id),
   CONSTRAINT fk_executive_membership_position
     FOREIGN KEY (position_id) REFERENCES executive_positions(id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_executive_membership_department

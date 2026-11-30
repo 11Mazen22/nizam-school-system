@@ -4,6 +4,89 @@ Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
 
+> **Release pass (2026-11-30) — the shipped install, then staging.** This box
+> supersedes the 2026-11-29 boxes below for release status. Register **251 VC /
+> 0 IU / 11 BL / 0 NS over 262 rows**; the eleven blockers are unchanged and all
+> external.
+>
+> **What this pass fixed — every one found on a clean MySQL 8.4.13 install, not
+> on the developer database:**
+>
+> - **MySQL 8.4 could not install the executive tables at all.** A column used by
+>   a CHECK constraint may carry no referential action (error 3823 — even an
+>   explicit `RESTRICT` fails), and a stored generated column's base column may
+>   not carry `CASCADE`/`SET NULL` (error 1215). `047`, `048`, `099`, `111` and
+>   `112` (both trees) keep every guarantee and drop only the incompatible
+>   clause; migration `110` renames the reserved `rank` column to
+>   `position_rank`. A clean 8.4 install now applies **109 migrations + 8 seeds**
+>   and the identity CHECK accepts a membership with a login while refusing one
+>   with neither subject.
+> - **A fresh install granted less than an upgrade.** The migrations that grant
+>   by role code ran before the role seed created `admin` and `staff`, so a new
+>   school silently lost executive, homework, rubric, project, calendar and
+>   front-office rights. Both legacy templates are now created inside the
+>   migration that creates the other seventeen (no separate `019a` file, so every
+>   migration name stays `NNN_name.sql`), and a clean install grants `admin`
+>   132/133 and `staff` its full template — byte-identical to the developer
+>   database.
+> - **An administrator could author a learner's private reflection.** The
+>   self-maintaining seed grant handed `reflections.write` to `admin`. The seed
+>   cross-join now excludes it and migration `113` revokes it from every
+>   non-learner role on an install that already holds it. Only `student` holds it
+>   on both databases; `tests/access-matrix.php` 13/13 asserts the map.
+> - **Editing the Administrator role handed that right back.** Saving or
+>   renaming `admin` rebuilt its authority from the whole 133-code catalogue, so
+>   the learner-only grant returned to an adult account. The clean-install HTTP
+>   suite caught it as a 133-vs-132 change. `RoleService` now rebuilds the
+>   administrator from every code except the learner-exclusive ones, and
+>   `tests/roles-governance.php` fails if an edit ever restores
+>   `reflections.write`.
+> - **The board template was wider than what ships.** A fresh install gives
+>   `owner` every `*.view` plus export and backup (111 rights). The developer
+>   database carried 21 hand-granted management rights; those were drift and were
+>   removed from the developer database rather than encoded as a migration. The
+>   regenerated documents now describe the school an installer produces.
+> - **A UTC database clock aged today's work by a day.** Dates are stored as
+>   local school dates, but a managed PostgreSQL session defaults to UTC while
+>   the school works in Africa/Cairo; between 22:00 and 00:00 UTC an application
+>   moved minutes earlier reported a full day of waiting. `app/Database.php` now
+>   sets the session timezone to the application's on both drivers, and
+>   `database/migrate.php`, `seed.php` and `migrate-pg.php` stamp rows on the same
+>   clock.
+> - **A MySQL 8.4 backup was not a copy of its source.** MySQL 8 reports
+>   `DEFAULT_GENERATED` in `SHOW COLUMNS.Extra` for an ordinary
+>   `timestamp DEFAULT CURRENT_TIMESTAMP` column, and the dumper excluded
+>   anything matching "GENERATED". `created_at`/`updated_at` were therefore
+>   absent from the dump and the replay re-stamped every row with the restore
+>   time. `BackupService` now asks `information_schema` for a real generation
+>   expression; the isolated restore is byte-identical again (26/26).
+> - **CI now installs a school, not an empty schema:** migrations, reference
+>   seeds, the two operator accounts the setup wizard creates
+>   (`.github/scripts/ci-baseline.php`), then the shipped official roster. The
+>   PHP job also lints `.github/scripts` and has a 45-minute timeout for that
+>   work.
+>
+> **Measured on this pass** (clean MySQL 8.4.13 and the developer MariaDB):
+> 188 tables, 133 permissions and 19 roles on both; identical grant grid on both;
+> `docs-consistency` 26/26, `access-matrix` 13/13, `role-guides` 160/160,
+> `online-readiness` 551/551; PostgreSQL fresh install and upgrade 60/60 over a
+> 115-entry manifest. The full `npm test` chain on the clean 8.4 database:
+> **118 steps, exit 0, zero failing assertions** (log `C:/Users/mazen/AppData/Local/Temp/opencode/npmtest-mysql84m.log`).
+>
+> **Staging** was built from this release line: environment `staging`, service
+> `nizam-staging`, startup log shows `Schema contract verified` over the shipped
+> manifest, `Production PostgreSQL smoke checks passed`, Apache up and a 200
+> health check; `/healthz` and `/readyz` answer, `/login` redirects and `/setup`
+> renders in both locales.
+>
+> **Production is untouched.** The live deployment remains `bca12f69`
+> (2026-11-23, commit `cf4a53f`, image `sha256:1f4d195c…`). A production build of
+> `692ed9d` was attempted on 2026-11-29 19:24Z and **failed** (`e43aadca`); it
+> never served traffic and is not reported as a deployment. Production
+> auto-deploy is disabled, and the deployment stays gated by the five external
+> approvals (`REQ-6.5`, `REQ-14.7`/`REQ-32.27`, `REQ-18.6`, `REQ-T.3`,
+> `REQ-W.1`) plus the legal, roster and audit work they name.
+
 > **Release phase (2026-11-29, second pass).** The owner has authorized the Git
 > release, staging and (conditionally) production. The intended production
 > target per `docs/deployment-railway.md` is Railway, not the installed Windows
