@@ -96,7 +96,9 @@ final class CommitteeRepository
              JOIN users u ON u.id = m.user_id
              JOIN roles r ON r.id = u.role_id
              WHERE m.committee_id = :committee
-             ORDER BY m.ended_at IS NOT NULL, FIELD(m.seat, \'chair\', \'secretary\', \'member\'), u.full_name'
+             ORDER BY m.ended_at IS NOT NULL,
+                      CASE m.seat WHEN \'chair\' THEN 1 WHEN \'secretary\' THEN 2 WHEN \'member\' THEN 3 ELSE 4 END,
+                      u.full_name'
         );
         $stmt->execute(['committee' => $committeeId]);
 

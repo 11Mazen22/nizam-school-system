@@ -85,7 +85,7 @@ final class BaccalaureateExceptionRepository
             "UPDATE baccalaureate_exception_cases
                 SET approval_status = 'rejected', approved_by = :actor,
                     approved_at = CURRENT_TIMESTAMP, rejection_reason = :reason,
-                    second_opportunity_granted = 0, second_opportunity_used_on = NULL
+                    second_opportunity_granted = FALSE, second_opportunity_used_on = NULL
               WHERE id = :id"
         );
         $stmt->execute(['actor' => $actorId, 'reason' => $reason, 'id' => $id]);

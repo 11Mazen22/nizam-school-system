@@ -65,7 +65,7 @@ final class NotificationPreferenceRepository
     public function mutedCategories(int $userId): array
     {
         $stmt = Database::connection()->prepare(
-            'SELECT category FROM notification_preferences WHERE user_id = :user AND is_enabled = 0'
+            'SELECT category FROM notification_preferences WHERE user_id = :user AND is_enabled = FALSE'
         );
         $stmt->execute(['user' => $userId]);
 

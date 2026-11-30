@@ -735,7 +735,7 @@ final class PortalService
             $params['class'] = $classId;
         }
         $sql .= ' GROUP BY s.id, s.student_code, s.full_name, c.name
-                  HAVING absences > 0
+                  HAVING SUM(CASE WHEN ar.status = \'absent\' THEN 1 ELSE 0 END) > 0
                   ORDER BY absences DESC, lates DESC
                   LIMIT 25';
         $stmt = Database::connection()->prepare($sql);

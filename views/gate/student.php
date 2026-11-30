@@ -244,9 +244,9 @@ require dirname(__DIR__) . '/layout/start.php';
           <select class="form-select form-select-sm" name="guardian_id" aria-label="<?= e(__('gate.by_guardian')) ?>">
             <option value=""><?= e(__('gate.choose_guardian')) ?></option>
             <?php foreach ($guardians as $guardian): ?>
-              <option value="<?= (int) $guardian['id'] ?>" <?= (int) $guardian['can_pickup'] === 1 ? '' : 'disabled' ?>>
+              <option value="<?= (int) $guardian['id'] ?>" <?= dbBool($guardian['can_pickup']) ? '' : 'disabled' ?>>
                 <?= e((string) $guardian['full_name']) ?> — <?= e((string) $guardian['relationship']) ?>
-                <?= (int) $guardian['can_pickup'] === 1 ? '' : ' (' . __('gate.not_permitted') . ')' ?>
+                <?= dbBool($guardian['can_pickup']) ? '' : ' (' . __('gate.not_permitted') . ')' ?>
               </option>
             <?php endforeach; ?>
           </select>

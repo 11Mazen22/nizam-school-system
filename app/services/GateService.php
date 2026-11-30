@@ -249,7 +249,7 @@ final class GateService
             if ($link === null) {
                 throw new RuntimeException('invalid_guardian');
             }
-            if ((int) $link['can_pickup'] !== 1) {
+            if (!dbBool($link['can_pickup'])) {
                 throw new RuntimeException('guardian_not_permitted');
             }
             $releasedTo = (string) $link['full_name'];

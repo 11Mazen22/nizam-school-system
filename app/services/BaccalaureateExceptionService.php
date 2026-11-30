@@ -123,7 +123,7 @@ final class BaccalaureateExceptionService
     public function useSecondOpportunity(int $caseId, string $date, ?int $actorId): void
     {
         $case = $this->requireCase($caseId);
-        if ((string) $case['approval_status'] !== 'approved' || (int) $case['second_opportunity_granted'] !== 1) {
+        if ((string) $case['approval_status'] !== 'approved' || !dbBool($case['second_opportunity_granted'])) {
             throw new RuntimeException(self::ERR_SECOND_NOT_GRANTED);
         }
         if ($case['second_opportunity_used_on'] !== null) {
@@ -169,7 +169,7 @@ final class BaccalaureateExceptionService
             if ((string) $case['case_type'] === 'year_illness') {
                 $yearNotCounted = true;
             }
-            if ((int) $case['second_opportunity_granted'] === 1) {
+            if (dbBool($case['second_opportunity_granted'])) {
                 if ($case['second_opportunity_used_on'] === null) {
                     $secondAvailable = true;
                 } else {

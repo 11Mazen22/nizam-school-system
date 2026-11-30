@@ -189,7 +189,7 @@ final class DataGovernanceRepository
     {
         $stmt = $this->db->prepare(
             'SELECT COUNT(*) FROM information_schema.COLUMNS
-              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tbl AND COLUMN_NAME = :col'
+              WHERE TABLE_SCHEMA = ' . $this->schemaExpression() . ' AND TABLE_NAME = :tbl AND COLUMN_NAME = :col'
         );
         $stmt->execute(['tbl' => $table, 'col' => $column]);
 
@@ -238,20 +238,31 @@ final class DataGovernanceRepository
      */
     public function coverage(): array
     {
+        // DATABASE() is MySQL-only; PostgreSQL scopes the same metadata by
+        // the public schema. The rest of the query is identical on both.
+        $schema = $this->schemaExpression();
         $tables = (int) $this->db->query(
             "SELECT COUNT(*) FROM information_schema.TABLES
-              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> 'migrations'"
+              WHERE TABLE_SCHEMA = {$schema} AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> 'migrations'"
         )->fetchColumn();
         $columns = (int) $this->db->query(
             "SELECT COUNT(*) FROM information_schema.COLUMNS
-              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'migrations'"
+              WHERE TABLE_SCHEMA = {$schema} AND TABLE_NAME <> 'migrations'"
         )->fetchColumn();
         $documented = (int) $this->db->query(
             "SELECT COUNT(*) FROM data_dictionary_fields f
               JOIN information_schema.COLUMNS c
-                ON c.TABLE_SCHEMA = DATABASE() AND c.TABLE_NAME = f.table_name AND c.COLUMN_NAME = f.column_name"
+                ON c.TABLE_SCHEMA = {$schema} AND c.TABLE_NAME = f.table_name AND c.COLUMN_NAME = f.column_name"
         )->fetchColumn();
 
         return ['tables' => $tables, 'columns' => $columns, 'documented_columns' => $documented];
+    }
+
+    /** SQL expression for the current schema name, portable across engines. */
+    private function schemaExpression(): string
+    {
+        return $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
+            ? "'public'"
+            : 'DATABASE()';
     }
 }

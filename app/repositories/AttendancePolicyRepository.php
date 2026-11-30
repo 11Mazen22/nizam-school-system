@@ -115,7 +115,7 @@ final class AttendancePolicyRepository
     {
         $stmt = $this->db->prepare(
             'SELECT * FROM attendance_policy_rules
-              WHERE is_active = 1
+              WHERE is_active = TRUE
                 AND effective_from <= :on
                 AND (effective_to IS NULL OR effective_to >= :on2)
               ORDER BY effective_from DESC, id DESC'

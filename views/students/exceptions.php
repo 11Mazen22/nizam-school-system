@@ -170,7 +170,7 @@ require dirname(__DIR__) . '/layout/start.php';
                 <?php endif; ?>
               </td>
               <td data-label="<?= e(__('article10.second')) ?>" class="small">
-                <?php if ((int) $case['second_opportunity_granted'] !== 1): ?>
+                <?php if (!dbBool($case['second_opportunity_granted'])): ?>
                   —
                 <?php elseif ($case['second_opportunity_used_on'] !== null): ?>
                   <?= e(__('article10.second_used_on', ['date' => (string) $case['second_opportunity_used_on']])) ?>
@@ -191,7 +191,7 @@ require dirname(__DIR__) . '/layout/start.php';
                       <button type="submit" class="btn btn-sm btn-outline-danger"><?= e(__('article10.reject')) ?></button>
                     </form>
                   </div>
-                <?php elseif (hasPermission('students.edit') && $status === 'approved' && (int) $case['second_opportunity_granted'] === 1 && $case['second_opportunity_used_on'] === null): ?>
+                <?php elseif (hasPermission('students.edit') && $status === 'approved' && dbBool($case['second_opportunity_granted']) && $case['second_opportunity_used_on'] === null): ?>
                   <form method="post" action="/students/<?= (int) $studentId ?>/exceptions/<?= (int) $case['id'] ?>/second-opportunity" class="d-flex gap-1">
                     <?= CsrfMiddleware::field() ?>
                     <input type="date" class="form-control form-control-sm" name="used_on" value="<?= e(date('Y-m-d')) ?>" required>

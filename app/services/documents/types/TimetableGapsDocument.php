@@ -51,7 +51,7 @@ final class TimetableGapsDocument extends DocumentType
             return [];
         }
         $stmt = Database::connection()->prepare(
-            "SELECT DISTINCT c.id, c.name, g.name_ar AS grade_ar, g.name_en AS grade_en
+            "SELECT DISTINCT c.id, c.name, g.name_ar AS grade_ar, g.name_en AS grade_en, g.sort_order
              FROM timetable_gaps tg
              JOIN classes c ON c.id = tg.class_id
              JOIN grades g ON g.id = c.grade_id

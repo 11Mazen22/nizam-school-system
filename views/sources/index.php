@@ -150,7 +150,7 @@ $today = date('Y-m-d');
                   <?php endif; ?>
                 </td>
                 <td class="small">
-                  <?php if ((int) $row['contains_personal_data'] === 1): ?>
+                  <?php if (dbBool($row['contains_personal_data'])): ?>
                     <span class="badge text-bg-warning"><?= e(__('sources.personal_yes')) ?></span>
                     <?php if (!empty($row['data_categories'])): ?>
                       <div class="text-muted"><?= e((string) $row['data_categories']) ?></div>

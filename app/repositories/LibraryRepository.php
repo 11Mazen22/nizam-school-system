@@ -228,7 +228,14 @@ final class LibraryRepository
             $sql .= ' WHERE r.status = :status';
             $params['status'] = $status;
         }
-        $sql .= ' ORDER BY FIELD(r.status, \'ready\', \'waiting\', \'fulfilled\', \'cancelled\'),
+        // FIELD() is MySQL-only; the CASE form orders identically on both.
+        $sql .= ' ORDER BY CASE r.status
+                               WHEN \'ready\' THEN 1
+                               WHEN \'waiting\' THEN 2
+                               WHEN \'fulfilled\' THEN 3
+                               WHEN \'cancelled\' THEN 4
+                               ELSE 5
+                           END,
                            r.reserved_at ASC, r.id ASC';
 
         $stmt = Database::connection()->prepare($sql);

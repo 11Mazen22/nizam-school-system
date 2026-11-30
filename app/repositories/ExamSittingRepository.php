@@ -360,7 +360,7 @@ final class ExamSittingRepository
             "SELECT 1 FROM baccalaureate_exception_cases
               WHERE student_id = :student AND academic_year_id = :year
                 AND approval_status = 'approved'
-                AND (second_opportunity_granted = 1 OR case_type IN ('exceptional_absence', 'exam_illness', 'sudden_illness_exam'))
+                AND (second_opportunity_granted = TRUE OR case_type IN ('exceptional_absence', 'exam_illness', 'sudden_illness_exam'))
                 AND second_opportunity_used_on IS NULL
               LIMIT 1"
         );

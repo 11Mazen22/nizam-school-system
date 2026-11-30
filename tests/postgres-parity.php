@@ -224,6 +224,27 @@ try {
         fwrite(STDOUT, '        ' . $e->getMessage() . "\n");
     }
 
+    // The screens the staging route sweep still answered 500 on: each used a
+    // MySQL-only construct (FIELD ordering, HAVING on a select alias, CAST AS
+    // SIGNED, DATABASE() metadata) that PostgreSQL rejects. These are the
+    // exact repository/service calls the controllers make.
+    try {
+        $routines = (new App\Repositories\OperatingCalendarRepository())->routines($yearId, true);
+        $roomWarnings = (new App\Repositories\RoomRepository())->capacityWarnings($yearId);
+        $reservations = (new App\Repositories\LibraryRepository())->allReservations(null);
+        $committeeMembers = (new App\Repositories\CommitteeRepository())->members(0);
+        $coverage = (new App\Repositories\DataGovernanceRepository())->coverage();
+        $affairs = (new App\Services\PortalService())->studentAffairsWorkspace($yearId);
+        check(
+            is_array($routines) && is_array($roomWarnings) && is_array($reservations)
+            && is_array($committeeMembers) && is_array($coverage) && is_array($affairs),
+            'The calendar, rooms, library, committees, governance and student-affairs calls run on PostgreSQL'
+        );
+    } catch (Throwable $e) {
+        check(false, 'The calendar, rooms, library, committees, governance and student-affairs calls run on PostgreSQL');
+        fwrite(STDOUT, '        ' . $e->getMessage() . "\n");
+    }
+
     // PostgreSQL mirrors the MySQL SMALLINT flags, not booleans.
     $pdo->prepare('INSERT INTO classes (grade_id, academic_year_id, name, capacity, is_active) VALUES (?, ?, ?, 30, 1) RETURNING id')
         ->execute([$gradeId, $yearId, 'PG1']);

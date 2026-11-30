@@ -129,20 +129,25 @@ final class RoomRepository
      */
     public function capacityWarnings(int $yearId): array
     {
+        // PostgreSQL refuses a select-list alias in HAVING and has no SIGNED
+        // cast, so the grouped result is filtered and ordered in an outer
+        // query. Both engines accept this shape.
         $stmt = Database::connection()->prepare(
-            "SELECT r.id AS room_id, r.code AS room_code, r.name_en, r.name_ar, r.capacity,
-                    c.id AS class_id, c.name AS class_name,
-                    COUNT(*) AS lessons,
-                    (SELECT COUNT(*) FROM student_enrollments e
-                     WHERE e.class_id = c.id AND e.academic_year_id = :year2 AND e.status = 'active') AS enrolled
-             FROM timetables t
-             JOIN rooms r ON r.id = t.room_id
-             JOIN classes c ON c.id = t.class_id
-             WHERE t.academic_year_id = :year
-               AND r.capacity IS NOT NULL
-             GROUP BY r.id, r.code, r.name_en, r.name_ar, r.capacity, c.id, c.name
-             HAVING enrolled > r.capacity
-             ORDER BY (CAST(enrolled AS SIGNED) - CAST(r.capacity AS SIGNED)) DESC, r.code ASC"
+            "SELECT * FROM (
+                 SELECT r.id AS room_id, r.code AS room_code, r.name_en, r.name_ar, r.capacity,
+                        c.id AS class_id, c.name AS class_name,
+                        COUNT(*) AS lessons,
+                        (SELECT COUNT(*) FROM student_enrollments e
+                         WHERE e.class_id = c.id AND e.academic_year_id = :year2 AND e.status = 'active') AS enrolled
+                 FROM timetables t
+                 JOIN rooms r ON r.id = t.room_id
+                 JOIN classes c ON c.id = t.class_id
+                 WHERE t.academic_year_id = :year
+                   AND r.capacity IS NOT NULL
+                 GROUP BY r.id, r.code, r.name_en, r.name_ar, r.capacity, c.id, c.name
+             ) warnings
+             WHERE warnings.enrolled > warnings.capacity
+             ORDER BY (warnings.enrolled - warnings.capacity) DESC, warnings.room_code ASC"
         );
         $stmt->execute(['year' => $yearId, 'year2' => $yearId]);
 

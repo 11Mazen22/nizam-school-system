@@ -89,7 +89,9 @@ final class OperatingCalendarRepository
     {
         $sql = 'SELECT * FROM calendar_routines WHERE academic_year_id = :year';
         if ($activeOnly) {
-            $sql .= ' AND is_active = 1';
+            // is_active is native BOOLEAN on PostgreSQL and TINYINT on MySQL;
+            // TRUE is 1 on MySQL and the only valid literal on PostgreSQL.
+            $sql .= ' AND is_active = TRUE';
         }
         $sql .= ' ORDER BY weekday ASC, title_en ASC';
 
