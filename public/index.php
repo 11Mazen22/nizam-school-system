@@ -190,10 +190,12 @@ $setupGate = new SetupGateMiddleware();
 
 $request = new Request();
 
-// The Setup Wizard gate runs before anything else, including the locale
-// switch and routing: while setup is incomplete nothing but /setup/* (and
-// /lang) is reachable, and once complete /setup/* is permanently
-// unreachable -- see SetupGateMiddleware's own docblock.
+// The session starts before the Setup Wizard gate because the gate's one
+// completed-installation exception (the wizard's own confirmation step) has
+// to read the signed-in role. Guarded inside the gate: nothing but /setup/*
+// and /lang is reachable before installation, and afterwards /setup/* is
+// closed to everyone except the administrator finishing that confirmation.
+$session->handle($request);
 if (!$setupGate->handle($request)) {
     exit;
 }

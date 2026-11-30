@@ -54,10 +54,21 @@ final class SetupGateMiddleware implements MiddlewareInterface
             return false;
         }
 
-        // Setup complete: block setup wizard, redirect to login
+        // Setup complete: block the wizard, redirect to login. The one
+        // exception is the wizard's own confirmation step: creating the
+        // first administrator already makes currentStep() report DONE, so
+        // without this the installer is bounced to /login before they can
+        // acknowledge the screen that writes system.setup_completed and its
+        // audit entry. It stays closed to anonymous visitors, and the
+        // endpoint below is idempotent, so a signed-in account replaying it
+        // cannot re-open or re-run the installer.
         if ($completed && $isSetupPath && !$isRecovery) {
-            Response::redirect('/login');
-            return false;
+            $isCompletionStep = $path === '/setup' || $path === '/setup/complete';
+            $isInstaller = ($_SESSION['role_code'] ?? '') === 'admin';
+            if (!$isCompletionStep || !$isInstaller) {
+                Response::redirect('/login');
+                return false;
+            }
         }
 
         return true;
