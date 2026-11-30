@@ -77,8 +77,8 @@ final class EmailService
      * Whether any transport is actually configured. A caller that reports
      * delivery to a human (the scheduler's test-email endpoint) must ask this
      * first: send() treats the disabled case as a deliberate no-op and returns
-     * true, which is right for best-effort notifications but would otherwise be
-     * read as "delivered".
+     * true, which is right for best-effort notifications but must not be read
+     * by an operator as a real delivery.
      */
     public function isEnabled(): bool
     {
