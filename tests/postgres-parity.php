@@ -131,6 +131,47 @@ try {
     $seeded = $seeds->run($pdo, $root . '/database/seeds-pg');
     check($seeded['failure'] === null, 'All PostgreSQL seeds apply');
 
+    // The legacy staff template on PostgreSQL must carry exactly the rights the
+    // module migrations grant by role code, and migration 114 must not have
+    // widened anybody else on the way there.
+    $staffCodes = array_map('strval', $pdo->query(
+        "SELECT p.code FROM role_permissions rp
+           JOIN roles r ON r.id = rp.role_id
+           JOIN permissions p ON p.id = rp.permission_id
+          WHERE r.code = 'staff' ORDER BY p.code"
+    )->fetchAll(PDO::FETCH_COLUMN));
+    $documentedStaff = [
+        'academic_years.view', 'activity_log.view', 'announcements.view',
+        'assets.view', 'assignments.view', 'attendance.manage', 'attendance.view',
+        'calendar.view', 'classes.view', 'collaboration.post', 'collaboration.view',
+        'committees.view', 'emergency.view', 'exams.view',
+        'executive.delegations.view', 'executive.view', 'facilities.view',
+        'front_office.view', 'gate.manage', 'gate.view', 'grades.view',
+        'homework.view', 'improvement.view', 'maintenance.view', 'projects.view',
+        'reports.export', 'reports.view', 'rubrics.view', 'safety.view',
+        'students.create', 'students.edit', 'students.view', 'subjects.view',
+        'teachers.view', 'timetable.view', 'trips.view', 'welfare.view',
+    ];
+    sort($documentedStaff);
+    check($staffCodes === $documentedStaff, 'The staff template holds its documented 37 rights');
+    $sensitiveStaff = (int) $pdo->query(
+        "SELECT COUNT(*) FROM role_permissions rp
+           JOIN roles r ON r.id = rp.role_id
+           JOIN permissions p ON p.id = rp.permission_id
+          WHERE r.code = 'staff'
+            AND p.code IN ('users.manage', 'roles.manage', 'settings.manage',
+                           'privacy.view', 'finance.view', 'hr.view', 'payroll.view')"
+    )->fetchColumn();
+    check($sensitiveStaff === 0, 'The staff template holds no administration, settings, privacy, finance or HR right');
+    $grantByRole = static function (PDO $pdo, string $role): int {
+        return (int) $pdo->query(
+            "SELECT COUNT(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+              WHERE r.code = " . $pdo->quote($role)
+        )->fetchColumn();
+    };
+    check($grantByRole($pdo, 'admin') === 132, 'The administrator still holds 132 rights');
+    check($grantByRole($pdo, 'owner') === 111, 'The board owner still holds 111 rights');
+
     $columns = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_name = 'teacher_assignments'")->fetchAll(PDO::FETCH_COLUMN);
     check(in_array('weekly_periods_source', $columns, true), 'Migration 030 adds the load-source column');
     $subjectColumns = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_name = 'teacher_subjects'")->fetchAll(PDO::FETCH_COLUMN);

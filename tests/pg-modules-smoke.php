@@ -193,6 +193,24 @@ try {
     )->fetchColumn();
     check((int) $adminGranted === 3, 'The administrator role received the new permissions');
 
+    // Migration 114 converges the legacy staff template on an installation
+    // whose role row arrived after the module migrations. On a fresh install it
+    // must be a no-op, and the template must hold exactly the documented set --
+    // the same 37 the MySQL fresh install and the developer database hold.
+    $staffCount = (int) $pdo->query(
+        "SELECT COUNT(*) FROM role_permissions rp
+         JOIN roles r ON r.id = rp.role_id WHERE r.code = 'staff'"
+    )->fetchColumn();
+    check($staffCount === 37, 'The staff template holds its documented 37 rights on PostgreSQL (got ' . $staffCount . ')');
+    $staffSensitive = (int) $pdo->query(
+        "SELECT COUNT(*) FROM role_permissions rp
+         JOIN roles r ON r.id = rp.role_id
+         JOIN permissions p ON p.id = rp.permission_id
+         WHERE r.code = 'staff'
+           AND p.code IN ('users.manage', 'settings.manage', 'privacy.view', 'finance.view', 'hr.view', 'roles.manage')"
+    )->fetchColumn();
+    check($staffSensitive === 0, 'The staff template holds no account, settings, privacy, finance or HR right');
+
     $positions = (int) $pdo->query('SELECT COUNT(*) FROM executive_positions')->fetchColumn();
     check($positions === 9, 'Nine editable position templates are suggested (got ' . $positions . ')');
 
