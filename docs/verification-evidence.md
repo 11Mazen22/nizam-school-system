@@ -1879,10 +1879,229 @@ were still present. The installation is durable across restarts.
 ### 22.4 What this does not claim
 
 - No role acceptance on staging yet: only the installation administrator exists.
-  The 19-role browser/API acceptance matrix remains outstanding.
+  The 19-role browser/API acceptance matrix remains outstanding. *(Superseded by
+  §23: the matrix ran on the final deployment and every role matched its
+  permission set.)*
 - No real school identity or record was created; the only account is the marked
   synthetic administrator.
 - Email delivery, scheduled jobs and document rendering were not exercised on
   the Railway runtime in this pass.
 - Production migration, backup/restore and cut-over remain gated by the
   institutional decisions in `docs/decision-package.md`.
+
+## 23. Final release pass - staging acceptance (2026-11-30, `e381549`)
+
+### 23.1 Release identity and CI
+
+`HEAD`, `origin/master` and the release commit are the same SHA:
+`e381549dea9726f6d912ff14eec0668a28a99de9` ("Turn DirectorySlash off so the
+exact /assets rewrite can win"); the working tree was clean before this pass.
+GitHub Actions run **46511835105** on that SHA concluded **success** across the
+four jobs: PHP 8.2, PHP 8.3, PostgreSQL parity and the production container
+build. The local **120-step** chain exits 0 with no `FAIL` line, no fatal error
+and HTTP **2,188 passed, 0 failed, 0 skipped** (`npm-test-final.log`, 8,146
+lines). Two commits in this line are release fixes, not test edits:
+
+- `0123454` - PostgreSQL dialect defects (below).
+- `09b533a` + `e381549` - the packaged `/assets` route (below), with
+  `tests/route-integrity.php` pinning both the exact rewrite and
+  `DirectorySlash Off`.
+
+### 23.2 Staging deployment
+
+Deployment **`0a9440cc-4d94-4422-8dbd-c311961dd08c`** (created
+2026-11-30T20:59:54Z) is SUCCESS on service `nizam-staging`; image
+`sha256:2c4e0ae7d5ff0eecdee4834a761079ebab9680fd3078e3ee9d5947e30b01b0d2`.
+The container startup log records **116 migrations already applied, 69 required
+tables, 8 seed files**, `Schema contract verified`, and **186 durable tables**
+in the PostgreSQL smoke check. `/healthz` answers `200 ok` and `/readyz`
+`200 ready` on the final deployment.
+
+### 23.3 Two packaged-deployment defects fixed
+
+1. **`/assets` was unreachable in every packaged deployment.** Apache's
+   `mod_dir` answered the exact path with a 301 to `/assets/` before the
+   front-controller rewrite ran, so the asset register never reached PHP.
+   `public/.htaccess` now turns `DirectorySlash` off and rewrites only
+   `^assets/?$` to `index.php`; `/assets/css/...` and `/assets/js/...` are still
+   served as real files. Proven against the production image: before the fix
+   `/assets` -> **301**, after -> **302 to `/setup`** (the uninstalled
+   application's redirect) and `/assets/css/app.css` -> **200**. On staging the
+   installed register answers **200, 234,832 bytes**.
+2. **Seven screens returned 500 on PostgreSQL** because of MySQL-only SQL:
+   boolean comparison against `1`/`0`, a `HAVING` alias, `CAST(... AS SIGNED)`,
+   `FIELD()`, `DATABASE()` and a `DISTINCT` ordering column missing from the
+   select list. The calls were rewritten in portable SQL (boolean literals,
+   outer-query filtering, `CASE`, schema expression, explicit ordering column)
+   in `0123454`; `tests/postgres-parity.php` now exercises those exact calls and
+   passes **66/66** against PostgreSQL 18.
+
+### 23.4 Route-by-role acceptance
+
+The full matrix signs in one synthetic account per role template and requests
+every parameterless GET route that names exactly one permission: **142 routes x
+19 roles = 2,698 requests**, plus two sign-ins per role (2,736 HTTP requests).
+A role holding the permission must not be refused (200/302); a role without it
+must be refused with **403**. Result (2026-11-30T21:53:39Z,
+`storage/qa/staging-matrix.log` and `.json`): **every role matched its
+permission set** - **891 permitted requests answered 200/302**, **1,807
+withheld requests answered 403**, **zero** unexpected statuses and **zero**
+5xx, connection-level 0 or 419 responses. All 19 roles signed in.
+
+This is also the proof that the seven PostgreSQL 500s are gone: `/calendar`,
+`/calendar/operating`, `/student-affairs`, `/timetable/rooms`,
+`/timetable/gaps`, `/library/reservations` and `/data-governance` answer 200
+for every role that holds their permission and 403 for every role that does
+not. The student role's `/reflections` (3/3) is the newly linked learner page.
+
+### 23.5 Learner identity and the student portal
+
+The 19 role accounts were created through the real `/users` screen, then one
+synthetic student (`STAGING SYNTHETIC LEARNER`, marked in its notes) was
+created through the real registrar form and linked to `stg_student` through the
+real `/settings/identity` screen. A first run matched `stg_student_affairs` by
+prefix; the link was revoked with a reason and re-made to the learner account,
+and the script now matches the exact username. Evidence
+(`storage/qa/staging-learner.log`), **15/15**:
+
+- the administrator signs in; the registrar create form opens with a grade;
+- the learner record exists; the identity screen lists both sides;
+- the wrong-account link is absent (0 stray links) and the active link belongs
+  to `stg_student`;
+- the learner signs in, `/reflections` answers **200**, renders the linked
+  learner, accepts a marked synthetic reflection, and reads it back.
+
+A duplicate synthetic learner from the failed first run was archived through
+the real student screen (no delete), leaving one active synthetic learner. No
+real student, guardian or staff record exists on staging.
+
+### 23.6 Scheduled endpoints
+
+`storage/qa/staging-scheduler.php` runs against the final deployment with the
+staging `SCHEDULED_BACKUP_TOKEN`; evidence `storage/qa/staging-scheduler.log`,
+**19/19**:
+
+- all four trigger endpoints (`birthdays`, `executive-reminders`,
+  `year-rollover`, `cleanup`) refuse a wrong token with **401**;
+- each answers **200** with success for the real token;
+- the birthday scan reports the count it scanned and found **0** on the empty
+  roster;
+- `/backups/scheduled` answers 200, completes, and the backup **appears in the
+  application's own backup list** (session checked explicitly);
+- `/scheduled/test-notification` answers 200 and reports **failure** because no
+  SMTP server is configured - the honest result, not a false success.
+
+The GitHub Actions scheduled workflows still target the shared repository
+secret `NIZAM_URL`, which is not changed here; the four staging endpoints were
+therefore proven directly rather than by waiting for a workflow.
+
+### 23.7 Email
+
+Email cannot be delivered from staging: no SMTP variables are set, so the
+application reports delivery disabled and the test-notification endpoint fails
+honestly. The transport itself is proven locally by
+`tests/email-transport.php` (**15/15**) against `tests/support/smtp-sink.php`:
+envelope, Arabic MIME subject, dot-stuffing, plain and HTML parts, unreachable
+server returning false, disabled transport detected. Staging email delivery is
+recorded as an **external blocker**, not claimed.
+
+### 23.8 Document engine
+
+`GET /documents/executive-report/capabilities` offers **all five formats**
+(pdf, png, xlsx, csv, html). Each export answers **200** from the packaged
+image and is a real artifact, not an error page with a 200 (`19/19` checks,
+`storage/qa/staging-render.log`, 2026-11-30T21:59:15Z):
+
+| Format | Bytes | Proof |
+|---|---:|---|
+| PDF | 65,988 | `%PDF` header; `X-Nizam-Pages: 1`, read back by the engine |
+| PNG | 159,563 | PNG signature `89 50 4E 47` |
+| XLSX | 7,919 | ZIP/OOXML package with a workbook |
+| CSV | 277 | UTF-8 BOM so Excel opens Arabic correctly |
+| HTML | 914,462 | standalone document |
+
+This is the same engine the local `document-artifacts` suite drives with **389
+checks** (PDF page tree, A4 geometry, PNG dimensions, OOXML structure, Arabic
+BOM) and the production image proves with Chromium **153.0.8010.12** (PDF
+18,566 B / 1 page, PNG 43,567 B).
+
+The **bulk** pipeline (start, per-item steps, ZIP download) is exercised in the
+120-step chain by `tests/bulk-scopes.php`: real class scopes, a multi-format
+archive, one PDF per item, unique Arabic file names, and fixture rollback. On
+staging the bulk menu is intentionally empty for `students` because the
+synthetic install has **zero classes**: `StudentsDocument::bulkScopes()` returns
+no scope when no class exists, so there is nothing to bulk-export. This is the
+documented data-dependent rule, not a defect; the single-document render above
+proves the packaged Chromium/PDF/PNG path on staging.
+
+### 23.9 Accessibility and localization
+
+`tools/dev/qa-a11y.js` signs in as the staging administrator and audits every
+workspace in **Arabic RTL and English LTR at 1366 px and 360 px**. On the final
+deployment: **1,728 checks passed, 0 failed** across **108 audited pages** (29
+configured workspaces x 2 locales x 2 widths = 116 render attempts; the two
+record-detail screens `front-office-detail` and `gate-student` answer **404** on
+the zero-roster install and are skipped in all four combinations). Each page
+proves document language and direction, title, one `main`/`header`/`nav`
+landmark, exactly one `h1`, no heading skips, image alternatives, control and
+link names, no positive `tabindex`, 24x24 targets, WCAG AA contrast, visible
+keyboard focus and no horizontal overflow. Evidence:
+`storage/qa/a11y/a11y-report.json` and `a11y-final.log`. `tests/i18n-parity.php`
+is green in the 120-step chain.
+
+### 23.10 Counts
+
+| Population | Count | Notes |
+|---|---:|---|
+| Synthetic staging identities | **21** | 1 marked administrator + 20 `stg_*` accounts, all created through `/users` |
+| Staging active accounts | **20** | the 21st (`stg_escalate_admin`) is archived |
+| Real institutional users on staging | **0** | no roster or real identity imported |
+| Synthetic student records | **2** (1 active, 1 archived duplicate) | marked `STAGING SYNTHETIC LEARNER` |
+| Real students on staging | **0** | |
+| Production active accounts | **not measured** | production records were not accessed by policy |
+
+### 23.11 Production
+
+Production was not touched. The live deployment is still **`bca12f69`**
+(2026-11-23, commit `cf4a53f`); the failed `e43aadca` build of 2026-11-29 is
+the newest deployment row and **never served traffic**. Auto-deploy is
+disabled. No migration, seed, backup, synthetic account, fixture or deploy was
+run against production in this pass.
+
+### 23.12 Remaining external blockers
+
+The register keeps **10 BL rows**, all on named external dependencies: real
+school source files (`REQ-6.5`, `REQ-26.1`), the staff record-scope decision
+(`REQ-14.7`, `REQ-32.27`), the written legal review (`REQ-18.6`), the three
+optional capability scopes (`REQ-F.2`, `REQ-I.2`, `REQ-L.3`), agreed RPO/RTO
+(`REQ-T.3`) and the independent audit (`REQ-W.1`). Staging email credentials
+and the scheduled-workflow target are operational prerequisites recorded in the
+handover, not software defects.
+
+### 23.13 Administrator credential rotation
+
+After role acceptance, the staging administrator's password was rotated through
+the shipped `GET/POST /password/change` form (current password required), so the
+only administrator was not lost. The rotation script proves, in order: the old
+credential signs in; the form answers 200 and accepts the change (302 to
+`/dashboard`); the new credential reaches `/dashboard` and `/users`; the old
+credential no longer reaches an authenticated screen (it is refused, not merely
+redirected); and the operator credential file is rewritten atomically, mode
+0600, with the new password and a `rotated_utc` timestamp (2026-11-30T22:05:01Z).
+Only the administrator's own credential changed; the 20 `stg_*` role accounts
+retain their shared staging-only password.
+
+### 23.14 Classification
+
+**STAGING VERIFIED — INSTITUTIONAL ONBOARDING PENDING.** All software
+verification that can be performed on the staging installation is complete:
+the release is green in CI and in the 120-step local chain, the final
+deployment passes the startup contract, all 19 roles match their permission
+sets over 2,698 route checks, the learner portal, scheduler endpoints,
+document engine, persistence and the accessibility/localization gate all pass.
+What remains is institutional input, not software work: the real school roster
+and source files, the staff record-scope decision, written legal review, the
+three optional capability scopes, agreed RPO/RTO, the independent audit, SMTP
+credentials for staging, and a scheduler target that points at staging.
+Production cut-over is a separate authorization and has not happened:
+production still serves `bca12f69`.

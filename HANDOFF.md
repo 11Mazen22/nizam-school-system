@@ -4,6 +4,28 @@ Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
 
+> **Final release pass (2026-11-30, later than the boxes below).** Release
+> commit **`e381549`** is green in GitHub Actions run **46511835105** (PHP 8.2,
+> PHP 8.3, PostgreSQL parity, production container build); `HEAD ==
+> origin/master`, working tree clean. The local **120-step** chain on that tree
+> exits 0 with zero `FAIL`/fatal lines and HTTP **2,188 passed, 0 failed, 0
+> skipped** (`npm-test-final.log`, 8,146 lines).
+>
+> Staging is deployed from that commit: deployment **`0a9440cc`** (image
+> `sha256:2c4e0ae7…`), startup contract **116 migrations / 69 required tables /
+> 8 seeds / 186 durable tables**, `/healthz` and `/readyz` 200. Railway
+> **production is untouched** — live `bca12f69` (`cf4a53f`, 2026-11-23); the
+> failed `e43aadca` never served traffic; auto-deploy stays off.
+>
+> This pass fixed the last packaged-deployment defects: `/assets` was shadowed
+> by Apache's static directory (301, never reached PHP) — `DirectorySlash Off`
+> plus an exact rewrite, proven against the production image; and seven screens
+> returned 500 on PostgreSQL because of MySQL-only SQL (boolean literals,
+> `HAVING` aliases, `CAST AS SIGNED`, `FIELD()`, `DATABASE()`, `DISTINCT`
+> ordering) — fixed in `0123454`, PostgreSQL parity **66/66**. Role acceptance,
+> the learner portal, scheduler endpoints, document rendering, accessibility and
+> the exact classification are in **§8**, which is the handover.
+
 > **Release pass (2026-11-30) — the shipped install, then staging.** This box
 > supersedes the 2026-11-29 boxes below for release status. Register **252 VC / 0 IU / 10 BL / 0 NS over 262 rows**; `REQ-32.18` moved to VC when staging was installed, and the ten remaining blockers are all external.
 >
@@ -444,3 +466,98 @@ REQ-17.3 (IU).
 **Next, in order:** curriculum evaluation and improvement cycle
 (REQ-4.6); then the remaining Workstream B screens (admissions, finance,
 timetable, reports) whose visual pass is still the 60 portal screens only.
+
+## 8. Handover - 21 items (2026-11-30, commit `e381549`)
+
+The release is a **staging** release. Production is untouched. Every count below
+is measured; the full command log and evidence file are named in each row.
+
+1. **Release commit.** `e381549dea9726f6d912ff14eec0668a28a99de9` (code and
+   tests); this handover is committed after it as a documentation-only change,
+   so `HEAD == origin/master` and the working tree are clean. GitHub Actions
+   run **46511835105** is green on the release commit (PHP 8.2, PHP 8.3,
+   PostgreSQL parity, production image build), and the docs gates
+   (`docs-consistency`, `implementation-status`, `delivery-evidence`) are green
+   on the handover tree.
+2. **Local gate.** The 120-step `npm test` chain exits 0 on that tree: zero
+   `FAIL`, zero fatal errors, HTTP **2,188 passed / 0 failed / 0 skipped**
+   (`npm-test-final.log`, 8,146 lines).
+3. **Staging target.** Project `feisty-upliftment` (`d81757ed`), environment
+   `staging` (`f5c3721a`), service `nizam-staging` (`b0b30d86`), volume
+   `nizam-staging-volume` (`7ce088e9`) at `/data`,
+   `https://nizam-staging-staging.up.railway.app`.
+4. **Staging deployment.** `0a9440cc-4d94-4422-8dbd-c311961dd08c` is SUCCESS
+   (2026-11-30T20:59:54Z), image `sha256:2c4e0ae7...`. `/healthz` = 200 `ok`,
+   `/readyz` = 200 `ready`.
+5. **Startup contract.** Container log: **116 migrations already applied, 69
+   required tables, 8 seed files**, `Schema contract verified`, **186 durable
+   tables** in the PostgreSQL smoke check. `/setup` redirects for anonymous and
+   signed-in installers; the installation is complete.
+6. **Two packaged-deployment defects fixed.** `/assets` was shadowed by
+   Apache's static directory (301, never reached PHP): `DirectorySlash Off` plus
+   an exact rewrite, proven against the production image. Seven screens
+   returned 500 on PostgreSQL because of MySQL-only SQL: fixed in `0123454`.
+7. **Synthetic identities.** **21** total, all created through `/users` and
+   marked: 1 administrator (`staging.test.admin`, "Staging Test Administrator
+   (synthetic)") and 20 `stg_*` role accounts. **20 are active**;
+   `stg_escalate_admin` is archived. The shared staging-only password for the
+   20 role accounts lives in a 0600 file in the operator's temp directory. The
+   administrator credential was rotated through the shipped
+   `/password/change` form after acceptance: the old credential no longer signs
+   in, the new one reaches `/dashboard` and `/users`, and the 0600 file is
+   updated with `rotated_utc: 2026-11-30T22:05:01Z` (no administrator lost).
+8. **Real institutional users on staging.** **0** - no roster, guardian, staff
+   or student record from the school was imported. Production records were not
+   accessed.
+9. **Synthetic learner.** One active `STAGING SYNTHETIC LEARNER` (notes mark it
+   synthetic) linked to `stg_student` through the real identity screen; a
+   duplicate from the first failed run was archived, not deleted. **2 synthetic
+   student records exist in total (1 active, 1 archived); 0 real students.**
+10. **19-role acceptance.** **142 routes x 19 roles = 2,698 checks**: 891
+    permitted requests answered 200/302, 1,807 withheld requests answered 403,
+    **zero** unexpected statuses, **zero** 5xx/0/419. Every role matched its
+    permission set (`storage/qa/staging-matrix.log`).
+11. **Learner portal.** `storage/qa/staging-learner.log`: **15/15** - sign-in,
+    `/reflections` 200, linked identity rendered, synthetic reflection written
+    and read back.
+12. **Scheduled endpoints.** `storage/qa/staging-scheduler.log`: **19/19** -
+    wrong token 401 on all four triggers, 200 on each with the real token,
+    birthday scan found 0, `/backups/scheduled` completed and appears in the
+    application backup list, test notification reports failure honestly.
+13. **Email.** Staging has **no SMTP variables**, so delivery is not claimed and
+    the test endpoint fails honestly. The transport is proven locally by
+    `tests/email-transport.php` **15/15** against an SMTP sink. This is an
+    external blocker for staging, not a software defect.
+14. **Document engine.** `storage/qa/staging-render.log`: **19/19** - the
+    packaged image renders `executive-report` as PDF (65,988 B, 1 page), PNG
+    (159,563 B), XLSX (7,919 B), CSV (277 B, UTF-8 BOM) and HTML (914,462 B);
+    the capabilities menu offers all five.
+15. **Runtime image.** The production image carries Node, Playwright and
+    Chromium 153; the entrypoint owns `/data/storage` so `www-data` can write;
+    `proc_open` is allowed while shell functions stay disabled. Local PDF (1
+    page, 18,566 B) and PNG (43,567 B) renders prove the runtime.
+16. **PostgreSQL parity.** `tests/postgres-parity.php` **66/66** on PostgreSQL
+    18, including every call the dialect fix touched. MySQL suites for the same
+    areas are green locally.
+17. **Migration 114.** `114_staff_role_grants.sql` exists in both manifests and
+    both trees; **17/17** checks on fresh MySQL 8.4 and PostgreSQL 18; **37
+    exact staff codes**, no duplicates, idempotent, historical 17 -> 37 path,
+    admin 132 / owner 111 untouched.
+18. **Persistence and backup.** A redeploy retained the installation and its
+    data; the scheduled backup completed and is listed in the application. The
+    `/data` volume holds the storage tree.
+19. **Accessibility and localization.** `storage/qa/a11y/a11y-report.json`:
+    **1,728 checks, 0 failed** over 108 audited pages (29 configured workspaces
+    x 2 locales x 2 widths; the two record-detail screens that answer 404 on the
+    zero-roster install are skipped in all four combinations). The i18n parity
+    gate passes in the 120-step chain.
+20. **Production.** Untouched. Live deployment `bca12f69` (2026-11-23, commit
+    `cf4a53f`); the failed `e43aadca` build never served; auto-deploy is off. No
+    migration, seed, backup, account, fixture or deploy ran against production.
+21. **Classification and next gate.** **STAGING VERIFIED — INSTITUTIONAL
+    ONBOARDING PENDING.** All software verification on staging is complete;
+    moving beyond it needs the 10 external `BL` rows (real roster and source
+    files, staff-record scope, written legal review, three optional capability
+    scopes, RPO/RTO, independent audit) plus SMTP credentials and a scheduler
+    target that points at staging. Production cut-over stays an explicit,
+    separate authorization.
