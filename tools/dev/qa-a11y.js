@@ -43,6 +43,7 @@ const args = Object.fromEntries(
 
 const BASE = args.base || 'http://127.0.0.1:8098';
 const PASSWORD = args.password || 'QaPass!2026';
+const USER = args.user || 'qa_admin';
 const WIDTHS = String(args.widths || '1366,360')
   .split(',')
   .map((value) => parseInt(value, 10))
@@ -375,7 +376,7 @@ async function focusProbe(page) {
 async function login(context) {
   const page = await context.newPage();
   await page.goto(BASE + '/login', { waitUntil: 'load' });
-  await page.fill('#username', 'qa_admin');
+  await page.fill('#username', USER);
   await page.fill('#password', PASSWORD);
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.press('#password', 'Enter')]);
   if (!page.url().includes('/dashboard')) {
@@ -403,6 +404,14 @@ async function login(context) {
         const response = await page.goto(BASE + workspace.path, { waitUntil: 'load' });
         const status = response ? response.status() : 0;
         const label = workspace.name + ' ' + locale + ' ' + width + 'px';
+        if (status === 404) {
+          // Detail screens are addressed by record id; an installation with no
+          // record of that type answers 404 for /…/1, which is correct. The
+          // missing record is not an accessibility defect, so the page is
+          // skipped rather than failed.
+          console.log('  skip  ' + label + ': no record for this detail screen (404)');
+          continue;
+        }
         if (status !== 200) {
           check(false, label + ': renders', 'status ' + status);
           continue;

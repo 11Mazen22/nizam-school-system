@@ -171,7 +171,7 @@ php tests/postgres-workflows.php
 | Repositories | 89 |
 | Services | 140 |
 | View templates | 263 |
-| Test suites | 128 |
+| Test suites | 130 |
 | GET routes | 252 |
 | POST routes | 413 |
 | Registered routes | 665 |

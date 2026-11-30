@@ -128,6 +128,7 @@ require dirname(__DIR__) . '/layout/start.php';
             <form method="post" action="/timetable/publish" class="d-flex gap-2">
               <?= CsrfMiddleware::field() ?>
               <input type="text" name="note" class="form-control form-control-sm" maxlength="255"
+                     aria-label="<?= e(__('timetable.publication_note_optional')) ?>"
                      placeholder="<?= e(__('timetable.publication_note_optional')) ?>">
               <button class="btn btn-sm btn-primary text-nowrap"><?= icon('check') ?> <?= e(__('timetable.publish')) ?></button>
             </form>
@@ -136,6 +137,7 @@ require dirname(__DIR__) . '/layout/start.php';
             <form method="post" action="/timetable/withdraw" class="d-flex gap-2" data-confirm="<?= e(__('timetable.confirm_withdraw')) ?>">
               <?= CsrfMiddleware::field() ?>
               <input type="text" name="note" class="form-control form-control-sm" maxlength="255" required
+                     aria-label="<?= e(__('timetable.withdraw_reason')) ?>"
                      placeholder="<?= e(__('timetable.withdraw_reason')) ?>">
               <button class="btn btn-sm btn-outline-danger text-nowrap"><?= icon('x') ?> <?= e(__('timetable.withdraw')) ?></button>
             </form>

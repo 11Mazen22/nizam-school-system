@@ -40,6 +40,24 @@
 
 FROM composer:2.8@sha256:5248900ab8b5f7f880c2d62180e40960cd87f60149ec9a1abfd62ac72a02577c AS composer-bin
 
+# The document engine renders PDF/PNG with headless Chromium through the
+# Playwright package that package.json already declares as a runtime
+# dependency. This stage installs exactly those two packages (production
+# dependencies only) and Playwright's matching Chromium build; the runtime
+# stage copies the result and installs the same shared libraries. The image
+# used to ship neither Node nor a browser, so every PDF/PNG export on the
+# online deployment answered "The PDF engine is not available on this
+# server" -- found by exporting a real document on staging, not by reading
+# the code.
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS renderer
+
+WORKDIR /render
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
+ENV PLAYWRIGHT_BROWSERS_PATH=/render/browsers
+RUN npx playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
+
 FROM php:8.3-apache-bookworm@sha256:a14446c32a3c8aeb9b4dac7fb73b03dfd8006e670d9b43ea7947e4030d3cbae6 AS php-base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -86,6 +104,18 @@ COPY packaging-online/php-production.ini /usr/local/etc/php/conf.d/zz-nizam-prod
 WORKDIR /var/www/html
 COPY . .
 COPY --from=vendor-builder /build/vendor ./vendor
+
+# Node, the Playwright packages and the Chromium build they expect. Kept out
+# of the build context (node_modules/ is ignored) and copied from the stage
+# above so the browser version always matches the package the application
+# imports. install-deps repeats Playwright's own library list against this
+# stage's Debian packages.
+COPY --from=renderer /usr/local/bin/node /usr/local/bin/node
+COPY --from=renderer /render/node_modules ./node_modules
+COPY --from=renderer /render/browsers /opt/playwright
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
+RUN node ./node_modules/playwright/cli.js install-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
 
 # config/config.php is written by entrypoint.sh from environment variables
 # at container start -- the same "provisioning writes config.php, the Setup

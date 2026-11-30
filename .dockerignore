@@ -1,4 +1,4 @@
-.git
+﻿.git
 .github
 .claude
 .freebuff
@@ -30,6 +30,4 @@ CLOUD_STORAGE_SETUP.md
 DEPLOYMENT_SUMMARY.md
 PRESENTATION_GUIDE.md
 README.md
-package.json
-package-lock.json
 package.ps1
