@@ -58,6 +58,15 @@ check($checked > 300, 'Every registered route was inspected (' . $checked . ' ha
 check($missingClasses === [], 'Every route controller file exists' . ($missingClasses === [] ? '' : ': ' . implode(', ', $missingClasses)));
 check($missingMethods === [], 'Every route handler method exists' . ($missingMethods === [] ? '' : ': ' . implode(', ', $missingMethods)));
 
+// A route whose name is also a directory in public/ is shadowed by Apache's
+// mod_dir before PHP runs: /assets answered 301 on staging and never reached
+// the asset register. public/.htaccess must carry the exact-match rewrite.
+$htaccess = (string) file_get_contents($root . '/public/.htaccess');
+check(
+    str_contains($htaccess, 'RewriteRule ^assets/?$ index.php'),
+    'The /assets route is rewritten past the static assets directory'
+);
+
 // Every $this->view('x') in a controller must have views/x.php.
 $views = [];
 $missingViews = [];

@@ -13,6 +13,14 @@ Require all granted
 # instead of a fatal .htaccess parse error.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # The asset register is a real application route at /assets, but that name
+    # is also the static asset directory. Without this rule Apache answers
+    # /assets with a 301 to /assets/ (mod_dir) and the register screen is
+    # unreachable in every packaged deployment. Exact match only: the vendored
+    # files under /assets/css, /assets/js, ... still resolve as real files.
+    RewriteRule ^assets/?$ index.php [QSA,L]
+
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ index.php [QSA,L]
