@@ -261,6 +261,7 @@ final class SetupController extends Controller
             'f' => $fullName,
             'r' => $roleId,
         ]);
+        $newUserId = (int) $pdo->lastInsertId();
 
         // Reuse the existing auth infrastructure to log the new admin in
         // immediately, rather than making them re-type credentials they
@@ -271,6 +272,20 @@ final class SetupController extends Controller
         // which is what lets a genuine confirmation screen render before the
         // wizard locks itself -- see complete() below.
         (new AuthService())->attempt($username, $password, $request->ip());
+
+        // The installation is a consequential institutional action: record
+        // who was created and by which flow. Logging is secondary, so a
+        // failure here must not strand the operator mid-installation.
+        try {
+            ActivityLogger::log(
+                'setup.admin_created',
+                'users',
+                $newUserId,
+                "First administrator '{$username}' created by the setup wizard"
+            );
+        } catch (\Throwable) {
+            // The account exists and is signed in; continue.
+        }
 
         $this->redirect('/setup');
     }
@@ -290,6 +305,18 @@ final class SetupController extends Controller
         }
 
         SettingsService::set('system.setup_completed', true, 'bool');
+
+        try {
+            ActivityLogger::log(
+                'setup.completed',
+                'settings',
+                null,
+                'First-run installation completed; the setup wizard is locked'
+            );
+        } catch (\Throwable) {
+            // The lock is written; an audit-write failure must not reopen it.
+        }
+
         $this->redirect('/dashboard');
     }
 
