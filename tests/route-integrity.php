@@ -63,7 +63,8 @@ check($missingMethods === [], 'Every route handler method exists' . ($missingMet
 // the asset register. public/.htaccess must carry the exact-match rewrite.
 $htaccess = (string) file_get_contents($root . '/public/.htaccess');
 check(
-    str_contains($htaccess, 'RewriteRule ^assets/?$ index.php'),
+    str_contains($htaccess, 'RewriteRule ^assets/?$ index.php')
+    && str_contains($htaccess, 'DirectorySlash Off'),
     'The /assets route is rewritten past the static assets directory'
 );
 
