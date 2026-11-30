@@ -561,3 +561,42 @@ is measured; the full command log and evidence file are named in each row.
     scopes, RPO/RTO, independent audit) plus SMTP credentials and a scheduler
     target that points at staging. Production cut-over stays an explicit,
     separate authorization.
+
+## 9. Operational continuation - scheduler, browser acceptance and packages (2026-12-01)
+
+Taking over from §8, the deployed state was verified rather than assumed:
+`HEAD`/`origin/master` `2fb0ee6`, CI `46524311167` green, staging `0a9440cc`
+on source `e381549`, production `bca12f69`/`cf4a53f` untouched. No application
+or migration code changed in this pass.
+
+1. **Staging scheduler configured.** Production's GitHub schedules use the
+   shared `NIZAM_URL` secret created before staging existed; they were left
+   alone. A separate `.github/workflows/staging-scheduled.yml` uses
+   `NIZAM_STAGING_URL` and `NIZAM_STAGING_SCHEDULED_TOKEN`. All four jobs
+   (backup, birthdays, year reminder, cleanup) dispatched successfully; the
+   backup returned **200** from staging at 2026-11-30T22:45:42Z and appears in
+   the app's backup list.
+2. **All 19 roles accepted in a real browser.** Chromium signed in each
+   synthetic role, rendered the dashboard and 6-71 navigation links, opened a
+   permitted workspace (all **200**), logged out through the real CSRF form and
+   proved the session ended; a wrong password was rejected. **20/20 checks**
+   (`storage/qa/staging-browser.log`).
+3. **Account lifecycle.** Archive -> sign-in refused -> restore -> sign-in
+   restored for `stg_librarian`: **6/6**
+   (`storage/qa/staging-lifecycle.php`).
+4. **Storage persistence.** A 24,859-byte backup downloaded identically
+   (SHA-256 `1fe10350…`) before and after a staging restart; startup log shows
+   the 116-migration schema contract re-verified. This proves the `/data`
+   volume survives a restart, not off-host durability.
+5. **Email still external.** Staging has no `SMTP_*`/`MAIL_FROM_*` variables,
+   so delivery is not claimed; the exact variable list and acceptance steps are
+   in `docs/institutional-handover-package.md` §E.
+6. **Packages.** `docs/institutional-handover-package.md` consolidates data
+   formats, the ten decisions, legal review, audit pack and staging settings;
+   `docs/production-cutover-package.md` is the prepared, unexecuted cutover,
+   rollback, backup/restore, monitoring and acceptance runbook.
+7. **Classification.** **STAGING VERIFIED - INSTITUTIONAL ONBOARDING PENDING.**
+   Software acceptance on staging is complete. The remaining `BL` rows are the
+   ten written institutional inputs; SMTP credentials are the one outstanding
+   staging integration. Production promotion remains a separate written
+   authorization.

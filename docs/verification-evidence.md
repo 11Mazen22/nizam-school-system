@@ -2105,3 +2105,112 @@ three optional capability scopes, agreed RPO/RTO, the independent audit, SMTP
 credentials for staging, and a scheduler target that points at staging.
 Production cut-over is a separate authorization and has not happened:
 production still serves `bca12f69`.
+
+## 24. Operational continuation - staging scheduler, browser acceptance and persistence (2026-12-01)
+
+This pass took over the second agent's state, verified it against the deployed
+application, and closed the executable operational gaps that did not need new
+credentials. Nothing in this section changes production, which still serves
+`bca12f69` (commit `cf4a53f`).
+
+### 24.1 Baseline verification
+
+`HEAD` and `origin/master` were both `2fb0ee64fd1727ec226a29ebc55a447f0aafa0c2`
+before any change, with a clean tree. CI run **46524311167** on that commit is
+green, as is **46520455996** on the release commit `e381549`. Staging was
+`0a9440cc-4d94-4422-8dbd-c311961dd08c` (created 2026-11-30T20:59:54Z, source
+`e381549`, image `sha256:2c4e0ae7…`), answering `/healthz` 200 and `/readyz`
+200. The 116-migration / 69-table / 8-seed schema contract and the 21 synthetic
+identities reported by the second agent were confirmed by the running app.
+
+### 24.2 Scheduler target configured and executed
+
+The existing GitHub schedules read the shared `NIZAM_URL` secret, created
+2026-11-16 - before staging existed - so they point at production and were
+**deliberately left untouched**. Staging got its own workflow,
+`.github/workflows/staging-scheduled.yml`, with repository variable
+`NIZAM_STAGING_URL` and secret `NIZAM_STAGING_SCHEDULED_TOKEN` (equal to the
+staging service's `SCHEDULED_BACKUP_TOKEN`, copied without printing it), cron
+times offset from production's.
+
+All four jobs were dispatched on commit `c6d635f` and completed **success**:
+backup, birthdays, year-reminder and cleanup. The backup run
+**46530242746** logged `Calling staging /backups/scheduled` and
+`HTTP status: 200`; the staging Apache log recorded
+`POST /backups/scheduled ... 200` at 2026-11-30T22:45:42Z, and the backup
+appeared in the application's own list. The endpoint-level 19/19 checks in
+§23.6 remain the proof of token rejection and response semantics; this run
+proves the scheduled caller now targets staging.
+
+### 24.3 Browser acceptance for all 19 roles
+
+`storage/qa/staging-browser.js` drives real Chromium (Playwright) against the
+deployed staging origin for every role template, using the existing synthetic
+accounts and the rotated administrator credential. For each role it signs in
+through the real form, lands on `/dashboard`, counts the rendered navigation,
+opens a workspace the role's matrix permissions allow (finance, users,
+admissions, attendance, activity log, curriculum, reports, front office, HR,
+library, announcements, students, reflections, student affairs, timetable,
+transport), signs out through the layout's real CSRF-protected form, and proves
+the session is gone. It also proves a wrong password cannot sign in.
+
+Result (`storage/qa/staging-browser.log`, `staging-browser.json`,
+2026-11-30T23:19:05Z): **19/19 roles passed and the wrong-password control
+passed - 20/20**, every workspace answered **200**, and every role rendered
+between 6 and 71 navigation links. Four roles logged a transient resource
+403/404 on a single page load; immediate re-runs of those exact pages produced
+**no failing resource request**, so no product defect is claimed or hidden.
+This is browser-level navigation, not full workflow completion: the deeper
+record-dependent workflows (attendance capture, score entry, fee receipt,
+guardian linking) still need the school's roster, because the install has one
+synthetic learner and no classes.
+
+### 24.4 Account lifecycle on staging
+
+`storage/qa/staging-lifecycle.php`: **6/6**. Signing in as the administrator,
+resolving `stg_librarian` on the real `/users` screen, archiving it, proving the
+archived account can no longer sign in, restoring it, and proving sign-in
+returns. The account was left restored.
+
+### 24.5 Persistent storage across a restart
+
+A scheduled backup (id 5, 24,859 bytes, SHA-256
+`1fe10350752edeb02e0bf45f8b33505e1b25936f433d149162d7b0946442998a`) was
+downloaded before a staging restart, the service was restarted, and the same
+backup was downloaded again after Apache resumed (startup log 2026-12-01
+01:21:05, `Schema contract verified: 116 migrations, 69 required tables, 8 seed
+files`). The bytes were **identical**. This proves the `/data` volume retains an
+application-written file across a restart; it does not prove off-host durability
+or a production restore.
+
+### 24.6 Email remains not configured
+
+The staging service's variable names were inspected **without reading values**:
+no `SMTP_*` or `MAIL_FROM_*` variables exist. Email is therefore disabled and
+the in-app test reports failure honestly; no delivery is claimed. The exact
+variable contract is listed in `docs/institutional-handover-package.md` §E. The
+transport itself remains proven locally by `tests/email-transport.php` 15/15.
+
+### 24.7 Institutional and cutover packages
+
+`docs/institutional-handover-package.md` consolidates the data intake formats
+(student roster CSV plus grades/classes/subjects/teachers/students/guardians/
+users/assignments XLSX), the ten written decisions with their owners, the legal
+mapping, the independent-audit pack and the staging SMTP/scheduler settings.
+`docs/production-cutover-package.md` records the exact identities, preconditions,
+sequence, rollback, measured restore drill, monitoring and acceptance criteria,
+and states plainly that production has not been touched or exercised.
+
+### 24.8 Verification and classification
+
+The new changes in this pass are documentation and one workflow file; no
+application or migration source changed. `tests/docs-consistency.php` 26/26,
+`tests/online-readiness.php` 553/553 and `tests/route-integrity.php` 7/7 pass,
+and CI is green on the workflow commit. The role matrix from §23.4 was not
+re-run because the application code and permissions were not modified.
+
+Classification remains **STAGING VERIFIED - INSTITUTIONAL ONBOARDING PENDING**:
+staging software acceptance is complete, the scheduler now targets staging, and
+the only operational integration still unconfigured is SMTP. Real rosters,
+written legal review, the staff record-scope rule, recovery targets, the
+independent audit and the production authorization remain with the school.

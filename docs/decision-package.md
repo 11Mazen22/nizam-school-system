@@ -13,9 +13,13 @@ writing. When an answer exists, the corresponding row in
 plus the named suite as evidence. Nothing here is pre-approved, and no signature
 is implied by this document.
 
-**Measured state at the time of writing:** register **262 rows — 251 `VC` /
-0 `IU` / 11 `BL` / 0 `NS`**; HTTP suite **2 181 passed / 0 failed / 0 skipped**;
-MySQL and PostgreSQL fresh-install/upgrade suites green; `docs/verification-evidence.md` §20 has the counts.
+**Measured state at the time of writing:** register **262 rows — 252 `VC` /
+0 `IU` / 10 `BL` / 0 `NS`**; HTTP suite **2 188 passed / 0 failed / 0 skipped**;
+MySQL and PostgreSQL fresh-install/upgrade suites green, and the release
+`e381549` is installed and role-accepted on staging (deployment `0a9440cc`).
+`docs/verification-evidence.md` §23 has the counts; the consolidated input list
+is `docs/institutional-handover-package.md`, and the production runbook is
+`docs/production-cutover-package.md`.
 
 ## D-005 — Real source files for reconciliation (`REQ-6.5`)
 
@@ -52,7 +56,7 @@ MySQL and PostgreSQL fresh-install/upgrade suites green; `docs/verification-evid
 | | |
 |---|---|
 | **What is needed** | A written decision to deploy, naming the environment, the data to be loaded, the responsible operator and the date. |
-| **Why it is blocked** | The release is committed and pushed (`d90bf45`), CI builds the image, and staging is deployed (`d99ea49f`) but deliberately left at `/setup`, so no completed fresh online install of this release exists. Production still serves the previous release (`bca12f69`, `cf4a53f`); promoting this one is an institutional act gated by the five open approvals, not an engineering default. |
+| **Why it is blocked** | The release is committed and pushed (`e381549`), CI is green, and staging is deployed and installed (`0a9440cc`). Production still serves the previous release (`bca12f69`, `cf4a53f`); promoting this one is an institutional act gated by the remaining approvals, not an engineering default. |
 | **What is already built** | One production image, `packaging-online/Dockerfile` (digest-pinned PHP 8.3 + Apache, vendor rebuilt from `composer.lock`, OPcache, GD, Intl, ZIP, cURL, `pdo_pgsql`), `packaging-online/entrypoint.sh` (validates variables, migrates under an advisory lock, switches to the least-privilege `nizam_app` role, runs `bin/schema-gate.php` and `bin/production-smoke.php` before Apache), `railway.json` (`build.dockerfilePath` set to that image, `/healthz`, restart on failure, one replica), a complete PostgreSQL migration tree with manifest, `/healthz` and `/readyz`, and `docs/deployment-railway.md` with the runbook in `packaging-online/README.md`. Verified by `tests/online-readiness.php` and the CI `container` job, which build the same path. |
 | **What the school supplies** | The authorization and the operator's name. |
 | **Then** | Deploy the exact commit to staging, run the smoke list, then deploy production and record the result. Do not load real data before the volume, the runtime role password and the backup token are in place. |
