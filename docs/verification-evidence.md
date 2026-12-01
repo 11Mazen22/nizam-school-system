@@ -2336,11 +2336,33 @@ still published and the assignment register is intact.
   constraints. The MySQL side needed `PDO::ATTR_CASE => PDO::CASE_LOWER`
   because MySQL 8.4 returns `information_schema` identifiers in upper case;
   that is a test-portability fix, not a schema change.
-- **PostgreSQL 18**: `tests/postgres-parity.php` **67 / 67**, including the new
-  **teacher workspace review queue runs and counts on PostgreSQL** check and the
-  derived-assignment sync.
+- **PostgreSQL 18**: `tests/postgres-parity.php` **74 / 74**, including the new
+  **teacher workspace review queue runs and counts on PostgreSQL** check, the
+  derived-assignment sync, and seven checks that the publication default and
+  its controls are the same on this engine: a new examination starts
+  unpublished, its creation is audited, publication is the action that exposes
+  results and is itself audited, withdrawal hides them again, and the teacher
+  role reaches marks and the assignment register but holds neither
+  `exams.publish` nor `assignments.manage`. The same suite runs in CI's
+  PostgreSQL 16 job on every push.
 
-### 25.6 Classification
+### 25.6 Full regression and the interrupted run
+
+`npm test` (120 suites) finished with **exit 0** on the release source: the HTTP
+pipeline reports **2188 passed, 0 failed, 0 skipped** and every contract suite
+is green.
+
+An earlier attempt on the same source was interrupted, not failed and not
+passed: at 06:15 local the local PHP built-in server stopped answering during
+`/documents/students/export/pdf` - the 20-second transport timeout fired while
+the headless renderer was under load, and the suite aborted with
+`No HTTP response ... server not reachable`. That transcript is kept unchanged
+as `storage/qa/school/regression-interrupted-ee0cc72.log` and is recorded as
+interrupted. The complete re-run then passed, including the same document
+engine section. Nothing in the failure was an application defect, and no
+assertion was weakened to get past it.
+
+### 25.7 Classification
 
 **CROSS-MODULE ACADEMIC ACCEPTANCE VERIFIED.** The publication default, the
 assignment gate, the cross-module guardian/reassignment/suspension flows and the

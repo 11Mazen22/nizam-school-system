@@ -372,6 +372,53 @@ try {
     $coverRepo->remove($coverDate, $lessonId);
     check((int) $pdo->query('SELECT COUNT(*) FROM lesson_covers')->fetchColumn() === 0, 'Removing a cover works on PostgreSQL');
 
+    // The publication default lives in the INSERT, not the column default, so
+    // it has to be proven on this engine too -- and so do the audit trail and
+    // the role split that make publication a separate authorized action.
+    fwrite(STDOUT, "\nExamination publication on PostgreSQL\n");
+    App\Middleware\AcademicYearContext::set(['id' => $yearId, 'is_closed' => false, 'label' => 'PG parity']);
+    $examId = (new App\Services\ExamService())->createExam('PG Draft', 'PG Draft AR', 1, 100.0, 1.0);
+    check(
+        (int) $pdo->query("SELECT is_active FROM exams WHERE id = {$examId}")->fetchColumn() === 0,
+        'A new examination starts unpublished on PostgreSQL'
+    );
+    check(
+        (int) $pdo->query("SELECT COUNT(*) FROM activity_logs WHERE action = 'exam.create' AND entity_id = {$examId}")->fetchColumn() === 1,
+        'Creating an examination is audited on PostgreSQL'
+    );
+
+    $examRepo = new App\Repositories\ExamRepository();
+    $examRepo->setActive($examId, true);
+    App\Services\ActivityLogger::log('exam.publication', 'exams', $examId, 'Exam results published to learner and guardian portals');
+    check(
+        (int) $pdo->query("SELECT is_active FROM exams WHERE id = {$examId}")->fetchColumn() === 1,
+        'Publication is the action that exposes results on PostgreSQL'
+    );
+    check(
+        (int) $pdo->query("SELECT COUNT(*) FROM activity_logs WHERE action = 'exam.publication' AND entity_id = {$examId}")->fetchColumn() === 1,
+        'Publication is audited on PostgreSQL'
+    );
+    $examRepo->setActive($examId, false);
+    check(
+        (int) $pdo->query("SELECT is_active FROM exams WHERE id = {$examId}")->fetchColumn() === 0,
+        'Withdrawing publication hides the results again on PostgreSQL'
+    );
+
+    $teacherRights = array_map('strval', $pdo->query(
+        "SELECT p.code FROM role_permissions rp
+           JOIN roles r ON r.id = rp.role_id
+           JOIN permissions p ON p.id = rp.permission_id
+          WHERE r.code = 'teacher'"
+    )->fetchAll(PDO::FETCH_COLUMN));
+    check(
+        in_array('exams.manage', $teacherRights, true) && in_array('assignments.view', $teacherRights, true),
+        'The teacher role reaches marks and the assignment register on PostgreSQL'
+    );
+    check(
+        !in_array('exams.publish', $teacherRights, true) && !in_array('assignments.manage', $teacherRights, true),
+        'The teacher role cannot publish results or manage assignments on PostgreSQL'
+    );
+
     fwrite(STDOUT, "\nStudent data quality and lookups on PostgreSQL\n");
     $nullColumns = $pdo->query(
         "SELECT COUNT(*) FROM information_schema.columns

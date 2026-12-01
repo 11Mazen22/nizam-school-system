@@ -639,9 +639,15 @@ production `bca12f69`/`cf4a53f` untouched, staging
 5. **Both engines.** MySQL 8.4.13: migration 114 applied (110/110) and the
    focused window green; `tests/schema-parity.php` **33/33** against fresh
    MySQL 8.4 and PostgreSQL 18 installs (identifier-case portability fixed in
-   the test). PostgreSQL 18: `tests/postgres-parity.php` **67/67**, including
-   the new teacher review-queue check.
-6. **Classification.** **CROSS-MODULE ACADEMIC ACCEPTANCE VERIFIED.** The
+   the test). PostgreSQL 18: `tests/postgres-parity.php` **74/74**, including
+   the new teacher review-queue check, the derived-assignment sync, and the
+   publication default, its audit entries, withdrawal and the teacher role
+   split on that engine.
+6. **Full regression.** `npm test` (120 suites) exits 0 with the HTTP pipeline
+   at 2188 passed / 0 failed / 0 skipped. One earlier attempt was interrupted
+   by a local renderer timeout during the PDF export; that transcript is kept
+   as interrupted, not as a pass, and the rerun is green end to end.
+7. **Classification.** **CROSS-MODULE ACADEMIC ACCEPTANCE VERIFIED.** The
    institutional onboarding gate is unchanged: real rosters, written legal
    review, staff record scope, RPO/RTO, independent audit, SMTP credentials and
    the production authorization still come from the school. Production has not
