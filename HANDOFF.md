@@ -600,3 +600,50 @@ or migration code changed in this pass.
    ten written institutional inputs; SMTP credentials are the one outstanding
    staging integration. Production promotion remains a separate written
    authorization.
+
+## 10. Cross-module academic acceptance closed (2026-12-01)
+
+Taking over from A§9, the first agent's examination and assignment work was
+re-verified against the deployed application instead of accepted from the
+commit message. `HEAD`/`origin/master` `ee0cc72`, CI `46558359194` green,
+production `bca12f69`/`cf4a53f` untouched, staging
+`27f48730-67cf-4076-ad38-73d6947734f1` (`sha256:a9d3515f...`).
+
+1. **Examination publication default.** `ExamRepository::create()` inserted
+   `is_active = 1`; an examination created through `/exams` was therefore
+   published before the publication decision. It now inserts `0`, the
+   repository assertion is in `tests/exam-integrity.php`, and on staging a newly
+   created examination offers the publish action and carries no published
+   badge. This closes the one claim that had been recorded on the read filter
+   (`is_active = 1`) alone.
+2. **Teaching assignments.** The timetable is not an assignment; the unique
+   teacher/subject/class/year row in `teacher_assignments` is the gate for
+   marks. Staging proves creation, duplicate refusal, zero-period refusal,
+   archive out of the active register, history in `/assignments/archived`,
+   restore, the three audit entries, and that marks are refused until the
+   assignment exists.
+3. **Cross-module acceptance.** `storage/qa/school/build-assignments.php`
+   **30/30**, `build-acceptance.php` **23/23** (guardian link/verify/revoke,
+   family visibility, teacher scope, mid-year reassignment, account suspension
+   with preserved records) and `build-negative.php` **50/50** (learner, guardian
+   and non-publisher denials; direct requests; manipulated ids; downloads;
+   search; reports; exports; refused writes left nothing changed). **103 checks,
+   0 failed** on the deployed application.
+4. **Test defects corrected, not hidden.** An earlier assertion treated
+   `!preg_match(...) === 1` as a check, so it could never fail; it is replaced
+   with a language-independent state check. The old "teacher must be denied a
+   foreign class on staff attendance/mark sheets" assertion contradicted the
+   approved matrix (teacher holds school-wide `attendance.manage` and
+   `exams.manage`); the script now asserts the implemented model and the
+   negative script proves the teacher portal scope instead.
+5. **Both engines.** MySQL 8.4.13: migration 114 applied (110/110) and the
+   focused window green; `tests/schema-parity.php` **33/33** against fresh
+   MySQL 8.4 and PostgreSQL 18 installs (identifier-case portability fixed in
+   the test). PostgreSQL 18: `tests/postgres-parity.php` **67/67**, including
+   the new teacher review-queue check.
+6. **Classification.** **CROSS-MODULE ACADEMIC ACCEPTANCE VERIFIED.** The
+   institutional onboarding gate is unchanged: real rosters, written legal
+   review, staff record scope, RPO/RTO, independent audit, SMTP credentials and
+   the production authorization still come from the school. Production has not
+   been deployed, migrated, seeded or queried for private records.
+

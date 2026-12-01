@@ -26,9 +26,14 @@
 
 No school data was invented. Every test row used for signatories, scores,
 covers, promotion pairs or invoices was created inside a transaction and rolled
-back. The one durable data change is a legitimate missing teaching assignment
-that the existing timetable-derived sync created (`teacher_assignments` 126 →
-127); it corresponds to a real printed B7 lesson, not a fixture.
+back. One durable change is disclosed rather than hidden: the earlier pass
+recorded that the timetable-derived sync added one `teacher_assignments` row
+(126 → 127) for a cell it treated as a missing teaching assignment. That row is
+a real data change, not a fixture. The statement that it corresponds to a
+printed B7 lesson came from the printed timetable used at the time; it was not
+re-verified against production in the later acceptance pass, which did not query
+or modify school records. Treat the change as a disclosed one-row data edit for
+the school to confirm against the paper timetable, not as a verified fact.
 
 ---
 

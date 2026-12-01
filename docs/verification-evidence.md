@@ -2214,3 +2214,137 @@ staging software acceptance is complete, the scheduler now targets staging, and
 the only operational integration still unconfigured is SMTP. Real rosters,
 written legal review, the staff record-scope rule, recovery targets, the
 independent audit and the production authorization remain with the school.
+
+## 25. Examination publication default and cross-module academic acceptance (2026-12-01)
+
+This pass took the second agent's handover, re-verified it against the deployed
+application, and closed the one evidence claim that could not stand on the read
+path alone. Production was not touched: the live deployment is still `bca12f69`
+(commit `cf4a53f`) and no migration, seed, fixture or account was applied to it.
+
+### 25.1 Baseline
+
+`HEAD` and `origin/master` were `ee0cc72a23f177140ee01ed9642c9580c01afcf8`
+with a clean tree. CI run **46558359194** is green on that exact SHA. Staging
+served deployment `27f48730-67cf-4076-ad38-73d6947734f1` (SUCCESS,
+2026-12-01T02:06:20Z, image `sha256:a9d3515f1dfc6644974f37eeee9776e043f1d3ad88ba82104d222da975e76b8f`),
+`/healthz` 200 `ok` and `/readyz` 200 `ready`, with the 116-migration
+PostgreSQL schema contract and 8 seed files re-verified at startup.
+
+### 25.2 The corrected claim: a new examination starts unpublished
+
+`REQ-P.18` and `REQ-28.E` had been recorded as verified on the read filter
+(`portals read only is_active = 1`). That filter was real, but the creation path
+inserted `is_active = 1`, so an examination created through the shipped screen
+was published before any result publication decision. The staging containment
+check exposed it: a withheld mark was visible to the learner.
+
+`ee0cc72` changes `ExamRepository::create()` to insert `is_active = 0`, so the
+publication action is the only way results become visible. The missing check now
+exists at both layers:
+
+- `tests/exam-integrity.php` asserts **A new examination starts unpublished**
+  against the repository on a real database;
+- the staging script creates an examination through `POST /exams` and asserts
+  the administration row offers the publish action (`name="publish" value="1"`)
+  and does **not** carry the published badge - the earlier version of this
+  assertion was a vacuous `!preg_match(...) === 1` expression and could never
+  fail, so it was replaced with a language-independent state check;
+- the staging containment check withdraws the withheld examination, enters a
+  mark, and proves the learner portal does not show it while still showing the
+  published examination.
+
+This is the evidence correction: the requirement is not verified on the read
+path alone any more; the default, the end-to-end containment and the audit
+entry are all exercised.
+
+### 25.3 Teaching assignments are the gate for marks
+
+The architecture is unchanged and was re-read: the timetable is not a teaching
+assignment. `teacher_assignments` is the unique tuple
+(teacher, subject, class, academic year) with
+`uq_assignments_teacher_subject_class_year`, a composite class/year foreign key,
+and `status` active/archived. `AssignmentService` rejects a non-positive weekly
+load and a duplicate tuple, refuses writes in a closed year, archives rather
+than deletes, blocks restoring an archived row over an active duplicate, and
+logs `assignment.create`, `assignment.archive` and `assignment.restore`.
+
+On staging, 30 checks pass (`storage/qa/school/assignments.log`,
+`assignments.json`, 2026-12-01T03:38:24Z):
+
+- the register opens and both STG-1A and STG-2B carry a Mathematics assignment;
+- examination marks are accepted only once the assignment exists, and the sheet
+  no longer reports a missing subject assignment;
+- publication and the retake/best-result rule work on real marks;
+- a duplicate tuple is refused and creates no second row; zero weekly periods
+  is refused;
+- archiving removes the row from the active register but keeps it in
+  `/assignments/archived`; restore returns it and the archive history survives;
+- the three actions appear in `/activity-log`.
+
+### 25.4 Cross-module acceptance on staging
+
+Three scripts, run through the deployed application's own forms and sessions:
+
+| Script | Result | Scope |
+|---|---:|---|
+| `build-assignments.php` | **30 / 30** | assignments, marks, publication, retake, withheld containment, new-exam default, archive/restore, audit |
+| `build-acceptance.php` | **23 / 23** | guardian link/verify/revoke, family portal visibility, teacher scope, mid-year reassignment, account suspension with preserved records |
+| `build-negative.php` | **50 / 50** | learner, guardian and non-publisher denials, direct requests, manipulated ids, downloads, search, reports, exports |
+
+Total **103 checks, 0 failed**, all against
+`https://nizam-staging-staging.up.railway.app`. Evidence:
+`storage/qa/school/{assignments,acceptance,negative}.{log,json}` and the
+`*-rerun.log` transcripts.
+
+Two earlier failures were test defects, not application defects and are
+recorded as such rather than hidden:
+
+- the acceptance script asserted that a teacher must be refused a foreign class
+  on the staff attendance and mark-sheet screens. `docs/access-matrix.md`
+  grants the teacher role school-wide `attendance.manage` and `exams.manage`;
+  the class-level scope is the teacher portal, not those staff modules. The
+  script now asserts the implemented model and records the scope limitation as
+  a note, while the negative script proves the teacher portal shows only the
+  signed-in teacher's subjects and the teacher cannot publish results, create
+  or archive assignments.
+- the withheld-mark failure above was the real publication-default defect, now
+  fixed and re-proven.
+
+The negative script covers, for a learner and a guardian: staff mark sheets,
+examination administration, ranking, the mark-import template (download),
+another learner's record and photo (manipulated ids), the staff student search,
+the roster export, staff reports and report exports, the assignment register,
+the other portal, and a refused publish/withdraw write; for a teacher without
+`exams.publish`: a refused publish/withdraw and refused assignment create/archive;
+for anonymous requests: direct mark-sheet and learner requests redirected to
+sign-in. After every refused write the administrator confirms the examination is
+still published and the assignment register is intact.
+
+### 25.5 MySQL and PostgreSQL
+
+- **MySQL 8.4.13** (disposable `nizam84`): migration 114 was the only pending
+  file and applied cleanly (110/110 MySQL migrations). The focused window
+  passed on this engine: `exam-integrity`, `portal-publication` 7/7,
+  `exam-attempts` 37/37, `portal-workspaces` 58/58, `assignment-restore`,
+  `timetable-constraints` 7/7, `structural-integrity` 34/34,
+  `upgrade-safety` 19/19, `staff-role-grants` 18/18, `access-matrix` 13/13,
+  `roles-governance` 38/38.
+- **Schema parity** (`tests/schema-parity.php`): **33 / 33** comparing a fresh
+  MySQL 8.4 install with a fresh PostgreSQL 18 install - tables, columns,
+  defaults, primary keys, unique constraints, indexes, foreign keys and CHECK
+  constraints. The MySQL side needed `PDO::ATTR_CASE => PDO::CASE_LOWER`
+  because MySQL 8.4 returns `information_schema` identifiers in upper case;
+  that is a test-portability fix, not a schema change.
+- **PostgreSQL 18**: `tests/postgres-parity.php` **67 / 67**, including the new
+  **teacher workspace review queue runs and counts on PostgreSQL** check and the
+  derived-assignment sync.
+
+### 25.6 Classification
+
+**CROSS-MODULE ACADEMIC ACCEPTANCE VERIFIED.** The publication default, the
+assignment gate, the cross-module guardian/reassignment/suspension flows and the
+negative access matrix are proven on the deployed staging application, and the
+same code path is green on MySQL 8.4 and PostgreSQL 18. Institutional onboarding
+and the production cut-over remain separate authorizations.
+
