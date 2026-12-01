@@ -32,8 +32,8 @@ final class ExamRepository
     {
         $pdo  = Database::connection();
         $stmt = $pdo->prepare(
-            'INSERT INTO exams (academic_year_id, name_en, name_ar, term, max_score, weight)
-             VALUES (:year, :en, :ar, :term, :max, :weight)'
+            'INSERT INTO exams (academic_year_id, name_en, name_ar, term, max_score, weight, is_active)
+             VALUES (:year, :en, :ar, :term, :max, :weight, 0)'
         );
         $stmt->execute(['year' => $yearId, 'en' => $nameEn, 'ar' => $nameAr,
                         'term' => $term, 'max' => $maxScore, 'weight' => $weight]);

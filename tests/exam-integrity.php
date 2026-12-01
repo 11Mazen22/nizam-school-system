@@ -16,7 +16,7 @@ $definitions = [
     'student_enrollments' => 'student_id INT, class_id INT, academic_year_id INT, status VARCHAR(20)',
     'subjects' => 'id INT, name_en TEXT, name_ar TEXT',
     'teacher_assignments' => 'class_id INT, academic_year_id INT, subject_id INT, status VARCHAR(20)',
-    'exams' => 'id INT, academic_year_id INT, max_score DECIMAL(5,2)',
+    'exams' => 'id INT AUTO_INCREMENT PRIMARY KEY, academic_year_id INT, name_en TEXT, name_ar TEXT, term INT, max_score DECIMAL(5,2), weight DECIMAL(5,2), is_active INT DEFAULT 1',
     'exam_scores' => 'id INT AUTO_INCREMENT PRIMARY KEY, exam_id INT, student_id INT, subject_id INT, score DECIMAL(5,2), base_score DECIMAL(5,2), notes VARCHAR(255), recorded_by INT, source VARCHAR(20) DEFAULT "manual", import_batch VARCHAR(40), updated_at DATETIME NULL, UNIQUE(exam_id,student_id,subject_id)',
     'exam_attempts' => 'id INT AUTO_INCREMENT PRIMARY KEY, exam_id INT, student_id INT, subject_id INT, attempt_number SMALLINT, score DECIMAL(5,2), notes VARCHAR(255), recorded_by INT, recorded_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE(exam_id,student_id,subject_id,attempt_number)',
     'activity_logs' => 'user_id INT, action TEXT, entity_type TEXT, entity_id INT, description TEXT, metadata TEXT, ip_address TEXT',
@@ -31,13 +31,20 @@ $pdo->exec("INSERT INTO students VALUES (1,'First','T1'),(2,'Second','T2')");
 $pdo->exec("INSERT INTO student_enrollments VALUES (1,1,1,'active'),(2,1,1,'active')");
 $pdo->exec("INSERT INTO subjects VALUES (1,'Math','رياضيات'),(2,'Science','علوم')");
 $pdo->exec("INSERT INTO teacher_assignments VALUES (1,1,1,'active'),(1,1,2,'active')");
-$pdo->exec('INSERT INTO exams VALUES (1,1,100)');
+$pdo->exec("INSERT INTO exams (id,academic_year_id,max_score) VALUES (1,1,100)");
 App\Middleware\AcademicYearContext::set(['id' => 1, 'is_closed' => false]);
 $service = new App\Services\ExamService();
 $repo = new App\Repositories\ExamRepository();
+
 $check = static function (bool $ok, string $message): void {
     if (!$ok) throw new LogicException($message);
 };
+
+// Publication is an explicit decision: a new examination must not reach the
+// learner portal (which reads is_active = 1) before the results are published.
+$freshId = $repo->create(1, 'Fresh', 'جديد', 1, 100.0, 100.0);
+$fresh = $repo->find($freshId);
+$check((int) $fresh['is_active'] === 0, 'A new examination starts unpublished');
 $service->saveScores(1,1,[1=>['subject_id'=>1,'score'=>75]],null);
 $service->saveScores(1,1,[1=>['subject_id'=>2,'score'=>88]],null);
 $math = $repo->scoresForExamClass(1,1,1);

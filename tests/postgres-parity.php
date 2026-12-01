@@ -305,6 +305,35 @@ try {
     $slot = $pdo->prepare('INSERT INTO timetables (academic_year_id, class_id, day_of_week, period_number, subject_id, teacher_id) VALUES (?, ?, ?, ?, ?, ?)');
     $slot->execute([$yearId, $classId, 2, 1, $subjectIds['PGA'], $teacherId]);
     $slot->execute([$yearId, $classId, 3, 1, $subjectIds['PGA'], $teacherId]);
+
+    // The teacher workspace's overdue-homework queue filtered computed counts
+    // in HAVING, which PostgreSQL rejects while MySQL accepts the alias. This
+    // is the exact service call the teacher portal makes once a teacher has a
+    // class, an enrolled learner and a published overdue assignment.
+    $pdo->prepare("INSERT INTO students (student_code, full_name, gender, date_of_birth, religion, status) VALUES ('STU-PG', 'PG Learner', 'm', '2014-01-01', 'muslim', 'active')")->execute();
+    $pgStudent = (int) $pdo->query("SELECT id FROM students WHERE student_code = 'STU-PG'")->fetchColumn();
+    $pdo->prepare("INSERT INTO student_enrollments (student_id, academic_year_id, grade_id, class_id, enrollment_date, status) VALUES (?, ?, ?, ?, '2026-09-01', 'active')")
+        ->execute([$pgStudent, $yearId, $gradeId, $classId]);
+    $pdo->prepare("INSERT INTO homework_assignments (academic_year_id, class_id, subject_id, teacher_id, title, assigned_on, due_on, status) VALUES (?, ?, ?, ?, 'PG overdue homework', '2026-11-01', '2026-11-02', 'published')")
+        ->execute([$yearId, $classId, $subjectIds['PGA'], $teacherId]);
+    try {
+        $workspace = (new App\Services\PortalService())->teacherWorkspace($teacherId, $yearId);
+        check(
+            count($workspace['review_queue']) === 1
+            && (int) $workspace['review_queue'][0]['expected'] === 1
+            && (int) $workspace['review_queue'][0]['unreviewed'] === 1,
+            'The teacher workspace review queue runs and counts on PostgreSQL'
+        );
+    } catch (Throwable $e) {
+        check(false, 'The teacher workspace review queue runs and counts on PostgreSQL');
+        fwrite(STDOUT, '        ' . $e->getMessage() . "\n");
+    }
+
+    // The fixture above is only for this check; the data-quality section below
+    // asserts against its own student population.
+    $pdo->exec("DELETE FROM homework_assignments WHERE title = 'PG overdue homework'");
+    $pdo->exec("DELETE FROM student_enrollments WHERE student_id = {$pgStudent}");
+    $pdo->exec("DELETE FROM students WHERE id = {$pgStudent}");
     $slot->execute([$yearId, $classId, 4, 1, $subjectIds['PGB'], $teacherId]);
 
     $assignments = new App\Services\AssignmentService();
