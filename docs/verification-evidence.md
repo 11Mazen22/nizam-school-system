@@ -2428,9 +2428,10 @@ application list.
 
 Executive reminders returned `success: true` with `reminders_sent: 0`.
 Staging has no executive membership (`assignee_membership_id` offers only
-"Unassigned"), so no task can qualify for a reminder; the endpoint contract,
-authentication and duplicate protection are verified, the delivery path is not.
-This is a data-precondition limitation, not a defect claim.
+"Unassigned"), so no task can qualify for a reminder; the endpoint contract and bearer
+authentication are verified, but no reminder was produced, so reminder
+duplicate protection and delivery were not exercised. This is a
+data-precondition limitation, not a defect claim.
 
 ### 26.4 Email without credentials
 
