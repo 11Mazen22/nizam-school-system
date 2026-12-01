@@ -653,3 +653,52 @@ production `bca12f69`/`cf4a53f` untouched, staging
    the production authorization still come from the school. Production has not
    been deployed, migrated, seeded or queried for private records.
 
+
+## 11. Post-deployment synthetic acceptance and production state (2026-12-02)
+
+Taking over from A§10, the deployed staging release was exercised as a whole
+school rather than re-reading the previous report. `HEAD`/`origin/master`
+`2e4d9dd`, tree `ec4bcf3`, CI `46577866245` green. Staging serves deployment
+`27f48730` (`sha256:a9d3515f…`); its application code is `ee0cc72`, because the
+two later commits change only `tests/`, `docs/` and this file. Production still
+serves `bca12f69` (`cf4a53f`); the 29 November attempt `e43aadca` failed and did
+not replace it. Neither environment was modified outside staging fixtures.
+
+1. **Synthetic school, end to end on the deployed build: 245/245.** Structure
+   29, timetable 16, academics 40, operations 30, documents 68, assignments and
+   examinations 30, Baccalaureate scope 9, cross-module acceptance 23. Every
+   write used the deployed form with session and CSRF. The suites cover
+   attendance and correction, assessments, homework, projects, interventions,
+   examination sitting and publication, retakes, admissions conversion, finance,
+   front office, gate, document rendering, guardian verification and revocation,
+   class reassignment and account suspension with preserved records.
+2. **Scheduler: 21/21 with a qualifying birthday.** `STAGING SYNTHETIC LEARNER H`
+   is born 2 December, the current date in the application's Africa/Cairo clock,
+   so the birthday job reports a real hit and a repeated call succeeds. Backup,
+   rollover, cleanup and the backup list are green. Executive reminders answer
+   correctly with `reminders_sent: 0` because staging has no executive
+   membership; that delivery path remains unproven.
+3. **Persistence after redeploy.** The project evidence attachment still
+   downloads byte-identically (`0d54e122…`, 76 bytes) and student documents
+   render as PDF. Off-host recovery is still unproven.
+4. **Email.** No `SMTP_*` or `MAIL_FROM_*` on either environment. The scheduled
+   notification test reports failure instead of false delivery; the exact
+   variable contract is recorded in `docs/verification-evidence.md` §26.4.
+5. **Recorded limitations, not passes.** Baccalaureate classes need a pathway
+   label that only the roster import writes; the teacher role's staff-module
+   access is school-wide by the approved matrix (class scope lives in the teacher
+   workspace); parent document export is staff-scoped by design; local
+   PostgreSQL parity could not run because the disposable server crashed
+   (`0xC0000142`), so CI on the final SHA is the parity evidence.
+
+**Remaining institutional inputs are unchanged:** the real student, staff and
+guardian rosters with stable identifiers; the ten `BL` requirement decisions
+(`REQ-6.5`, `14.7`, `32.27`, `18.6`, `26.1`, `F.2`, `I.2`, `L.3`, `T.3`, `W.1`);
+SMTP credentials for the controlled delivery test; and the written production
+authorization recorded in the decision register. No real identity has been
+created, and no staging fixture has entered production.
+
+**Classification: D — staging verified, institutional onboarding pending.**
+Production is live on the older accepted release and healthy; it is not running
+this staging candidate, and the gate for that cut-over is institutional rather
+than engineering.

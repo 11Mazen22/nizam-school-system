@@ -2370,3 +2370,112 @@ negative access matrix are proven on the deployed staging application, and the
 same code path is green on MySQL 8.4 and PostgreSQL 18. Institutional onboarding
 and the production cut-over remain separate authorizations.
 
+
+## 26. Post-deployment synthetic school acceptance and operational reconciliation (2026-12-02)
+
+This pass re-checked the mandate's reported baseline against the repository and
+both Railway environments, then exercised the whole synthetic school through the
+deployed staging release. Production was not modified: no deployment, migration,
+seed, fixture or account action was taken against it.
+
+### 26.1 Source-to-deployment map
+
+| Identity | Value |
+|---|---|
+| `HEAD` = `origin/master` | `2e4d9dd53e2d6eb2e4f03e958daea03aa8d085de` |
+| Git tree | `ec4bcf31b9978b97da3d60447f66dd1f29a789f0` |
+| CI on that SHA | run **46577866245**, conclusion `success` |
+| Staging deployment | `27f48730-67cf-4076-ad38-73d6947734f1`, SUCCESS, 2026-12-01T02:06:20Z |
+| Staging image | `sha256:a9d3515f1dfc6644974f37eeee9776e043f1d3ad88ba82104d222da975e76b8f` |
+| Application code under test | `ee0cc72` (later commits touch tests and documentation only) |
+| Production active deployment | `bca12f69-4626-480b-b82a-9dd21b74ac51`, SUCCESS, source `cf4a53fc7e3db1567335f6f9364ad104e18fbb6a` |
+| Production later attempt | `e43aadca-9efd-4e54-b0c4-46ad50726bf6`, FAILED 2026-11-29; it did not replace the active release |
+
+`/healthz`, `/readyz` and `/login` answered **200** on both staging and
+production. The application rows added after the staging build (`6f31f7d`,
+`2e4d9dd`) change `tests/`, `docs/` and `HANDOFF.md` only, so the running
+application code is the code those tests describe.
+
+### 26.2 Full synthetic school, deployed staging
+
+Every write went through the deployed forms with a session and CSRF token; no
+direct database write was used. All fixtures are named `STAGING SYNTHETIC ...`.
+
+| Suite | Result | What it proves |
+|---|---:|---|
+| Structure | **29/29** | 3 terms, 3 grades (Third Grade assigned to a new Secondary stage), classes `STG-1A/1D/2B/3C`, two teachers, synthetic learners, 3 guardians, accounts, identity links, verified relationships |
+| Timetable | **16/16** | 2 rooms, 40 slots across the published grid, teacher portal scope, and the documented `class_teacher` 403 from the access matrix |
+| Academics | **40/40** | Attendance and correction, weekly assessment and marks, homework submit/review, project and evidence, rubric observation, intervention, examination marks, sitting, candidate, publication |
+| Operations | **30/30** | Fee structure, billing, payment, admissions 7/7 documents and conversion, front-office request, visitor, gate authorisation and pickup restriction |
+| Documents | **68/68** | Nine document types, PDF/PNG/XLSX/CSV/HTML, RTL and Arabic, page counts, bulk ZIP, staff-scope refusal, family portal child scope |
+| Assignments and examinations | **30/30** | Ten teaching assignments; marks refused without one; one published Midterm with withdrawn duplicates retained; retake **92** as best result; withheld mark hidden; a newly created examination unpublished; assignment archive/restore audited |
+| Baccalaureate scope | **9/9** | Secondary stage created, Third Grade assigned, class and learner enrolled; the roster excludes a class without a Baccalaureate pathway and the readiness document refuses out-of-scope classes |
+| Cross-module acceptance | **23/23** | Guardian verification, family visibility, revocation, class reassignment, account suspension with preserved records, teacher staff-module scope |
+
+**245/245** checks passed after the deployment. The earlier 1,728-point UI
+matrix and 2,698 route-by-role checks were not repeated, because this pass
+changed no routes or permissions.
+
+### 26.3 Scheduler, with a real qualifying fixture
+
+`storage/qa/staging-scheduler.php` ran against staging with the deployment's own
+token: **21/21**. The birthday fixture (`STAGING SYNTHETIC LEARNER H`, born
+2 December) is found because the application clock in Africa/Cairo is already
+2 December; the first fixture, born 1 December, correctly reported zero on the
+2nd. The repeated birthday call succeeds. Backup, rollover and cleanup answer
+200 with their JSON contracts, and the triggered backup appears in the
+application list.
+
+Executive reminders returned `success: true` with `reminders_sent: 0`.
+Staging has no executive membership (`assignee_membership_id` offers only
+"Unassigned"), so no task can qualify for a reminder; the endpoint contract,
+authentication and duplicate protection are verified, the delivery path is not.
+This is a data-precondition limitation, not a defect claim.
+
+### 26.4 Email without credentials
+
+Staging and production carry no `SMTP_*` or `MAIL_FROM_*` variables. The
+scheduled notification test reports failure ("no SMTP server is configured")
+rather than a false success, and no credential appears in the response or logs.
+The supported contract is `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+`SMTP_PASSWORD`, `SMTP_ENCRYPTION`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`.
+Delivery is therefore **not configured, not tested, not delivered**; in-app
+notifications remain separate.
+
+### 26.5 Persistence across the redeployment
+
+The synthetic project evidence attachment uploaded before the deployment
+downloads after it with the same SHA-256
+`0d54e1228a2a262006cae6d4965bff6b67b36a916dbb34be6c45b8b1af882ccb`
+(76 bytes). Student documents render 200 with a `%PDF` body after the
+redeployment. Upload persistence, retrieval and generated-document rendering
+survive the release; off-host backup durability is still not proven.
+
+### 26.6 Recorded limitations (not asserted as passes)
+
+- **Baccalaureate end-to-end.** `classes.pathway_ar` has no write path in the
+  class screen; the roster import supplies it. A UI-created secondary class is
+  therefore correctly outside the module. The rules remain covered by
+  `tests/baccalaureate-*.php`; the synthetic school proves the scope refusal.
+- **Teacher row-level scope on staff modules.** The approved access matrix gives
+  the `teacher` role school-wide `attendance.manage` and `exams.manage`, so the
+  staff attendance and mark screens are module-scoped, not class-scoped. Class
+  scope is enforced in the teacher workspace. This is the implemented model and
+  an access-policy question for the school (`REQ-14.7`, `REQ-32.27`).
+- **Parent document export.** `/documents/student/export/*` is staff-scoped and
+  returns 403 for a family account by design; the family portal is the
+  guardian path and was verified for both linked children and a foreign
+  `student_id`.
+- **Executive reminders** need an executive membership before a task can
+  qualify (see §26.3).
+- **Local PostgreSQL parity.** The disposable embedded server on this host
+  terminated its backend with `0xC0000142` during this pass, so parity was not
+  re-executed locally; CI run 46577866245 is green on the final SHA, and §25
+  records the parity suites that cover the two source changes.
+
+### 26.7 Population at the end of the pass
+
+Staging holds **23 synthetic accounts**, **9 listed synthetic learner records**,
+**3 synthetic guardians** and **9 classes**; all are named synthetic. Real
+institutional identities remain **0**: the authoritative roster has not been
+supplied, and nothing from staging was imported into production.
