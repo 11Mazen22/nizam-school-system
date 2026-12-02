@@ -96,17 +96,32 @@ database the only references were the 16 enrollments — no timetable, assignmen
 or assessment row pointed at `C12` — and a full pre-cutover dump is retained, so
 the change is reversible.
 
+Applied as deployment `1d5897f1` (commit `b29b7ad`) and verified live:
+
+| Check | After correction |
+|---|---|
+| Migrations | 117, latest `115_retire_invented_c12.sql` |
+| Classes | **28** |
+| Third-secondary sections | **11**; `C12` **absent** |
+| Learners without a class | **16** (the audited pending group) |
+| Students / enrollments | 1318 / 1318 (unchanged) |
+| Schema gate / production smoke | passed, 186 durable tables |
+| `/healthz` / `/readyz` / `/login` | 200 / 200 / 200 |
+
 The seed-version omission remains a process defect: a future data change must
-bump `official_data_version` as well as the files it describes.
+bump `official_data_version` as well as the files it describes. Migration 115
+corrects this release's own upgrade path; it does not make silent data changes
+safe in general.
 
 ## 3. Offline edition — package verified, clean-host install still open
 
 | Item | Measured |
 |---|---|
 | Installer | `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` |
-| Size | 122,003,334 bytes |
-| SHA-256 | `0228669c65ba8083624b3945f6a8dfc4b096925b3242570925db55262dcaa3c2` |
-| Rebuild | `packaging/build.ps1`, 206s, clean compile from the current tree |
+| Size | 122,015,187 bytes |
+| SHA-256 | `112a7d1eca3c6ee1d62c47ddd6e22a6db201434aa6b8723809b5006e9dec5fdf` |
+| Rebuild | `packaging/build.ps1`, 206s, clean compile from `b29b7ad` |
+| Payload | includes migration `115_retire_invented_c12.sql` and the updated manifest |
 | `.sha256` file | rewritten to the measured hash |
 | Packaged payload vs `HEAD` | `ExamRepository.php`, `public/index.php`, `SetupStatusService.php`, `config.example.php` all byte-identical |
 | Packaged `storage/` skeleton | present |
