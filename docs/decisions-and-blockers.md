@@ -83,18 +83,38 @@ numbers are relied on in code. The engineering controls remain defensible on
 their own, and the software makes **no** compliance claim. `REQ-18.6` stays
 `BL` until that written review exists.
 
-## D-005 — Real school data reconciliation needs source files
+## D-005 — Real school data reconciliation (closed for the 2026/2027 package)
 
-**Status:** blocker for `REQ-6.5`, `REQ-26.1`.
+**Status:** closed 2026-12-02 for `REQ-6.5`. `REQ-26.1` stays open because it
+asks for the school's own *source inventory*, a different deliverable (D-019).
 
-The live database holds authentic records (1 318 students, 38 teachers, 29
-classes, 81 permissions, 103 tables), and the import machinery with dry-run,
-duplicate detection and audit exists. A *reconciliation report* requires the
-school's original registers to compare against; they were not supplied, and
-fabricating them is forbidden.
+The school's 2026/2027 registers are part of the release, not synthetic
+fixtures: `database/official/` carries the 17 A1–A9 / B1–B8 rosters (778
+populated source rows), the third-secondary spreadsheet (540 learners with
+national IDs), the 17-subject catalogue, the pathway labels, the printed class
+timetables (557 lessons) and 45 weekly assessment rows. `docs/source/` holds the
+rendered roster pages, the timetable PDFs and the file checksums, and
+`docs/source/source_reconciliation_report.json` records how the sources agree
+with each other (combined versus individual timetable page match, one roster
+page per class, assessment entries per class).
 
-**Decision:** import tooling is verified with synthetic fixtures in disposable
-databases; the real database is read-only for this work.
+Reviewed exceptions are pinned in `database/official/roster-data-audit.json`
+(version 7): the restored B5 L17 row, the 106 religion classifications the
+school confirmed in writing from names, and the explicit rule that a birth date
+or guardian is never inferred from a name or a class label.
+
+All four legs of `REQ-6.5` are therefore present and proved: source inventory,
+dry run (no row, no marker), exceptions, and a traceable idempotent import. The
+proof is `php tests/official-seed.php` **48/48** on a throwaway database — 17
+classes, 778 + 540 learners, 1 318 active enrolments, 557 slots, 45 assessment
+rows, exact provenance, and a forced re-run that duplicates nothing — plus
+`php tests/official-roster-data.php` **20/20** over the committed source files.
+
+**Data the school still owns:** guardian relationships with contacts (the source
+prints no guardian column), opening finance balances, and staff employment
+records beyond the timetable's printed teachers. These are intake items under
+`docs/institutional-handover-package.md` §A, not an unimplemented
+reconciliation, and nothing was inferred to fill them.
 
 ## D-006 — A second writer is active in this working tree
 

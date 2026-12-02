@@ -13,23 +13,23 @@ writing. When an answer exists, the corresponding row in
 plus the named suite as evidence. Nothing here is pre-approved, and no signature
 is implied by this document.
 
-**Measured state at the time of writing:** register **262 rows — 252 `VC` /
-0 `IU` / 10 `BL` / 0 `NS`**; HTTP suite **2 188 passed / 0 failed / 0 skipped**;
-MySQL and PostgreSQL fresh-install/upgrade suites green, and the release
-`e381549` is installed and role-accepted on staging (deployment `0a9440cc`).
-`docs/verification-evidence.md` §23 has the counts; the consolidated input list
-is `docs/institutional-handover-package.md`, and the production runbook is
+**Measured state at the time of writing:** register **262 rows — 253 `VC` /
+0 `IU` / 9 `BL` / 0 `NS`** (re-measured 2026-12-02); HTTP suite **2 181 passed /
+0 failed / 0 skipped**; MySQL and PostgreSQL fresh-install/upgrade suites green,
+and the release is installed and accepted on staging (deployment `27f48730`).
+`docs/verification-evidence.md` §23–§27 have the counts; the consolidated input
+list is `docs/institutional-handover-package.md`, and the production runbook is
 `docs/production-cutover-package.md`.
 
-## D-005 — Real source files for reconciliation (`REQ-6.5`)
+## D-005 — Real source files for reconciliation (`REQ-6.5`) — ANSWERED
 
 | | |
 |---|---|
-| **What is needed** | The actual exports the school keeps: student roster, guardians, staff, classes, timetable, opening balances — in whatever form they exist (SIS export, spreadsheet, paper register). A named person who confirms each file is the authoritative copy for its period. |
-| **Why it is blocked** | Reconciliation means comparing Nizam against the school's real records. Without the records, any "reconciled" claim would be fiction. |
-| **What is already built** | Import templates, a per-row dry run with an explicit exceptions list, an atomic commit, and `tests/import-contract.php` / `tests/import-atomicity.php`. |
-| **What the school supplies** | Files + period + the confirming name. |
-| **Then** | Run the dry run against each file, record exceptions and their resolution, and attach the reconciliation report to this package. |
+| **Status** | Answered 2026-12-02. The school's 2026/2027 student, class, subject and timetable package is in the release and reconciled; `REQ-6.5` is `VC` with `tests/official-seed.php` 48/48. |
+| **What was supplied** | 17 reviewed rosters (778 populated source rows), the third-secondary spreadsheet (540 learners), the 17-subject catalogue with pathway labels, the printed class timetables (557 lessons) and 45 weekly assessment rows, with rendered source pages and checksums under `docs/source/`. |
+| **Exceptions** | Recorded in `database/official/roster-data-audit.json` v7: one restored source row, 106 school-confirmed name-based religion classifications, and an explicit ban on inferring birth dates or guardians. |
+| **Still needed from the school** | Guardian relationships with contacts (the source prints no guardian column), opening finance balances, and staff employment records beyond the timetable's printed teachers. These are intake items, not reconciliation work: nothing is inferred to fill them. |
+| **Then** | Import those files through the same dry run, record exceptions and their resolution, and attach the result to this package. |
 
 ## D-004 — Written legal review of the privacy register (`REQ-18.6`)
 

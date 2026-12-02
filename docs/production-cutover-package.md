@@ -10,22 +10,53 @@ migrations, seeds, accounts or fixtures.
 
 | Item | Value |
 |---|---|
-| Release commit | `e381549dea9726f6d912ff14eec0668a28a99de9` |
-| Release CI | GitHub Actions run `46511835105` — success (PHP 8.2, PHP 8.3, PostgreSQL parity, container build) |
-| Documentation head | `2fb0ee6` plus this package's commit |
-| Staging deployment | `0a9440cc-4d94-4422-8dbd-c311961dd08c`, source `e381549`, image `sha256:2c4e0ae7d5ff0eecdee4834a761079ebab9680fd3078e3ee9d5947e30b01b0d2` |
+| Release head | `8a0cab693077eed38cb11be14c0ebe9d8f557625` (tree `5f205533…`) |
+| Application code under test | `ee0cc72` — later commits change `tests/`, `docs/` and `HANDOFF.md` only |
+| Release CI | GitHub Actions run `46770155066` — success (PHP 8.2, PHP 8.3, PostgreSQL parity, container build) |
+| Staging deployment | `27f48730-67cf-4076-ad38-73d6947734f1`, SUCCESS, 2026-12-01T02:06Z |
+| Staging image | `sha256:a9d3515f1dfc6644974f37eeee9776e043f1d3ad88ba82104d222da975e76b8f` |
 | Staging origin | `https://nizam-staging-staging.up.railway.app` |
-| Production deployment | `bca12f69`, source `cf4a53f` (unchanged) |
-| Production origin | the school's live Railway domain |
+| Production deployment | `bca12f69`, source `cf4a53f`, image `sha256:1f4d195c…` (unchanged) |
+| Production origin | `https://nizam-school-system-production-ce930327.up.railway.app` |
+| Production failed attempt | `e43aadca`, FAILED 2026-11-29 (`692ed9d`); never served traffic |
 | Database engine | PostgreSQL on both environments |
 
-Production's migration state has **not** been read: reading it is a production
-action and was not authorized. The first cutover step is therefore to read it,
-not to assume it.
+Production's migration state has **not** been read. The database is reachable
+only inside Railway (`postgres.railway.internal`); there is no public TCP proxy
+on the service and no SSH key registered on this machine, so a read from here
+would require opening a new access channel. The first cutover step is therefore
+to read it, not to assume it.
+
+## 1a. Production configuration as measured (2026-12-02)
+
+Read from the service's variables and its live deployment metadata; secrets were
+not printed.
+
+| Item | Measured value |
+|---|---|
+| Variables | 33 (database, Railway-injected, application) |
+| Database host / port / name | `postgres.railway.internal`, port `5432`, database `railway` |
+| Runtime role | `nizam_app`; admin role supplied separately for migrations |
+| `NIZAM_MIGRATE_ON_START` | `1` — the entrypoint migrates under an advisory lock, switches to `nizam_app`, runs the schema gate and the production smoke before Apache starts |
+| `NIZAM_SEED_OFFICIAL_DATA` | `1` — the versioned marker on `/data` makes this a no-op after the first successful seed |
+| `APP_TIMEZONE` / `TZ` | `Africa/Cairo` on both environments |
+| `NIZAM_DEBUG` | `0` |
+| `TRUST_PROXY_HEADERS` | `1` |
+| `SCHEDULED_BACKUP_TOKEN` | set (64 characters) |
+| SMTP variables | **none** (`SMTP_*`, `MAIL_FROM_*` absent) — email is not configured and no delivery is claimed |
+| Health check | `/healthz`, 120 s timeout, one replica, restart on failure (`railway.json` and service instance agree) |
+| Volume | `/data` |
+| Railway cron | **none** (`cronSchedule` unset); schedules run from GitHub Actions |
+| Scheduled jobs | daily backup 02:00 UTC, birthdays 08:00, year reminder 09:00, cleanup Sunday 03:00, all against masked `NIZAM_URL`/`NIZAM_SCHEDULED_TOKEN`; staging has its own workflow and token. Latest production backup run returned HTTP 200 (`ok`). |
+
+`DB_DRIVER` exists only on staging; it is unused by the application, whose
+container entrypoint writes `driver => "pgsql"` into the generated
+`/data/config/config.php` on every start. Production and staging therefore use
+the same driver by construction, not by a variable that could drift.
 
 ## 2. Preconditions (all must be true before the window)
 
-- [ ] D-007 written authorization names the environment, data, operator and date.
+- [ ] Written authorization names the environment, data, operator and date.
 - [ ] The remaining applicable `BL` decisions are answered or explicitly accepted
       in writing with their risk (at minimum D-004 legal review, D-010 recovery
       targets, D-018 staff scope before real learner data is visible to staff).
@@ -33,8 +64,8 @@ not to assume it.
       snapshot, stored somewhere independent of the host.
 - [ ] The production SMTP values are set (same names as staging §E of the
       institutional package) and a controlled message has been received.
-- [ ] The production scheduler target is known and intentionally set; staging's
-      separate schedule does not change production's `NIZAM_URL`.
+- [ ] Guardian relationships and opening balances have been imported, or the
+      cutover explicitly proceeds without a guardian portal and family balances.
 - [ ] The production operator has the previous image (`bca12f69`/`cf4a53f`)
       recorded for rollback and knows how to redeploy it.
 - [ ] The school has decided whether the cutover is a maintenance window or a
@@ -47,9 +78,10 @@ not to assume it.
 2. **Snapshot.** Take a database backup through the shipped backup path (or the
    Railway snapshot feature) *and* a copy of the `/data` volume. Verify the ZIP
    checksum and that the attachment count is non-zero.
-3. **Read the live schema state.** Run `bin/schema-gate.php` against the
-   production database before deploying; record the migration count it reports.
-   Do not migrate by hand.
+3. **Read the live schema state.** Open the database with platform credentials
+   (`railway connect postgres --environment production`, or a registered SSH
+   key) and run `bin/schema-gate.php` against it before deploying; record the
+   migration count it reports. Do not migrate by hand.
 4. **Deploy.** Deploy the exact staging-verified image to production. The
    entrypoint validates variables, migrates under an advisory lock, switches to
    `nizam_app`, runs the schema gate and the production smoke, then starts
@@ -94,11 +126,13 @@ required; until then the measured figures are the only input to that decision.
 ## 6. Monitoring and incident response
 
 Watch `/readyz` (schema/config/DB) and `/healthz` (process liveness), the
-container log for migration/schema-gate failures, and the backup list for the
-scheduled backup appearing after the first scheduled window. On a failed
-readiness check: do not send traffic, capture the log, roll back the image, and
-record the incident in the audit log. On data corruption: freeze writes, take a
-safety copy first, then restore the newest verified archive.
+container log for migration/schema-gate failures, the backup list for the
+scheduled backup appearing after the first scheduled window, and the GitHub
+Actions runs for the four scheduled workflows — a non-200 answer fails the job
+visibly rather than leaving a silent gap. On a failed readiness check: do not
+send traffic, capture the log, roll back the image, and record the incident in
+the audit log. On data corruption: freeze writes, take a safety copy first, then
+restore the newest verified archive.
 
 ## 7. Release acceptance criteria
 
@@ -118,6 +152,8 @@ safety copy first, then restore the newest verified archive.
 
 - Production has not been deployed, migrated, backed up or restored by this
   package.
+- Production's schema, table and row counts have not been read from this
+  environment.
 - Production recovery has not been demonstrated; only the isolated restore drill
   above has.
 - No institutional approval has been given or implied.

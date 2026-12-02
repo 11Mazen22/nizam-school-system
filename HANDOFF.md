@@ -27,7 +27,7 @@ counts are regenerated from the live tree and database by
 > the exact classification are in **§8**, which is the handover.
 
 > **Release pass (2026-11-30) — the shipped install, then staging.** This box
-> supersedes the 2026-11-29 boxes below for release status. Register **252 VC / 0 IU / 10 BL / 0 NS over 262 rows**; `REQ-32.18` moved to VC when staging was installed, and the ten remaining blockers are all external.
+> supersedes the 2026-11-29 boxes below for release status. Register **253 VC / 0 IU / 9 BL / 0 NS over 262 rows** (re-measured 2026-12-02, §12); `REQ-32.18` moved to VC when staging was installed, `REQ-6.5` moved to VC when the 2026/2027 roster reconciliation was proved, and the nine remaining blockers are all external.
 >
 > **What this pass fixed — every one found on a clean MySQL 8.4.13 install, not
 > on the developer database:**
@@ -250,7 +250,7 @@ to resume from the first command in §4 without reading the conversation.
 > **Historical record.** Items 1–5 below describe the earlier reconstruction pass
 > and are kept as an audit trail; their figures (register roll-up, HTTP count,
 > migration totals) were true at that moment. The **current** measured state is:
-> register **252 VC / 0 IU / 10 BL / 0 NS over 262 rows**, HTTP suite **2 181
+> register **253 VC / 0 IU / 9 BL / 0 NS over 262 rows**, HTTP suite **2 181
 > passed, 0 failed, 0 skipped**, 665 registered routes and the canonical
 > inventory in `docs/developer_guide.md` (133 permissions, 188 base tables,
 > 96 controllers, 89 repositories). `tests/docs-consistency.php` and
@@ -658,7 +658,8 @@ production `bca12f69`/`cf4a53f` untouched, staging
 
 Taking over from A§10, the deployed staging release was exercised as a whole
 school rather than re-reading the previous report. `HEAD`/`origin/master`
-`2e4d9dd`, tree `ec4bcf3`, CI `46577866245` green. Staging serves deployment
+`2e4d9dd`, tree `ec4bcf3`, CI `46577866245` green (final release head
+`8a0cab6`; see §12). Staging serves deployment
 `27f48730` (`sha256:a9d3515f…`); its application code is `ee0cc72`, because the
 two later commits change only `tests/`, `docs/` and this file. Production still
 serves `bca12f69` (`cf4a53f`); the 29 November attempt `e43aadca` failed and did
@@ -691,14 +692,73 @@ not replace it. Neither environment was modified outside staging fixtures.
    PostgreSQL parity could not run because the disposable server crashed
    (`0xC0000142`), so CI on the final SHA is the parity evidence.
 
-**Remaining institutional inputs are unchanged:** the real student, staff and
-guardian rosters with stable identifiers; the ten `BL` requirement decisions
-(`REQ-6.5`, `14.7`, `32.27`, `18.6`, `26.1`, `F.2`, `I.2`, `L.3`, `T.3`, `W.1`);
-SMTP credentials for the controlled delivery test; and the written production
-authorization recorded in the decision register. No real identity has been
-created, and no staging fixture has entered production.
+**Remaining institutional inputs:** the nine `BL` requirement decisions
+(`REQ-14.7`, `32.27`, `18.6`, `26.1`, `F.2`, `I.2`, `L.3`, `T.3`, `W.1`);
+guardian relationships with contacts and opening finance balances, which the
+student source does not contain; SMTP credentials for the controlled delivery
+test; and the written production authorization recorded in the decision
+register. `REQ-6.5` is no longer on this list: the school's 2026/2027 registers
+are in the release and reconciled (§12). No real identity has been created, and
+no staging fixture has entered production.
 
 **Classification: D — staging verified, institutional onboarding pending.**
 Production is live on the older accepted release and healthy; it is not running
 this staging candidate, and the gate for that cut-over is institutional rather
 than engineering.
+
+## 12. Final release state and classification (2026-12-02)
+
+This is the closing record and supersedes every earlier roll-up above; §11 stays
+as the record of what that pass measured.
+
+| Identity | Value |
+|---|---|
+| `HEAD` = `origin/master` | `8a0cab693077eed38cb11be14c0ebe9d8f557625` |
+| Git tree | `5f205533e2fdf6c1034e0ceb2b820a19ef72648b` |
+| Branch | `master`, clean working tree at commit time |
+| CI on that SHA | run **46770155066**, `success`, 4m18s |
+| Application code under test | `ee0cc72` (later commits change `tests/`, `docs/`, this file) |
+| Staging deployment | `27f48730-67cf-4076-ad38-73d6947734f1`, SUCCESS, image `sha256:a9d3515f…` |
+| Production deployment | `bca12f69-4626-480b-b82a-9dd21b74ac51`, SUCCESS, source `cf4a53f`, image `sha256:1f4d195c…` |
+| Production failed attempt | `e43aadca`, FAILED 2026-11-29; never served traffic |
+| Register | **262 rows — 253 VC / 0 IU / 0 NS / 9 BL** |
+| Checkpoint | `I:/Nizam-Checkpoints/20261202-final-release` |
+
+**What changed in this pass.** `REQ-6.5` moved from `BL` to `VC`: the school's
+2026/2027 registers were already in the release, and the reconciliation contract
+is now proved end to end, including a dry run that writes nothing
+(`tests/official-seed.php` **48/48** — three dry-run checks were added and run —
+and `tests/official-roster-data.php` **20/20**). The earlier text said the source
+files had not been supplied and the report was absent; both statements were
+wrong and are corrected rather than kept. No other requirement changed status.
+
+**Live probes (read-only, 2026-12-02).** `/healthz` 200, `/readyz` 200 and
+`/login` 200 on both staging and production. Production's scheduled jobs run
+from GitHub Actions, not Railway cron (no `cronSchedule` is set on either
+service): the daily backup, birthday scan, year reminder and weekly cleanup
+workflows target the production origin through masked
+`NIZAM_URL`/`NIZAM_SCHEDULED_TOKEN` secrets, staging uses a separate workflow
+and token, and the most recent production backup run (2026-12-01) recorded
+**HTTP 200 `ok`**.
+
+**What cannot be read from here.** Production's database has no public TCP proxy
+and this machine has no registered Railway SSH key, so its migration state,
+table and row counts were **not** read. Opening that channel is an infrastructure
+change this pass did not authorise; the operator reads it with
+`railway connect postgres --environment production` (or an SSH key) and records
+`bin/schema-gate.php` before cutover. Production record counts are therefore
+unverified, not asserted.
+
+**Still open, all institutional.** Written legal review (`REQ-18.6`); staff
+record-scope decision (`REQ-14.7`/`REQ-32.27`, which needs a code change once
+answered); the school's source inventory (`REQ-26.1`); agreed RPO/RTO
+(`REQ-T.3`); the independent audit (`REQ-W.1`); the three optional capabilities
+(`REQ-F.2`/`REQ-I.2`/`REQ-L.3`); SMTP credentials; guardian contacts and opening
+balances; and the written cutover authorisation for this release. No real
+person's account was created: the source proves no guardian link or contact, and
+inventing one is forbidden.
+
+**Classification: B — TECHNICALLY READY, INSTITUTIONAL GATE OPEN.** Software-side
+acceptance is complete (253 VC / 0 IU / 0 NS, every remaining `BL` an external
+decision or fact); production is live and healthy on the previous accepted
+release and is not promoted because those gates are unanswered.

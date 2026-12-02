@@ -9,10 +9,10 @@ the register does not carry. Refresh with
 
 | Status | Rows | Share |
 |---|---|---|
-| **VC** — verified complete | **252** | 96.2 % |
+| **VC** — verified complete | **253** | 96.6 % |
 | **IU** — implemented, unverified | **0** | 0.0 % |
 | **NS** — not started | **0** | 0.0 % |
-| **BL** — blocked | **10** | 3.8 % |
+| **BL** — blocked | **9** | 3.4 % |
 | **NA** — not applicable | **0** | 0.0 % |
 | **Total requirement rows** | **262** | 100 % |
 
@@ -31,7 +31,7 @@ names the external dependency in the register and in
 | S3 domain/data architecture | 5 | 5 | 0 | 0 | 0 |
 | S4 Japanese-inspired education | 9 | 9 | 0 | 0 | 0 |
 | S5 frameworks & policy | 11 | 11 | 0 | 0 | 0 |
-| S6 students & lifecycle | 5 | 4 | 0 | 0 | 1 |
+| S6 students & lifecycle | 5 | 5 | 0 | 0 | 0 |
 | S7 academic operations | 7 | 7 | 0 | 0 | 0 |
 | S8 attendance & wellbeing | 5 | 5 | 0 | 0 | 0 |
 | S9 teachers & staff | 5 | 5 | 0 | 0 | 0 |
@@ -89,11 +89,10 @@ names the external dependency in the register and in
 Every remaining row is listed here by id, so a claim of completeness can be checked
 against the register rather than against prose.
 
-### Unresolved required rows (7)
+### Unresolved required rows (6)
 
 | Id | Requirement | Status |
 |---|---|---|
-| `REQ-6.5` | Real records reconciliation | BL |
 | `REQ-14.7` | No cross-record access | BL |
 | `REQ-18.6` | Egyptian PDP Law 151/2020 and Decree 816/2025 | BL |
 | `REQ-26.1` | Inventory every accessible source | BL |
@@ -117,5 +116,5 @@ None.
 
 Parse rows matching `^\| (REQ-[A-Za-z0-9.]+) \|`, read the applicability and status
 cells, and group by the id prefix. The totals above are the direct output of that
-parse over 262 rows: 252 VC, 0 IU, 0 NS, 10 BL, 0 NA.
+parse over 262 rows: 253 VC, 0 IU, 0 NS, 9 BL, 0 NA.
 

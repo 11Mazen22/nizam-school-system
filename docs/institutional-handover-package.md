@@ -5,13 +5,20 @@ counsel and its auditor before real data is loaded and the release is promoted.
 It does not repeat the software evidence; it names the exact inputs, formats,
 owners and the evidence each input unblocks.
 
-**Current state (2026-11-30).** Release `e381549` is deployed to staging
-(`0a9440cc`, image `sha256:2c4e0ae7…`); production still serves `bca12f69`
-(commit `cf4a53f`) and has not been modified. The register is
-**252 `VC` / 0 `IU` / 10 `BL` / 0 `NS`**. All software-side acceptance is
-complete; the ten `BL` rows are the external decisions below. Staging carries
-21 synthetic identities and **zero real people**; nothing from the school has
-been imported.
+**Current state (2026-12-02).** Release head `8a0cab6` (application code
+`ee0cc72`) is deployed to staging (`27f48730`, image `sha256:a9d3515f…`);
+production still serves `bca12f69` (commit `cf4a53f`) and has not been modified.
+The register is **253 `VC` / 0 `IU` / 9 `BL` / 0 `NS`** over 262 rows. All
+software-side acceptance is complete; the nine `BL` rows are the external
+decisions below.
+
+**The school's 2026/2027 student package has been supplied and reconciled**
+(17 classes, 778 A/B learners, 540 third-secondary learners, 557 timetable
+lessons, 45 assessment rows) — see `docs/data-reconciliation-report.md`. What the
+school has *not* supplied is guardian relationships with contacts, opening
+finance balances, or staff employment records beyond the timetable's printed
+teachers; staging correctly holds only clearly-named synthetic identities, and no
+real person's account has been created in any environment.
 
 ---
 

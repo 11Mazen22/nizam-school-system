@@ -324,6 +324,30 @@ try {
     seedCheck(is_array($marker) && (int) ($marker['official_data_version'] ?? 0) === 7, 'The marker records reviewed data version 7');
     seedCheck(is_array($marker) && (int) ($marker['counts']['students_in_year'] ?? 0) === 1318, 'The marker records the verified student count');
 
+    // A dry run must report the same package without writing a row or a marker.
+    // This is the reconciliation contract's "dry run" leg, proved rather than
+    // assumed: the marker is a fresh path so the shortcut cannot hide the work.
+    $beforeDryRun = [
+        'students' => $count('SELECT COUNT(*) FROM students'),
+        'classes' => $count('SELECT COUNT(*) FROM classes'),
+        'enrollments' => $count('SELECT COUNT(*) FROM student_enrollments'),
+        'timetables' => $count('SELECT COUNT(*) FROM timetables'),
+    ];
+    $dryMarker = $tempPath . '/storage/dry-run-marker.json';
+    $dry = runSeedCommand(
+        [$root . '/bin/seed-official-data.php', '--dry-run', '--marker=' . $dryMarker],
+        $tempPath
+    );
+    seedCheck($dry['status'] === 0, 'A dry run of the whole package succeeds', $logTail($dry['output']));
+    seedCheck(!is_file($dryMarker), 'A dry run creates no seed marker');
+    seedCheck(
+        $count('SELECT COUNT(*) FROM students') === $beforeDryRun['students']
+            && $count('SELECT COUNT(*) FROM classes') === $beforeDryRun['classes']
+            && $count('SELECT COUNT(*) FROM student_enrollments') === $beforeDryRun['enrollments']
+            && $count('SELECT COUNT(*) FROM timetables') === $beforeDryRun['timetables'],
+        'A dry run writes no student, class, enrollment or timetable row'
+    );
+
     // Second run with a different marker: exercises the importers' own
     // idempotency rather than the marker shortcut.
     $second = runSeedCommand(

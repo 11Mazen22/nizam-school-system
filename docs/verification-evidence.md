@@ -2478,5 +2478,79 @@ survive the release; off-host backup durability is still not proven.
 
 Staging holds **23 synthetic accounts**, **9 listed synthetic learner records**,
 **3 synthetic guardians** and **9 classes**; all are named synthetic. Real
-institutional identities remain **0**: the authoritative roster has not been
-supplied, and nothing from staging was imported into production.
+institutional identities remain **0**: no real person's account exists in any
+environment, and nothing from staging was imported into production.
+
+## 27. Final release verification (2026-12-02)
+
+This section closes the release. It re-measured the register against the tree,
+corrected one requirement that had been recorded as blocked after its evidence
+had in fact shipped, and recorded what could not be verified from this machine.
+
+### 27.1 Identities and probes
+
+| Item | Measured |
+|---|---|
+| `HEAD` = `origin/master` | `8a0cab693077eed38cb11be14c0ebe9d8f557625` |
+| Tree | `5f205533e2fdf6c1034e0ceb2b820a19ef72648b` |
+| CI | run `46770155066`, `success` (4m18s) |
+| Staging | `27f48730`, image `sha256:a9d3515f…`, `/healthz` 200, `/readyz` 200, `/login` 200 |
+| Production | `bca12f69`, source `cf4a53f`, image `sha256:1f4d195c…`, `/healthz` 200, `/readyz` 200, `/login` 200 |
+| Production failed attempt | `e43aadca`, FAILED; not active, never served traffic |
+
+### 27.2 Register correction: `REQ-6.5` BL → VC
+
+The row said the school's source files were not supplied and a reconciliation
+report was absent. Both statements were false for this tree: the 2026/2027
+registers ship in `database/official/` and `docs/source/`, with a versioned
+human-reviewed audit. The requirement's four legs were verified rather than
+asserted:
+
+| Leg | Evidence |
+|---|---|
+| Source inventory | `docs/source/source_reconciliation_report.json` (17 roster pages, 17 timetable pages matched, 45 assessment rows) + `docs/source/SHA256SUMS.txt` |
+| Dry run | `bin/seed-official-data.php --dry-run`; three new checks in `tests/official-seed.php` prove no row and no marker are written |
+| Exceptions | `database/official/roster-data-audit.json` v7 (restored B5 L17, 106 school-confirmed name classifications, no inferred birth date or guardian) |
+| Traceable import | Versioned marker v7 + idempotent re-run; `tests/official-seed.php` proves the counts and duplicate-free second run |
+
+Commands run in this pass, on the committed tree:
+
+| Command | Result |
+|---|---|
+| `php tests/official-roster-data.php` | **20 passed, 0 failed** |
+| `php tests/official-seed.php` | **48 passed, 0 failed** (was 45; three dry-run checks added) |
+| `php tests/implementation-status.php --write` | **3 passed**; roll-up regenerated to 253 VC / 0 IU / 0 NS / 9 BL |
+
+The register now reads **253 `VC` / 0 `IU` / 0 `NS` / 9 `BL`** over 262 rows
+(`REQUIRED` 230, `APPLICABLE` 27, `OPTIONAL` 5). No other row changed status.
+
+### 27.3 Production schedule and configuration (read-only)
+
+| Fact | Measured |
+|---|---|
+| Railway cron | none on either service (`cronSchedule` unset) |
+| Scheduled jobs | GitHub Actions: daily backup 02:00 UTC, birthdays 08:00, year reminder 09:00, cleanup Sunday 03:00 |
+| Latest production backup run | `46713704204`, `success`, HTTP **200** `ok` (2026-12-01) |
+| Staging schedules | separate workflow + token (`staging-scheduled.yml`) |
+| SMTP | no `SMTP_*` or `MAIL_FROM_*` on production or staging; delivery not configured, not tested |
+| Timezone | `Africa/Cairo` (`APP_TIMEZONE`, `TZ`) on both |
+| Production variables | 33, including `NIZAM_MIGRATE_ON_START=1` and `NIZAM_SEED_OFFICIAL_DATA=1` (marker makes later boots no-ops) |
+
+### 27.4 Not verified here (stated, not implied)
+
+- **Production schema, table and row counts.** The database is private to
+  Railway; the service has no public TCP proxy and this machine has no
+  registered SSH key. Reading it would mean opening a new production access
+  channel, which this pass did not authorise. The operator reads it with
+  `railway connect postgres --environment production` and `bin/schema-gate.php`
+  at cutover (package §3).
+- **Production recovery.** Only the isolated restore drill
+  (`tests/backup-archive.php`) has been run; no production restore was
+  attempted.
+- **Email delivery.** No credentials exist, so no message was sent.
+- **The 2 698 route-role matrix and 1 728-point UI matrix.** Not repeated: this
+  pass changed no route, permission, template or controller — only tests and
+  documentation. The last green runs on the unchanged application code
+  (`ee0cc72`) are recorded in §24–§26.
+- **Real accounts.** None were created. The source proves no guardian contact,
+  so guardian accounts could only be invented, which is forbidden.
