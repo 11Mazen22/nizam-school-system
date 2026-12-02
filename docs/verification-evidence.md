@@ -2609,10 +2609,19 @@ learners whose source value cannot be resolved to a class.
 | `php tests/official-roster-data.php` | **25 passed, 0 failed** (20 + 5 class-structure checks) |
 | `php tests/official-seed.php` | **53 passed, 0 failed** (48 + 5: C01–C11, no C12, 524 placed, 16 pending, marker counts) |
 | `php -l` on the importer, seeder and both tests | no syntax errors |
+| `npm test` in CI, run **46804414646** on `686faa0` | **success** — PHP 8.2, PHP 8.3, PostgreSQL parity, production container build |
 
 The seed test builds a throwaway MySQL database from the real migrations and
 runs the real seeder, so the 11/524/16 counts are database measurements, not
 assertions about the JSON alone.
+
+CI seeded the corrected package into its own database and then ran the contract
+and HTTP suites. That surfaced two latent test assumptions, both fixed in the
+suite rather than waived: `tests/portal-workspaces.php` picked an arbitrary
+active enrollment and required a class (it can now legitimately pick one of the
+16 unplaced learners), and the first version of the new pending-learner
+assertion used `?? 'absent'`, which turns a valid `null` into a string. The
+run above is the green run after both fixes.
 
 ### 28.4 Final class inventory (28 classes)
 

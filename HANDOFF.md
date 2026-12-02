@@ -792,6 +792,18 @@ MySQL, includes the refusal gate), `tests/official-roster-data.php` **25/25**,
 `tests/recovery-center.php` **41/41**, docs guards 26/23/6/160/18 all green.
 Full detail: `docs/verification-evidence.md` §28.
 
+| Identity | Value |
+|---|---|
+| Code + test commit | `686faa0` |
+| CI on that commit | run **46804414646**, `success` — PHP 8.2, PHP 8.3, PostgreSQL parity, container build |
+| Offline installer | `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe`, SHA-256 `96f725c73f313e7268bafa8bda5ce526e0526486da7662725f515ff891784dba` |
+| Staging / production | unchanged (`27f48730` / `bca12f69`); no production write was made |
+
+CI's own seeded database exposed two test assumptions that had never been
+forced before (an arbitrary enrollment was expected to have a class, and a new
+assertion used `?? 'absent'` on a legitimate null). Both were fixed in the suite;
+no product behaviour was relaxed.
+
 The only new institutional input this creates is the official section name for
 the 16 learners the spreadsheet numbers 12; they stay visibly unassigned until
 the school supplies it.
