@@ -806,4 +806,15 @@ no product behaviour was relaxed.
 
 The only new institutional input this creates is the official section name for
 the 16 learners the spreadsheet numbers 12; they stay visibly unassigned until
-the school supplies it.
+the school supplies it.
+
+**Classification under the final mandate's definitions: D — NOT COMPLETE.**
+This supersedes the `B` recorded in §12. `B` requires the offline edition to be
+fully verified, and the packaged 1.1.1 installer has not been executed on a
+clean Windows host or VM (that installs services, so it was not run on this
+working computer). The production cutover is also not authorised, and the
+production database has still not been read. Everything on the software side
+that could be verified here is green: 253 VC / 0 IU / 0 NS / 9 BL, and CI is
+successful on the recorded commit. The remaining items are one installation
+run, nine institutional decisions and the authorised cutover — each named with
+its owner in `docs/verification-evidence.md` §28 and the cutover package.
