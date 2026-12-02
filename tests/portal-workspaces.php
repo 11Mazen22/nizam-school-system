@@ -124,7 +124,9 @@ try {
     if ((int) $unassigned > 0) {
         $pendingWorkspace = $service->studentWorkspace((int) $unassigned, $yearId);
         check(
-            ($pendingWorkspace['enrollment']['class_id'] ?? 'absent') === null,
+            array_key_exists('class_id', $pendingWorkspace['enrollment'])
+                && $pendingWorkspace['enrollment']['class_id'] === null
+                && $pendingWorkspace['enrollment']['class_name'] === null,
             'A learner awaiting a class resolves to no class, not a fabricated one'
         );
     }
