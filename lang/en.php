@@ -487,6 +487,7 @@ return [
     'shell.active_session' => 'Active Academic Session',
     'shell.live' => 'Active',
     'shell.home' => 'Overview',
+    'shell.breadcrumb' => 'Breadcrumb',
     'shell.screen_context' => 'Module: :group. Working academic year: :year.',
     'shell.no_active_year' => 'none active yet',
     'shell.recent' => 'Recently visited',

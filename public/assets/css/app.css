@@ -732,63 +732,127 @@ a:hover { color: var(--n-primary-hover); }
 }
 
 .nizam-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-/* The top bar has three jobs: identify the page, expose the command palette,
-   and hold the session controls. The action rail is sized by its content
-   (`auto`) rather than an equal third, which is what previously let its
-   controls overflow backwards across the search field at 1366px. */
+/* The top bar is a command bar, not a second menu. It answers three
+   questions in reading order: where am I, how do I get anywhere else, and
+   what is the state of my session. Controls share one 40px rhythm, and the
+   action rail is an explicit content-sized column so it can never grow
+   backwards across the search field. */
 .nizam-topbar {
   height: var(--n-topbar-height);
   position: sticky;
   inset-block-start: 0;
   z-index: 25;
-  padding-inline: clamp(14px, 2vw, 28px);
+  padding-inline: clamp(12px, 1.8vw, 26px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(200px, 380px) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 400px) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(10px, 1.4vw, 18px);
+  gap: clamp(10px, 1.2vw, 18px);
   background: rgba(255, 255, 255, .94);
   border-bottom: 1px solid var(--n-border);
   backdrop-filter: blur(14px);
 }
-.n-topbar-start { min-width: 0; display: flex; align-items: center; gap: 8px; }
-.n-topbar-actions { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.n-topbar-cluster { min-width: 0; display: flex; align-items: center; gap: 6px; }
-.n-topbar-divider { width: 1px; height: 22px; flex: 0 0 auto; margin-inline: 3px; background: var(--n-border); }
-.n-topbar-context { min-width: 0; }
-.n-breadcrumb { display: flex; align-items: center; gap: 4px; color: var(--n-faint); font-size: .68rem; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+/* A single saffron-to-emerald hairline gives the bar a finished edge without
+   adding a second heavy border. */
+.nizam-topbar::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    rgba(189, 139, 50, .38) 22%,
+    rgba(13, 92, 74, .22) 62%,
+    transparent 100%);
+  pointer-events: none;
+}
+.n-topbar-start { grid-column: 1; min-width: 0; display: flex; align-items: center; gap: 9px; overflow: hidden; }
+/* The glyph is the active module's own icon, so the header identifies the
+   workspace even when the page title is truncated. */
+.n-topbar-glyph {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d5e6dc;
+  border-radius: 11px;
+  color: var(--n-primary-strong);
+  background: linear-gradient(150deg, #f0f7f3 0%, #dceae1 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(16, 36, 29, .04);
+}
+.n-topbar-glyph .n-icon { width: 18px; height: 18px; }
+.n-topbar-context { min-width: 0; flex: 1 1 auto; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.n-breadcrumb { display: flex; align-items: center; gap: 5px; color: var(--n-faint); font-size: .66rem; line-height: 1.25; white-space: nowrap; overflow: hidden; }
 .n-breadcrumb > * { flex: 0 0 auto; }
-.n-breadcrumb > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.n-breadcrumb a { color: var(--n-faint); text-decoration: none; }
+.n-breadcrumb a { display: inline-flex; align-items: center; gap: 4px; padding-block: 6px; margin-block: -6px; color: var(--n-faint); text-decoration: none; }
 .n-breadcrumb a:hover { color: var(--n-primary); }
+.n-breadcrumb .n-icon { width: 11px; height: 11px; }
+.n-breadcrumb-group { color: var(--n-muted); font-weight: 600; }
+.n-breadcrumb-sep { display: inline-flex; color: #b7ad9c; }
 /* WCAG 2.2 AA 2.5.8: a standalone target is at least 24x24 CSS pixels. The
-   breadcrumb is a small type treatment by design, so the hit area grows
-   vertically and the negative margin keeps the header height unchanged. */
-.n-breadcrumb a { padding-block: 6px; margin-block: -6px; }
+   breadcrumb link grows vertically and keeps the header height unchanged. */
+.n-topbar-title { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; font-weight: 700; color: var(--n-ink); letter-spacing: -.01em; }
 a.badge { display: inline-flex; align-items: center; min-height: 24px; }
-.n-breadcrumb .n-icon { width: 12px; height: 12px; }
-.n-topbar-title { max-width: 280px; margin-block-start: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; font-weight: 650; color: var(--n-ink); }
-.n-command-trigger { height: 38px; min-width: 0; border: 1px solid var(--n-border); border-radius: var(--n-radius); padding: 0 11px; display: flex; align-items: center; gap: 9px; color: var(--n-muted); background: var(--n-surface-subtle); font: inherit; font-size: .78rem; text-align: start; transition: border-color var(--n-fast), box-shadow var(--n-fast), background var(--n-fast); }
+
+.n-topbar-search { grid-column: 2; min-width: 0; display: flex; justify-content: center; }
+.n-command-trigger { width: 100%; height: 40px; min-width: 0; border: 1px solid var(--n-border); border-radius: 12px; padding-block: 0; padding-inline: 9px 8px; display: flex; align-items: center; gap: 9px; color: var(--n-muted); background: linear-gradient(180deg, #fff 0%, var(--n-surface-subtle) 100%); box-shadow: inset 0 1px 2px rgba(16, 36, 29, .035); font: inherit; font-size: .78rem; text-align: start; transition: border-color var(--n-fast), box-shadow var(--n-fast), background var(--n-fast); }
 .n-command-trigger:hover { background: #fff; border-color: var(--n-border-strong); box-shadow: var(--n-shadow-xs); }
 .n-command-trigger:focus-visible { outline: 2px solid var(--n-primary); outline-offset: 2px; }
-.n-command-trigger span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n-command-icon { width: 26px; height: 26px; flex: 0 0 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--n-primary); background: var(--n-primary-softer); }
+.n-command-icon .n-icon { width: 15px; height: 15px; }
+.n-command-text { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 kbd { border: 1px solid var(--n-border-strong); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--n-muted); background: #fff; font-family: inherit; font-size: .65rem; font-weight: 600; box-shadow: none; }
-.n-year-pill { height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--n-border); border-radius: var(--n-radius-pill); color: var(--n-ink-soft); background: #fff; font: inherit; font-size: .75rem; font-weight: 650; white-space: nowrap; cursor: pointer; transition: border-color var(--n-fast), box-shadow var(--n-fast), background var(--n-fast); }
-.n-year-pill:hover { border-color: var(--n-border-strong); box-shadow: var(--n-shadow-xs); }
+.n-command-kbd { flex: 0 0 auto; }
+
+.n-topbar-actions { grid-column: 3; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
+.n-topbar-cluster { min-width: 0; display: flex; align-items: center; gap: 5px; }
+/* Language and alerts are one utility capsule: related session tools read as
+   a single object instead of two unrelated icon buttons. */
+.n-topbar-cluster--tools {
+  padding: 3px;
+  border: 1px solid var(--n-border);
+  border-radius: 999px;
+  background: var(--n-surface-subtle);
+  box-shadow: inset 0 1px 2px rgba(16, 36, 29, .03);
+}
+.n-topbar-cluster--tools .btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; border-radius: 999px; }
+.n-tools-sep { width: 1px; height: 18px; margin-inline: 3px; background: var(--n-border-strong); opacity: .7; }
+.n-topbar-divider { width: 1px; height: 24px; flex: 0 0 auto; margin-inline: 3px; background: linear-gradient(180deg, transparent, var(--n-border-strong) 18%, var(--n-border-strong) 82%, transparent); }
+
+.n-year-pill { height: 38px; padding: 0 11px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--n-border); border-radius: 999px; color: var(--n-ink-soft); background: #fff; box-shadow: var(--n-shadow-xs); font: inherit; font-size: .74rem; font-weight: 650; white-space: nowrap; cursor: pointer; transition: border-color var(--n-fast), box-shadow var(--n-fast); }
+.n-year-pill:hover { border-color: var(--n-border-strong); box-shadow: var(--n-shadow-sm); }
 .n-year-pill:focus-visible { outline: 2px solid var(--n-primary); outline-offset: 2px; }
-.n-year-pill .n-icon { color: var(--n-primary); }
+.n-year-pill-icon { position: relative; display: inline-flex; color: var(--n-primary); }
+.n-year-pill-icon .n-icon { width: 15px; height: 15px; }
+.n-year-pill-dot { position: absolute; inset-block-end: -2px; inset-inline-end: -3px; width: 7px; height: 7px; border: 1.5px solid #fff; border-radius: 50%; background: var(--n-success); box-shadow: 0 0 0 2px rgba(20, 122, 82, .14); }
 .n-year-pill-caret { color: var(--n-faint); }
-.n-lang-switch { height: 34px; padding: 3px; display: flex; align-items: center; gap: 2px; border: 1px solid var(--n-border); border-radius: var(--n-radius-pill); background: var(--n-surface-subtle); }
-.n-lang-switch a { min-width: 29px; height: 26px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--n-radius-pill); color: var(--n-muted); font-size: .69rem; font-weight: 700; text-decoration: none; transition: color var(--n-fast), background var(--n-fast); }
-.n-lang-switch a:hover { color: var(--n-ink); }
+/* One deliberate tiny size for disclosure carets inside pills. The global
+   icon size must not win here, so the selector carries both classes. */
+.n-icon.n-icon-xs { width: 12px; height: 12px; }
+
+.n-lang-switch { height: 32px; padding: 2px; display: flex; align-items: center; gap: 2px; border-radius: 999px; background: transparent; }
+.n-lang-switch a { min-width: 30px; height: 28px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; color: var(--n-muted); font-size: .68rem; font-weight: 700; text-decoration: none; transition: color var(--n-fast), background var(--n-fast), box-shadow var(--n-fast); }
+.n-lang-switch a:hover { color: var(--n-ink); background: rgba(255, 255, 255, .72); }
 .n-lang-switch a:focus-visible { outline: 2px solid var(--n-primary); outline-offset: 1px; }
-.n-lang-switch a.active { color: var(--n-primary-strong); background: #fff; box-shadow: var(--n-shadow-xs); }
-.n-user-trigger { min-width: 36px; min-height: 38px; padding: 2px 6px 2px 4px; border: 0; border-radius: var(--n-radius); display: flex; align-items: center; gap: 8px; color: var(--n-ink); background: transparent; font: inherit; }
-.n-user-trigger:hover { background: var(--n-surface-subtle); }
+.n-lang-switch a.active { color: #fff; background: var(--n-primary); box-shadow: 0 4px 10px -6px rgba(13, 92, 74, .9); }
+
+.n-quick-trigger { height: 38px; padding: 0 13px; display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; font-size: .75rem; font-weight: 650; white-space: nowrap; }
+.n-quick-trigger-icon { display: inline-flex; }
+.n-quick-trigger .n-icon { width: 15px; height: 15px; }
+.n-quick-trigger-caret { opacity: .72; }
+.n-quick-trigger-label { display: none; }
+
+.n-topbar-account { flex: 0 0 auto; }
+.n-user-trigger { min-width: 38px; min-height: 40px; padding-block: 2px; padding-inline: 3px 7px; border: 1px solid transparent; border-radius: 999px; display: flex; align-items: center; gap: 8px; color: var(--n-ink); background: transparent; font: inherit; transition: background var(--n-fast), border-color var(--n-fast); }
+.n-user-trigger:hover { background: var(--n-surface-subtle); border-color: var(--n-border); }
 .n-user-trigger:focus-visible { outline: 2px solid var(--n-primary); outline-offset: 2px; }
 .n-user-trigger-copy { min-width: 0; display: none; flex-direction: column; text-align: start; line-height: 1.2; }
 .n-user-trigger-copy strong { max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 650; }
 .n-user-trigger-copy small { color: var(--n-faint); font-size: .63rem; }
 .n-user-trigger-caret { display: none; color: var(--n-faint); }
+.n-user-trigger .n-user-trigger-caret { display: none; }
 .n-avatar { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--n-primary-strong); background: var(--n-primary-soft); border: 1px solid #dce5ff; font-size: .76rem; font-weight: 700; }
 .nizam-content { width: 100%; max-width: var(--n-content-max); margin-inline: auto; padding: clamp(20px, 2.8vw, 40px) clamp(16px, 3.2vw, 52px) 56px; }
 
@@ -1411,34 +1475,44 @@ input[type="file"]::file-selector-button { margin-inline-end: 10px; padding: 6px
 /* The sidebar already carries the signed-in user's identity on ordinary
    laptop widths. Repeating it in the header is useful only when the workspace
    is wide enough to preserve the page title and command field. */
-@media (min-width: 1500px) {
+@media (min-width: 1600px) {
+  .n-quick-trigger-label { display: inline; }
   .n-user-trigger-copy { display: flex; }
-  .n-user-trigger-caret { display: inline-block; }
+  .n-user-trigger .n-user-trigger-caret { display: inline-block; }
 }
 @media (max-width: 1359.98px) {
-  /* Keep the year switchable but collapse it to its calendar glyph before the
+  /* Keep the year switchable but collapse it to its status glyph before the
      action rail needs more room than the bar has. */
   .n-year-pill-text, .n-year-pill-caret { display: none; }
-  .n-year-pill { width: 36px; padding: 0; justify-content: center; }
+  .n-year-pill { width: 38px; padding: 0; justify-content: center; }
+  .nizam-topbar { grid-template-columns: minmax(0, 1fr) minmax(180px, 340px) minmax(0, 1fr); }
+}
+@media (max-width: 1279.98px) {
+  /* The action rail is content-sized; give it back the space it needs before
+     the command field can shrink further. */
+  .nizam-topbar { grid-template-columns: minmax(0, 1fr) minmax(180px, 300px) minmax(0, 1fr); }
 }
 @media (max-width: 1199.98px) {
-  .nizam-topbar { grid-template-columns: minmax(120px, 1fr) minmax(180px, 340px) auto; gap: 10px; }
-  .n-topbar-year { display: none; }
-  /* Between the tablet layout and the full bar the breadcrumb already names
-     the page; a second, 76px-wide truncated title adds noise, not identity. */
-  .n-topbar-title { display: none; }
+  /* Below the full command field the search becomes a single icon inside the
+     action cluster, so the bar keeps two zones and the title keeps a column. */
+  .nizam-topbar { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .n-topbar-search { display: none; }
+  .n-topbar-actions { grid-column: 2; }
+  /* The title carries page identity on its own once the bar narrows; the
+     breadcrumb would only repeat or clip it. */
+  .n-breadcrumb { display: none; }
+  .n-topbar-title { display: block; max-width: 100%; }
   .n-command-trigger kbd { display: none; }
   .n-grades-header-actions { justify-content: flex-start; }
 }
 @media (max-width: 991.98px) {
   /* Three columns still fit tablet widths; explicit rows stop auto-placement
      from pushing the actions cluster onto a second, floating row. */
-  .nizam-topbar { grid-template-columns: minmax(0, 1fr) minmax(180px, 260px) auto; }
+  .nizam-topbar { grid-template-columns: minmax(0, 1fr) auto; }
   .n-command-trigger { grid-column: auto; grid-row: 1; }
   .n-topbar-start { grid-row: 1; }
   .n-topbar-actions { grid-row: 1; }
-  .n-breadcrumb { display: none; }
-  .n-topbar-title { display: block; max-width: 100%; margin-block-start: 0; }
+  .n-topbar-title { display: block; max-width: 100%; }
   .n-settings-layout { grid-template-columns: 1fr; }
   .n-settings-nav { flex-direction: row; overflow-x: auto; }
   .n-settings-nav .nav-link { white-space: nowrap; }
@@ -1454,9 +1528,11 @@ input[type="file"]::file-selector-button { margin-inline-end: 10px; padding: 6px
 }
 @media (max-width: 767.98px) {
   .nizam-topbar { height: 62px; padding-inline: 10px; grid-template-columns: minmax(0, 1fr) auto; }
-  .nizam-topbar .n-command-trigger { display: none; }
-  .n-topbar-start { grid-row: 1; }
-  .n-topbar-actions { grid-row: 1; gap: 4px; }
+  /* Search moves out of the centre column and becomes a single trailing
+     button that opens the same palette. */
+  .n-topbar-search { display: none; }
+  .n-topbar-start { grid-column: 1; grid-row: 1; }
+  .n-topbar-actions { grid-column: 2; grid-row: 1; gap: 4px; }
   .nizam-content { padding: 18px 12px 42px; }
   .n-page-head, .n-grades-header-content { gap: 13px; }
   .n-page-head-actions, .n-grades-header-actions { width: 100%; }
@@ -1482,6 +1558,13 @@ input[type="file"]::file-selector-button { margin-inline-end: 10px; padding: 6px
   .n-form-actions { flex-direction: column-reverse; }
   .n-form-actions .btn { width: 100%; }
 }
+@media (max-width: 575.98px) {
+  /* The page title is the only identity that fits beside the controls. */
+  .n-topbar-glyph { display: none; }
+  .n-topbar-title { font-size: .86rem; }
+  .n-topbar-actions { gap: 3px; }
+  .n-topbar-cluster--tools { padding: 2px; }
+}
 @media (max-width: 640px) {
   .n-table-stack thead { display: none; }
   .n-table-stack, .n-table-stack tbody, .n-table-stack tr, .n-table-stack td { display: block; width: 100%; }
@@ -1502,6 +1585,9 @@ input[type="file"]::file-selector-button { margin-inline-end: 10px; padding: 6px
 @media (max-width: 420px) {
   .n-lang-switch a { min-width: 26px; padding-inline: 5px; }
   .n-topbar-divider { display: none; }
+  /* At the narrowest phones the calendar chip and its divider give the page
+     title the width it needs; the year stays switchable from Settings. */
+  .n-topbar-cluster--context { display: none; }
   .n-topbar-title { font-size: .84rem; }
   .n-user-trigger .n-avatar { width: 32px; height: 32px; flex-basis: 32px; }
   .n-grades-header-actions > .btn, .n-page-head-actions > .btn { flex: 1 1 auto; }

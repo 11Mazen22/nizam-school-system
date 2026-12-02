@@ -182,7 +182,7 @@ php tests/postgres-workflows.php
 | MySQL migration files | 111 (highest 115; intentional gaps 037, 038, 039, 040, 060, 061) |
 | PostgreSQL migration files | 117 (001-115) |
 | Base tables | 188 |
-| Language keys (per locale) | 6925 |
+| Language keys (per locale) | 6926 |
 <!-- inventory:end -->
 
 Last reviewed: 2026-11-28.

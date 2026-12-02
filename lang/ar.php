@@ -491,6 +491,7 @@ return [
     'shell.active_session' => 'العام الدراسي النشط',
     'shell.live' => 'نشط',
     'shell.home' => 'نظرة عامة',
+    'shell.breadcrumb' => 'مسار التنقل',
     'shell.screen_context' => 'الوحدة: :group. العام الدراسي العامل: :year.',
     'shell.no_active_year' => 'لا يوجد عام نشط بعد',
     'shell.recent' => 'تمت زيارتها مؤخرًا',

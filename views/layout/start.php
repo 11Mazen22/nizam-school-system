@@ -65,6 +65,22 @@ foreach ($navItemsList as $item) {
     }
 }
 
+// The top bar names the workspace the page belongs to. Main-group screens are
+// already identified by the product itself, so their breadcrumb stops at the
+// page instead of repeating a generic group label.
+$pageGroup = null;
+if ($activeNavItem !== null && $activeNavItem['group'] !== 'main' && isset($navGroups[$activeNavItem['group']])) {
+    $pageGroup = __($navGroups[$activeNavItem['group']]);
+}
+
+// Role codes are stable database keys; the shell shows the reader-facing name
+// in the active locale and falls back to the code only when no key exists.
+$roleLabel = static function (string $code): string {
+    $key = 'roles.' . $code;
+    $translated = __($key);
+    return $translated === $key ? ucfirst($code) : $translated;
+};
+
 $quickActions = [];
 if (hasPermission('students.create')) {
     $quickActions[] = ['href' => '/students/create', 'label' => __('students.add'), 'icon' => 'users'];
@@ -245,24 +261,36 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
                 data-label-expand="<?= e(__('shell.expand_sidebar')) ?>">
           <?= icon('menu') ?>
         </button>
+        <span class="n-topbar-glyph" aria-hidden="true"><?= icon($pageIcon) ?></span>
         <div class="n-topbar-context">
-          <div class="n-breadcrumb" aria-label="Breadcrumb">
-            <a href="/dashboard"><?= e(__('shell.home')) ?></a>
-            <span aria-hidden="true"><?= icon('chevron-right', 'n-flip-rtl') ?></span>
-            <span aria-current="page"><?= e($pageTitle) ?></span>
-          </div>
-          <div class="n-topbar-title"><?= e($pageTitle) ?></div>
+          <?php if ($pageGroup !== null): ?>
+            <nav class="n-breadcrumb" aria-label="<?= e(__('shell.breadcrumb')) ?>">
+              <a class="n-breadcrumb-home" href="/dashboard">
+                <?= icon('home') ?><span><?= e(__('shell.home')) ?></span>
+              </a>
+              <span class="n-breadcrumb-sep" aria-hidden="true"><?= icon('chevron-right', 'n-flip-rtl') ?></span>
+              <span class="n-breadcrumb-group"><?= e($pageGroup) ?></span>
+            </nav>
+          <?php endif; ?>
+          <div class="n-topbar-title" aria-current="page"><?= e($pageTitle) ?></div>
         </div>
       </div>
 
-      <button type="button" class="n-command-trigger d-none d-md-flex" data-command-open
-              aria-label="<?= e(__('shell.search_shortcut')) ?>">
-        <?= icon('search') ?>
-        <span><?= e(__('shell.search_placeholder')) ?></span>
-        <kbd>Ctrl K</kbd>
-      </button>
+      <div class="n-topbar-search">
+        <button type="button" class="n-command-trigger d-none d-xl-flex" data-command-open
+                aria-label="<?= e(__('shell.search_shortcut')) ?>">
+          <span class="n-command-icon" aria-hidden="true"><?= icon('search') ?></span>
+          <span class="n-command-text"><?= e(__('shell.search_placeholder')) ?></span>
+          <kbd class="n-command-kbd">Ctrl K</kbd>
+        </button>
+      </div>
 
       <div class="n-topbar-actions">
+        <button type="button" class="btn btn-icon btn-ghost n-topbar-search-btn d-xl-none" data-command-open
+                aria-label="<?= e(__('shell.search_shortcut')) ?>" title="<?= e(__('common.search')) ?>">
+          <?= icon('search') ?>
+        </button>
+
         <?php $hasTopbarContext = AcademicYearContext::activeYearId() !== null || $quickActions !== []; ?>
         <?php if ($hasTopbarContext): ?>
           <div class="n-topbar-cluster n-topbar-cluster--context">
@@ -273,7 +301,10 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
                           aria-expanded="false" aria-haspopup="menu"
                           title="<?= e(__('shell.current_year')) ?>: <?= e(AcademicYearContext::label() ?? '') ?>"
                           aria-label="<?= e(__('shell.current_year')) ?>: <?= e(AcademicYearContext::label() ?? '') ?>">
-                    <?= icon('calendar') ?>
+                    <span class="n-year-pill-icon" aria-hidden="true">
+                      <?= icon('calendar') ?>
+                      <span class="n-year-pill-dot"></span>
+                    </span>
                     <span class="n-year-pill-text" dir="ltr"><?= e(AcademicYearContext::label() ?? '') ?></span>
                     <?= icon('chevron-down', 'n-icon-xs n-year-pill-caret') ?>
                   </button>
@@ -294,7 +325,10 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
                 </div>
               <?php else: ?>
                 <span class="n-year-pill n-topbar-year" title="<?= e(__('shell.current_year')) ?>: <?= e(AcademicYearContext::label() ?? '') ?>">
-                  <?= icon('calendar') ?>
+                  <span class="n-year-pill-icon" aria-hidden="true">
+                    <?= icon('calendar') ?>
+                    <span class="n-year-pill-dot"></span>
+                  </span>
                   <span class="n-year-pill-text" dir="ltr"><?= e(AcademicYearContext::label() ?? '') ?></span>
                 </span>
               <?php endif; ?>
@@ -302,9 +336,11 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
 
             <?php if ($quickActions !== []): ?>
               <div class="dropdown d-none d-sm-block">
-                <button class="btn btn-icon btn-primary" type="button" data-bs-toggle="dropdown"
+                <button class="btn btn-primary n-quick-trigger" type="button" data-bs-toggle="dropdown"
                         aria-expanded="false" aria-label="<?= e(__('shell.quick_actions')) ?>" title="<?= e(__('shell.quick_actions')) ?>">
-                  <?= icon('plus') ?>
+                  <span class="n-quick-trigger-icon" aria-hidden="true"><?= icon('plus') ?></span>
+                  <span class="n-quick-trigger-label"><?= e(__('shell.quick_actions')) ?></span>
+                  <?= icon('chevron-down', 'n-icon-xs n-quick-trigger-caret') ?>
                 </button>
                 <div class="dropdown-menu dropdown-menu-end n-quick-menu">
                   <div class="dropdown-header"><?= e(__('shell.quick_actions')) ?></div>
@@ -322,11 +358,14 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
 
         <div class="n-topbar-cluster n-topbar-cluster--tools">
           <div class="n-lang-switch" role="group" aria-label="<?= e(__('nav.language')) ?>">
-            <a class="<?= currentLocale() === 'ar' ? 'active' : '' ?>" href="/lang?to=ar" lang="ar" title="<?= e(__('common.language_ar')) ?>">ع</a>
-            <a class="<?= currentLocale() === 'en' ? 'active' : '' ?>" href="/lang?to=en" lang="en" title="<?= e(__('common.language_en')) ?>">EN</a>
+            <a class="<?= currentLocale() === 'ar' ? 'active' : '' ?>" href="/lang?to=ar" lang="ar"
+               title="<?= e(__('common.language_ar')) ?>" <?= currentLocale() === 'ar' ? 'aria-current="true"' : '' ?>>ع</a>
+            <a class="<?= currentLocale() === 'en' ? 'active' : '' ?>" href="/lang?to=en" lang="en"
+               title="<?= e(__('common.language_en')) ?>" <?= currentLocale() === 'en' ? 'aria-current="true"' : '' ?>>EN</a>
           </div>
 
           <?php if (!empty($_SESSION['user_id'])): ?>
+            <span class="n-tools-sep" aria-hidden="true"></span>
             <div class="dropdown" id="notif-bell-wrapper"
                  data-empty-label="<?= e(__('notifications.empty')) ?>"
                  data-new-label="<?= e(__('notifications.new')) ?>"
@@ -364,14 +403,14 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
             <span class="n-avatar" aria-hidden="true"><?= e(mb_substr($_SESSION['full_name'] ?? '?', 0, 1)) ?></span>
             <span class="n-user-trigger-copy">
               <strong><?= e($_SESSION['full_name'] ?? '') ?></strong>
-              <small><?= e(ucfirst((string) ($_SESSION['role_code'] ?? ''))) ?></small>
+              <small><?= e($roleLabel((string) ($_SESSION['role_code'] ?? ''))) ?></small>
             </span>
             <?= icon('chevron-down', 'n-icon-xs n-user-trigger-caret') ?>
           </button>
           <div class="dropdown-menu dropdown-menu-end n-account-menu">
             <div class="n-account-summary">
               <span class="n-avatar"><?= e(mb_substr($_SESSION['full_name'] ?? '?', 0, 1)) ?></span>
-              <span><strong><?= e($_SESSION['full_name'] ?? '') ?></strong><small><?= e(ucfirst((string) ($_SESSION['role_code'] ?? ''))) ?></small></span>
+              <span><strong><?= e($_SESSION['full_name'] ?? '') ?></strong><small><?= e($roleLabel((string) ($_SESSION['role_code'] ?? ''))) ?></small></span>
             </div>
             <div class="dropdown-divider"></div>
             <?php if (hasPermission('settings.manage')): ?>
@@ -421,7 +460,7 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
         </div>
         <div class="n-user-card-info">
           <span class="n-user-card-name"><?= e($_SESSION['full_name'] ?? '') ?></span>
-          <span class="n-user-card-role"><?= e(ucfirst((string) ($_SESSION['role_code'] ?? ''))) ?></span>
+          <span class="n-user-card-role"><?= e($roleLabel((string) ($_SESSION['role_code'] ?? ''))) ?></span>
         </div>
         <div class="n-user-card-actions">
           <button type="button" class="btn btn-icon btn-ghost btn-sm text-danger"
