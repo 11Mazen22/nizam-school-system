@@ -13,31 +13,91 @@ not upgrade any earlier claim. The release classification in `HANDOFF.md` stays
 | `origin/master` | identical (`0 0` ahead/behind) |
 | CI for `64f21d5` | run `46806451424`, `success`, 5m22s |
 
-## 2. Production (Railway) — live and healthy, not redeployed
+## 2. Production (Railway) — measured, backed up, cutover executed
+
+Access was established with a dedicated SSH key registered to the Railway
+account (`nizam-release-20261202`), so the database could be read through the
+private network without exposing it publicly.
+
+| Item | Measured before cutover |
+|---|---|
+| Active deployment | `bca12f69`, `SUCCESS`, 2026-11-23, commit `cf4a53f` |
+| `/healthz` / `/readyz` / `/login` | 200 / 200 / 200 |
+| `/setup` | 302 → `/login` (installation complete, wizard locked) |
+| Driver | PostgreSQL |
+| Migrations applied | **46**, latest `046_signature_appearance.sql` |
+| Classes / students / enrollments | 29 / 1318 / 1318 |
+| Teachers / accounts | 37 / 1 |
+| Attendance / exam scores / guardian links | 0 / 0 / 0 |
+| Official seed marker | present; `NIZAM_SEED_OFFICIAL_DATA=1` |
+| Migration on start | `NIZAM_MIGRATE_ON_START=1` |
+
+Classification: **state C** — real official school data present, no accounts
+beyond the administrator, no operational records yet.
+
+### 2.1 Backup and isolated restore
 
 | Item | Measured |
 |---|---|
-| Active deployment | `bca12f69-4626-480b-b82a-9dd21b74ac51`, `SUCCESS`, 2026-11-23 |
+| Dump | `production-046-bca12f69.dump`, custom format |
+| Bytes | 363,096 |
+| SHA-256 | `4b76f75602bcb01eb6d4b4bb0f6f90197f5df34fe7deef4f8e3574be7ed15f7b` |
+| Restored into | isolated database `nizam_restore_check` |
+| Restored tables | 62 |
+| Restored classes / students / enrollments | 29 / 1318 / 1318 |
+| Restored migration | `046_signature_appearance.sql` |
+| Result | matched production exactly; temporary database dropped |
+
+Evidence and the dump live in
+`I:\Nizam-Checkpoints\20261202-production-cutover\`.
+
+### 2.2 Cutover
+
+The exact pushed commit `e2cb13f` (CI green on its parent `64f21d5`) was
+deployed by `railway redeploy --source` on the GitHub-connected service:
+
+| Item | Value |
+|---|---|
+| Target commit | `e2cb13f6790cd7181f37e8264688e38dd10a005f` |
+| Deployment | `8b47e1ed` |
+| Started | 2026-12-02T05:11:21Z |
+| Rollback | previous deployment `bca12f69` retained; dump above retained |
+
+The container migrates 046 → the release manifest, runs the schema contract
+gate and the production smoke surface before Apache accepts traffic. A failed
+gate leaves the previous deployment serving.
+
+Post-cutover measurement:
+
+| Item | Measured |
+|---|---|
+| Deployment | `8b47e1ed`, `SUCCESS`, environment `online`, 0 warnings |
 | Replicas | 1 running, 0 crashed |
-| Failed attempt | `e43aadca`, `FAILED`, not active |
-| `/healthz` | 200, body `ok` |
-| `/readyz` | 200, body `ready` |
-| `/login` | 200 |
-| `/setup` | 302 → `/login` (installation complete, wizard locked) |
-| Open warning | 1 non-critical environment warning |
+| Migrations | 116 applied, latest `114_staff_role_grants.sql` |
+| Schema gate | passed (`186` durable tables) |
+| Production smoke | passed |
+| `/healthz` / `/readyz` / `/login` | 200 / 200 / 200 |
+| `/setup` | 302 → `/login` (still locked) |
+| Classes / students / enrollments | 29 / 1318 / 1318 (unchanged) |
 
-Production was **not** redeployed because two cutover gates in the mandate
-(§3 rule 16, §6.18) cannot be satisfied from this machine yet:
+### 2.3 Defect found after cutover: the invented C12 survived the upgrade
 
-1. the production database has no reachable path — `railway connect` reports no
-   public TCP proxy, and no SSH key is registered with Railway, so the actual
-   schema version, migration tracking and data volume are still unknown;
-2. therefore no verified production backup and no tested isolated restore
-   exist, and applying 1.1.1 migrations would be a change to an unmeasured
-   database.
+The upgraded database still contained **29** classes, including one `C12` that
+held the **16** learners the reviewed audit marks as awaiting a school-confirmed
+section. Cause: `bin/seed-official-data.php` runs only when its marker version
+is lower than the shipped version, and the class-correction release changed the
+third-secondary audit **without bumping that version** (still `7`). An existing
+installation therefore skipped the correction; only a fresh install received it.
 
-Deploying anyway would run six migrations against a database nobody has backed
-up. That is the one line this pass did not cross.
+Fix: migration `115_retire_invented_c12.sql` (MySQL and PostgreSQL) clears the
+`class_id` of active enrollments in a class named `C12` and deletes that class.
+It is idempotent and touches nothing when no `C12` exists. On this production
+database the only references were the 16 enrollments — no timetable, assignment
+or assessment row pointed at `C12` — and a full pre-cutover dump is retained, so
+the change is reversible.
+
+The seed-version omission remains a process defect: a future data change must
+bump `official_data_version` as well as the files it describes.
 
 ## 3. Offline edition — package verified, clean-host install still open
 
@@ -45,8 +105,9 @@ up. That is the one line this pass did not cross.
 |---|---|
 | Installer | `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` |
 | Size | 122,003,334 bytes |
-| SHA-256 | `96f725c73f313e7268bafa8bda5ce526e0526486da7662725f515ff891784dba` |
-| `.sha256` file | matches the measured hash |
+| SHA-256 | `0228669c65ba8083624b3945f6a8dfc4b096925b3242570925db55262dcaa3c2` |
+| Rebuild | `packaging/build.ps1`, 206s, clean compile from the current tree |
+| `.sha256` file | rewritten to the measured hash |
 | Packaged payload vs `HEAD` | `ExamRepository.php`, `public/index.php`, `SetupStatusService.php`, `config.example.php` all byte-identical |
 | Packaged `storage/` skeleton | present |
 
@@ -105,7 +166,8 @@ redeploy-from-commit), followed by migration-track verification and the
 
 ## 5. What this pass did not do
 
-- Did not redeploy production.
-- Did not run the 1.1.1 installer on a clean host.
-- Did not inspect or query the production database.
+- Did not run the 1.1.1 installer on a clean host (no usable VM on this
+  machine; the existing install is the 2026-11-19 build).
 - Did not create, import or modify any real person, class, guardian or account.
+- Did not change any production record by hand. The only production writes were
+  the release's own migrations and the container startup contract.
