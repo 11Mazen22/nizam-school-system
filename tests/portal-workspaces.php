@@ -100,14 +100,33 @@ try {
     check($goal !== null && $goal['status'] === 'open', 'The plan status is exposed as a status, not as free text');
 
     // --- isolation --------------------------------------------------------
+    // A learner placed in a class, chosen deliberately: the official package
+    // also holds learners whose source section has no school class, and those
+    // are correctly unassigned. Picking one at random tested the fixture's
+    // luck, not the projection.
     $other = $db->query(
         "SELECT student_id FROM student_enrollments WHERE academic_year_id = {$yearId}
-           AND status = 'active' AND student_id <> {$studentId} LIMIT 1"
+           AND status = 'active' AND class_id IS NOT NULL AND student_id <> {$studentId} LIMIT 1"
     )->fetchColumn();
     if ((int) $other > 0) {
         $otherWorkspace = $service->studentWorkspace((int) $other, $yearId);
         check(($otherWorkspace['support_goals'][0]['target'] ?? null) !== 'QA portal goal', 'Another learner does not receive this support goal');
         check(($otherWorkspace['enrollment']['class_id'] ?? null) !== null, 'The other learner resolves their own class');
+    }
+
+    // The unassigned case is a real, supported state (a learner awaiting a
+    // school-confirmed class), not a hole to hide: the projection must say
+    // "no class" rather than invent one.
+    $unassigned = $db->query(
+        "SELECT student_id FROM student_enrollments WHERE academic_year_id = {$yearId}
+           AND status = 'active' AND class_id IS NULL LIMIT 1"
+    )->fetchColumn();
+    if ((int) $unassigned > 0) {
+        $pendingWorkspace = $service->studentWorkspace((int) $unassigned, $yearId);
+        check(
+            ($pendingWorkspace['enrollment']['class_id'] ?? 'absent') === null,
+            'A learner awaiting a class resolves to no class, not a fabricated one'
+        );
     }
 
     $unknown = $service->studentWorkspace(999999999, $yearId);
