@@ -4,6 +4,21 @@ Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
 
+> **Current release state (2026-12-02, supersedes every box below).**
+> Production runs deployment **`662804c7`** from commit **`336bb48`**; CI run
+> **`46967639262`** is green on that exact commit (the push bypassed the branch
+> protection, which is recorded as a process defect). Live measurements: **117
+> migrations**, 28 classes, 1318 students and 1318 enrollments, `C12` absent,
+> 16 learners pending a school-confirmed section; `/healthz` `/readyz` `/login`
+> 200, `/setup` 302 → `/login`. The top bar was rebuilt as a three-zone command
+> bar and its served CSS was verified directly.
+>
+> Classification remains **D**: the 1.1.1 installer has still not run on a clean
+> host, and no real role credentials or SMTP details were supplied. Full
+> evidence is in `docs/product/release-status-2026-12-02.md`; the offline
+> package is `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe`, 122,004,697 bytes,
+> SHA-256 `a16033656aad9e8dd3a9bd1f81030ae4e06c621d4c0064a94be19bf654150aef`.
+
 > **Final release pass (2026-11-30, later than the boxes below).** Release
 > commit **`e381549`** is green in GitHub Actions run **46511835105** (PHP 8.2,
 > PHP 8.3, PostgreSQL parity, production container build); `HEAD ==

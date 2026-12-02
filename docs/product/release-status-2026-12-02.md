@@ -8,7 +8,8 @@ not upgrade any earlier claim. The release classification in `HANDOFF.md` stays
 
 | Item | Measured |
 |---|---|
-| `HEAD` | `336bb48714e553cfc129244f7a89dead4366c239` |
+| Deployed runtime commit | `336bb48714e553cfc129244f7a89dead4366c239` |
+| Docs merge | `d3cde5a` (this record; no runtime change) |
 | Tree | `99b7e0668c700104fc8e2743a5960f9aee29a7ff` |
 | `origin/master` | identical (`0 0` ahead/behind) |
 | CI for `336bb48` | run `46967639262`, `success`, all four jobs green |
