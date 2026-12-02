@@ -2654,7 +2654,43 @@ production database was read (it is private to Railway, §27.4).
 **No C12 exists.** Total learners: 778 A/B + 540 third-secondary = **1 318**;
 placed in a class: 1 302; pending a class name: 16.
 
-### 28.5 What the school still owes for this item
+### 28.5 Offline installer rebuild (1.1.1)
+
+The Windows installer was rebuilt from this tree with `packaging/build.ps1`
+(Inno Setup, XAMPP PHP 8.2.12 runtime). Two build aborts were real packaging
+defects, found by the build's own gates and fixed rather than waived:
+
+1. `storage/qa/*` (204 development scripts carrying the staging URL, Railway
+   links and Debian mirrors) was being copied into the shipped app; the offline
+   URL scan refused to compile. The staged tree now keeps only an empty storage
+   skeleton.
+2. The scan then flagged the recovery console's own `http://127.0.0.1` default;
+   loopback is allowed now, every other host still aborts.
+
+A third defect was found while inspecting the staged tree: development files in
+`storage/` (a 7 MB QA server log, probe logs, dev PHP scripts, and this
+machine's `official-data-seed.json`) and `database/backups/*.log` were being
+packed. `build.ps1` now ships an empty runtime skeleton and only `.htaccess` in
+`database/backups`.
+
+| Fact | Value |
+|---|---|
+| Installer | `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` |
+| Size | 122,003,334 bytes (116.4 MB) |
+| SHA-256 | `96f725c73f313e7268bafa8bda5ce526e0526486da7662725f515ff891784dba` |
+| Checksum file | `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe.sha256`, verified with `sha256sum -c` → OK |
+| Staged audit | version 2, 11 classes, 16 pending (read back from the staged tree) |
+| Old 1.1.0 installer | renamed to `…-1.1.0-SUPERSEDED-DO-NOT-DISTRIBUTE.exe` |
+
+**Not done:** the installer was not executed on a clean Windows machine or VM,
+because that would install services and files on this working computer. The
+code paths it installs were verified separately: MySQL fresh install + upgrade
+from migration 046 (`tests/mysql-upgrade.php`, 23/23), the official seed on
+MariaDB (`tests/official-seed.php`, 56/56) and the offline-asset guard
+(`tests/recovery-center.php` \"The UI never loads a remote asset\"). A clean-VM
+install remains an outstanding verification for the school's acceptance.
+
+### 28.6 What the school still owes for this item
 
 One decision: the official identity (section name and academic placement) of
 the 16 learners the spreadsheet numbers 12. They stay visible as unassigned

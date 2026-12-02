@@ -43,8 +43,12 @@ New-Item -ItemType Directory -Path "$stage\app\config" -Force | Out-Null
 Copy-Item -Path "$root\config\config.example.php" -Destination "$stage\app\config\config.example.php" -Force
 
 # Same development-artifact cleanup package.ps1 already does, applied here too.
+# Backups are the school's own data. A development backup or error log must
+# never be installed: only the directory guard file ships.
 if (Test-Path "$stage\app\database\backups") {
-    Get-ChildItem "$stage\app\database\backups\*.sql" -ErrorAction SilentlyContinue | Remove-Item
+    Get-ChildItem "$stage\app\database\backups" -Force |
+        Where-Object { $_.Name -ne '.htaccess' } |
+        Remove-Item -Recurse -Force
 }
 if (Test-Path "$stage\app\storage\logs") {
     Get-ChildItem "$stage\app\storage\logs\*.log" -ErrorAction SilentlyContinue | Remove-Item
@@ -64,6 +68,24 @@ if (Test-Path "$stage\app\storage\tmp") {
     Remove-Item -Recurse -Force "$stage\app\storage\tmp"
 }
 New-Item -ItemType Directory -Path "$stage\app\storage\tmp" -Force | Out-Null
+# storage is a runtime directory, not source. Shipping the development copy
+# would install QA scripts, probe logs, a 7 MB server log and -- worst -- this
+# machine's own official-data-seed.json, which would make a fresh install
+# believe the school data was already loaded and skip seeding it. Keep only
+# the empty runtime skeleton; every other file is recreated by the app.
+if (Test-Path "$stage\app\storage") {
+    $storageKeep = @('.htaccess', 'logs', 'sessions', 'tmp', 'uploads')
+    Get-ChildItem "$stage\app\storage" -Force |
+        Where-Object { $_.Name -notin $storageKeep } |
+        Remove-Item -Recurse -Force
+    foreach ($dir in @('logs', 'sessions', 'tmp', 'uploads')) {
+        New-Item -ItemType Directory -Path "$stage\app\storage\$dir" -Force | Out-Null
+        Get-ChildItem "$stage\app\storage\$dir" -Force -ErrorAction SilentlyContinue |
+            Remove-Item -Recurse -Force
+    }
+    # The upload guard is part of the product, so restore it after emptying.
+    Set-Content -Path "$stage\app\storage\uploads\.htaccess" -Value "php_flag engine off`nOptions -ExecCGI"
+}
 # config/config.php itself must never ship -- the packaged product writes its
 # own into ProgramData via the Setup Wizard, exactly like every other install.
 Remove-Item -Path "$stage\app\config\config.php" -ErrorAction SilentlyContinue
@@ -119,7 +141,11 @@ foreach ($file in $searchFiles) {
     $matches = Select-String -Path $file.FullName -Pattern "https?://[a-zA-Z0-9][a-zA-Z0-9.-]*" -AllMatches
     foreach ($m in $matches) {
         foreach ($g in $m.Matches) {
-            if ($g.Value -notin @("http://www.w3.org", "http://", "https://")) {
+            # Loopback is not an external dependency: the offline product serves
+            # itself (and its recovery console) on 127.0.0.1. Anything else is
+            # still a network dependency and still aborts the build.
+            $isLoopback = $g.Value -match "^https?://(127\.0\.0\.1|localhost)$"
+            if ((-not $isLoopback) -and $g.Value -notin @("http://www.w3.org", "http://", "https://")) {
                 Write-Host "External URL: $($file.FullName): $($g.Value)" -ForegroundColor Yellow
                 $externalHits++
             }
