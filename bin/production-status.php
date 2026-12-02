@@ -107,3 +107,39 @@ try {
     // Older schemas can still use this read-only status command; the table
     // counts above remain useful until migration 032/036 is applied.
 }
+
+// The release gate that matters most before an application deploy: is the
+// official package marked as loaded here, and does the class structure match
+// the corrected school package? Every statement is a SELECT.
+echo "\nOfficial data gate:\n";
+$markerPath = dataPath() . '/storage/official-data-seed.json';
+if (!is_file($markerPath)) {
+    echo "  seed marker        : ABSENT (a boot would refuse to seed a populated database)\n";
+} else {
+    $marker = json_decode((string) file_get_contents($markerPath), true);
+    if (is_array($marker)) {
+        printf(
+            "  seed marker        : present, version %s, year %s, seeded %s\n",
+            (string) ($marker['official_data_version'] ?? '?'),
+            (string) ($marker['academic_year'] ?? '?'),
+            (string) ($marker['seeded_at'] ?? '?')
+        );
+    } else {
+        echo "  seed marker        : present but unreadable\n";
+    }
+}
+
+try {
+    $sections = (int) $pdo->query("SELECT COUNT(*) FROM classes WHERE name LIKE 'C%'")->fetchColumn();
+    $c12 = (int) $pdo->query("SELECT COUNT(*) FROM classes WHERE name = 'C12'")->fetchColumn();
+    printf("  third-secondary    : %d section(s); class C12 %s\n", $sections, $c12 === 0 ? 'absent' : 'PRESENT');
+    $pending = (int) $pdo->query(
+        "SELECT COUNT(*) FROM student_enrollments e
+           JOIN students s ON s.id = e.student_id
+           JOIN academic_years ay ON ay.id = e.academic_year_id AND ay.is_active = 1
+          WHERE e.status = 'active' AND e.class_id IS NULL"
+    )->fetchColumn();
+    printf("  learners w/o class : %d (source section with no school class)\n", $pending);
+} catch (Throwable) {
+    echo "  third-secondary    : (class structure not readable on this schema)\n";
+}

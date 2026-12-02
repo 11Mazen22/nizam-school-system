@@ -1,6 +1,6 @@
 # Nizam School System
 
-**Version 1.1.0** · Arabic-first, bilingual school operations platform
+**Version 1.1.1** · Arabic-first, bilingual school operations platform
 
 Nizam is a modular PHP school-management system for students, guardians,
 teachers, attendance, examinations, timetables, admissions, finance, HR,
@@ -149,9 +149,10 @@ php bin/seed-official-data.php
 ```
 
 It creates/activates the 2026/2027 year on an empty installation, imports the
-17 first/second-secondary classes with 778 roster rows, the 12 third-secondary
-classes with 540 spreadsheet students (1,318 students in total), the subject
-catalogue, 45 assessment rows and the 17 timetables (507 slots), sets the
+17 first/second-secondary classes with 778 roster rows, the 11 third-secondary
+sections with 540 spreadsheet learners (524 placed, 16 pending a school-confirmed
+class), the subject catalogue, 45 assessment rows and the 17 timetables (507
+slots), sets the
 school-confirmed maximum of 50 students per class, verifies the resulting
 counts, and writes `storage/official-data-seed.json`. Re-running it on a seeded
 installation is a no-op, and the individual importers are idempotent as a second

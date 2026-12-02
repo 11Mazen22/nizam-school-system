@@ -92,6 +92,8 @@ function recordCounts(PDO $pdo, int $yearId): array
         'classes' => $count('SELECT COUNT(*) FROM classes WHERE academic_year_id = ' . $yearId . " AND (name LIKE 'A%' OR name LIKE 'B%')"),
         'classes_with_capacity' => $count('SELECT COUNT(*) FROM classes WHERE academic_year_id = ' . $yearId . " AND capacity = 50 AND (name LIKE 'A%' OR name LIKE 'B%')"),
         'third_secondary_classes' => $count("SELECT COUNT(*) FROM classes WHERE academic_year_id = {$yearId} AND name LIKE 'C%'"),
+        'third_secondary_pending' => $count("SELECT COUNT(*) FROM students s JOIN student_enrollments e ON e.student_id = s.id AND e.academic_year_id = {$yearId} AND e.status = 'active' WHERE s.national_id IS NOT NULL AND e.class_id IS NULL"),
+        'third_secondary_c12' => $count("SELECT COUNT(*) FROM classes WHERE name = 'C12'"),
         'third_secondary_students' => $count("SELECT COUNT(*) FROM students s JOIN student_enrollments e ON e.student_id = s.id AND e.academic_year_id = {$yearId} WHERE s.national_id IS NOT NULL"),
         'students_in_year' => $count('SELECT COUNT(DISTINCT student_id) FROM student_enrollments WHERE academic_year_id = ' . $yearId),
         'enrollments' => $count('SELECT COUNT(*) FROM student_enrollments WHERE academic_year_id = ' . $yearId),
@@ -304,6 +306,30 @@ try {
     }
     $yearId = (int) $year['id'];
 
+    // Production seed gate. The marker is the only proof that this package was
+    // ever loaded here. A populated installation whose marker is missing (a
+    // lost volume, a copied database, a first boot after a restore) must not
+    // receive 1,318 authoritative records on an ordinary boot: that is how a
+    // school silently doubles. Refuse and hold the deployment; an operator
+    // reconciles the existing records and then reruns once with --force.
+    if (!is_file($markerPath) && !$force && !$dryRun) {
+        $existingLearners = 0;
+        foreach (['students', 'student_enrollments'] as $table) {
+            try {
+                $existingLearners += (int) $pdo->query("SELECT COUNT(*) FROM {$table}")->fetchColumn();
+            } catch (Throwable) {
+                // Table absent on a very old schema; migrations just ran.
+            }
+        }
+        if ($existingLearners > 0) {
+            throw new RuntimeException(
+                'Refusing to seed: no official-data marker exists, but this installation already holds '
+                . $existingLearners . ' student/enrollment rows. Reconcile the existing records first, '
+                . 'then rerun once with --force after the import is approved.'
+            );
+        }
+    }
+
     echo "Nizam -- official school data\n";
     echo str_repeat('=', 60) . "\n";
     echo "Academic year: {$year['label']} (id {$yearId})\n";
@@ -370,8 +396,14 @@ try {
     if ($counts['classes_with_capacity'] !== 17) {
         $problems[] = "{$counts['classes_with_capacity']} of 17 classes carry the school-confirmed 50-student capacity";
     }
-    if ($counts['third_secondary_classes'] !== 12) {
-        $problems[] = "{$counts['third_secondary_classes']} of 12 third-secondary classes exist";
+    if ($counts['third_secondary_classes'] !== 11) {
+        $problems[] = "{$counts['third_secondary_classes']} of 11 third-secondary classes exist";
+    }
+    if ($counts['third_secondary_pending'] !== 16) {
+        $problems[] = "{$counts['third_secondary_pending']} of 16 third-secondary learners await a school-confirmed class";
+    }
+    if ($counts['third_secondary_c12'] !== 0) {
+        $problems[] = 'a class named C12 exists; the school has no twelfth third-secondary class';
     }
     if ($counts['third_secondary_students'] !== 540) {
         $problems[] = "{$counts['third_secondary_students']} of 540 third-secondary students exist";

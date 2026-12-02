@@ -349,9 +349,11 @@ $thirdAudit = json_decode((string) @file_get_contents($officialDir . '/third-sec
 onlineCheck(
     is_array($thirdAudit)
         && (int) ($thirdAudit['totals']['students'] ?? 0) === 540
-        && (int) ($thirdAudit['totals']['classes'] ?? 0) === 12
+        && (int) ($thirdAudit['totals']['classes'] ?? 0) === 11
+        && (int) ($thirdAudit['totals']['students_assigned'] ?? 0) === 524
+        && (int) ($thirdAudit['totals']['pending_class_assignment'] ?? 0) === 16
         && (int) ($thirdAudit['totals']['with_religion'] ?? 0) === 540,
-    'Third-secondary audit pins 540 fully classified students in 12 classes'
+    'Third-secondary audit pins 540 learners in the 11 school sections, 16 pending'
 );
 
 $dockerIgnore = (string) file_get_contents($root . '/.dockerignore');

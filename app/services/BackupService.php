@@ -309,7 +309,7 @@ final class BackupService
             $write(sprintf("-- NIZAM-BACKUP %s schema=%04d\n", $formatVersion, $schemaVersion));
             $write("-- Created: " . date('Y-m-d H:i:s') . "\n-- Type: {$type}\n");
             $manifest = [
-                'app_version' => '1.1.0',
+                'app_version' => '1.1.1',
                 'created_by' => (string) ($userId ?? ''),
                 'table_count' => count($tablesToDump),
                 'record_count' => $totalRecords,

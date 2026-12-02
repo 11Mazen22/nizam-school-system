@@ -19,8 +19,8 @@ TEAL_DARK = colors.HexColor("#123D33")
 INK = colors.HexColor("#1E2622")
 INK_SOFT = colors.HexColor("#5B675F")
 OUT_DIR = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.1.0"
-INSTALLER_FILENAME = "Hadaba-Al-Ahram-School-Setup-1.1.0.exe"
+VERSION = "1.1.1"
+INSTALLER_FILENAME = "Hadaba-Al-Ahram-School-Setup-1.1.1.exe"
 
 styles = getSampleStyleSheet()
 styles.add(ParagraphStyle("NizamTitle", parent=styles["Title"], textColor=TEAL_DARK,
@@ -201,10 +201,12 @@ admin_guide += [
     p("Once finished, the Setup Wizard is permanently locked and Nizam goes straight to the sign-in screen from "
       "then on."),
     p("The installer also carries the school's official 2026/2027 data. After finishing the wizard, open "
-      "<b>Load Official School Data</b> from the Windows Start menu once. It loads the 29 classes (17 first/second "
-      "secondary and 12 third secondary), the 1,318 students, the subject catalogue, the weekly assessment plan "
-      "and all 17 class timetables, then verifies the result. Each class carries the school's confirmed maximum "
-      "of 50 students. The command is safe to run again: it never duplicates a class, student, lesson, teacher, "
+      "<b>Load Official School Data</b> from the Windows Start menu once. It loads the 28 classes (17 first/second "
+      "secondary and 11 third-secondary sections), the 1,318 students, the subject catalogue, the weekly assessment "
+      "plan and all 17 class timetables, then verifies the result. Each first/second-secondary class carries the "
+      "school's confirmed maximum of 50 students. Sixteen third-secondary learners whose spreadsheet section has "
+      "no school class are enrolled without a class until the school names their section -- Nizam never invents a "
+      "class for them. The command is safe to run again: it never duplicates a class, student, lesson, teacher, "
       "subject or assessment."),
     note("The official pages prove gender for all 778 first/second-secondary students and religion for all 778 -- "
          "672 from the printed source rules and 106 from the school's confirmed name-based classification -- plus "
@@ -278,8 +280,8 @@ release_notes += [
 
     h2("New in this release"),
     bullets([
-        "The official 2026/2027 school data ships with the installer: 29 classes, 1,318 students (778 roster rows "
-        "plus 540 third-secondary students), the subject catalogue, the weekly assessment plan and all 17 class "
+        "The official 2026/2027 school data ships with the installer: 28 classes, 1,318 students (778 roster rows "
+        "plus 540 third-secondary learners), the subject catalogue, the weekly assessment plan and all 17 class "
         "timetables.",
         "A Load Official School Data shortcut in the Start menu loads and verifies that package in one step. "
         "It is idempotent -- running it again never duplicates a class, student, lesson, teacher, subject or "

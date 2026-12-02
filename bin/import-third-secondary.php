@@ -35,7 +35,7 @@ foreach ([$xlsx, $auditFile] as $file) {
 }
 
 $audit = json_decode((string) file_get_contents($auditFile), true, 512, JSON_THROW_ON_ERROR);
-if ((int) ($audit['version'] ?? 0) !== 1
+if ((int) ($audit['version'] ?? 0) !== 2
     || (int) ($audit['totals']['students'] ?? 0) !== 540
     || hash_file('sha256', $xlsx) !== $audit['source_sha256']) {
     fwrite(STDERR, "Third-secondary audit does not match the committed spreadsheet.\n");
@@ -85,14 +85,24 @@ $service = new StudentService();
 $created = 0;
 $updated = 0;
 $enrolled = 0;
+$pendingAssignments = 0;
 
 foreach ((array) ($audit['students'] ?? []) as $record) {
     $nationalId = (string) ($record['national_id'] ?? '');
     $sourceCode = (string) ($record['source_code'] ?? '');
     $className = (string) ($record['class'] ?? '');
-    $classId = (int) ($classIds[$className] ?? 0);
-    if ($nationalId === '' || $classId === 0) {
+    $classStatus = (string) ($record['class_status'] ?? '');
+    // The school has no twelfth third-secondary class. A learner whose source
+    // section cannot be named stays enrolled in the grade with no class --
+    // never in an invented C12. The audit marks this explicitly so an unnamed
+    // class cannot slip through as a silent zero.
+    $pending = $className === '' && $classStatus === 'pending_school_confirmation';
+    $classId = $pending ? null : (int) ($classIds[$className] ?? 0);
+    if ($nationalId === '' || (!$pending && $classId === 0)) {
         throw new RuntimeException('Invalid third-secondary source row.');
+    }
+    if ($pending) {
+        $pendingAssignments++;
     }
 
     $lookup = $pdo->prepare('SELECT id FROM students WHERE national_id = :nid OR source_student_code = :code ORDER BY id LIMIT 1');
@@ -162,7 +172,9 @@ foreach ((array) ($audit['students'] ?? []) as $record) {
             'c' => $classId, 'date' => '2026-09-01',
         ]);
         $enrolled++;
-    } else {
+    } elseif ($classId !== null) {
+        // A pending learner is never moved out of a class a human has already
+        // assigned; only source-backed assignments overwrite an enrollment.
         $reassign = $pdo->prepare(
             "UPDATE student_enrollments SET grade_id = :g, class_id = :c WHERE id = :id AND status = 'active'"
         );
@@ -173,16 +185,31 @@ foreach ((array) ($audit['students'] ?? []) as $record) {
 // ------------------------------------------------------------- verification
 $count = static fn (string $sql): int => (int) $pdo->query($sql)->fetchColumn();
 $total = (int) ($audit['totals']['students'] ?? 0);
+$enrolledJoin = 'SELECT COUNT(*) FROM student_enrollments e JOIN students s ON s.id = e.student_id WHERE e.academic_year_id = ' . $yearId . " AND e.status = 'active' AND s.national_id IS NOT NULL";
 $checks = [
     'classes' => $count('SELECT COUNT(*) FROM classes WHERE academic_year_id = ' . $yearId . ' AND grade_id = ' . $gradeId),
     'students' => $count('SELECT COUNT(*) FROM students WHERE national_id IS NOT NULL AND national_id <> \'\''),
-    'enrollments' => $count('SELECT COUNT(*) FROM student_enrollments e JOIN students s ON s.id = e.student_id WHERE e.academic_year_id = ' . $yearId . ' AND e.status = \'active\' AND s.national_id IS NOT NULL'),
+    'enrollments' => $count($enrolledJoin),
+    'assigned' => $count($enrolledJoin . ' AND e.class_id IS NOT NULL'),
+    'pending' => $count($enrolledJoin . ' AND e.class_id IS NULL'),
+    'invented_c12' => $count("SELECT COUNT(*) FROM classes WHERE name = 'C12'"),
     'gender' => $count("SELECT COUNT(*) FROM students WHERE national_id IS NOT NULL AND gender IN ('m','f') AND gender_source = 'national_id_digit_13'"),
     'dob' => $count('SELECT COUNT(*) FROM students WHERE national_id IS NOT NULL AND date_of_birth IS NOT NULL'),
     'religion' => $count('SELECT COUNT(*) FROM students WHERE national_id IS NOT NULL AND religion IN (\'muslim\',\'christian\') AND religion_source LIKE \'name_inference_%\''),
 ];
 $problems = [];
-foreach (['classes' => 12, 'students' => $total, 'enrollments' => $total, 'gender' => $total, 'dob' => $total, 'religion' => $total] as $key => $expected) {
+$expectedCounts = [
+    'classes' => (int) ($audit['totals']['classes'] ?? 11),
+    'students' => $total,
+    'enrollments' => $total,
+    'assigned' => (int) ($audit['totals']['students_assigned'] ?? 524),
+    'pending' => (int) ($audit['totals']['pending_class_assignment'] ?? 16),
+    'invented_c12' => 0,
+    'gender' => $total,
+    'dob' => $total,
+    'religion' => $total,
+];
+foreach ($expectedCounts as $key => $expected) {
     if ($checks[$key] !== $expected) {
         $problems[] = "{$key}: {$checks[$key]} of {$expected}";
     }
@@ -192,4 +219,5 @@ if ($problems !== []) {
 }
 
 echo "Third secondary: {$created} created, {$updated} updated, {$enrolled} enrollments added.\n";
+echo "Pending class assignment (source section 12, no school class): {$pendingAssignments} learners held without a class.\n";
 echo 'Verified: ' . json_encode($checks) . "\n";

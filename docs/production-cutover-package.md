@@ -80,8 +80,14 @@ the same driver by construction, not by a variable that could drift.
    checksum and that the attachment count is non-zero.
 3. **Read the live schema state.** Open the database with platform credentials
    (`railway connect postgres --environment production`, or a registered SSH
-   key) and run `bin/schema-gate.php` against it before deploying; record the
-   migration count it reports. Do not migrate by hand.
+   key) and run `bin/schema-gate.php` and `bin/production-status.php` against
+   it before deploying; record the migration count, the seed-marker state, the
+   third-secondary section count (11 expected), the absence of a `C12` class
+   and the number of learners without a class (16 expected). Do not migrate by
+   hand. If the marker is absent while learners exist, the entrypoint's seeder
+   now refuses to run and holds the deployment instead of importing 1,318
+   records on top of the school; reconcile first and rerun once with `--force`
+   only after that is approved.
 4. **Deploy.** Deploy the exact staging-verified image to production. The
    entrypoint validates variables, migrates under an advisory lock, switches to
    `nizam_app`, runs the schema gate and the production smoke, then starts

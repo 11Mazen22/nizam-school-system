@@ -8,6 +8,14 @@
 
 ## 1. What the live database actually contains
 
+> **Correction (2026-12-02).** This section predates the class-structure
+> correction. The 29 classes it records include a twelfth third-secondary class
+> (C12) that the school confirms does not exist. The current package has **28**
+> classes (17 A/B + 11 third-secondary sections) and holds the 16 learners the
+> spreadsheet numbers 12 as pending a school-confirmed class. See
+> `docs/verification-evidence.md` §28. Nothing else here was re-read from a
+> live database in that later pass.
+
 `bin/production-status.php` and direct read-only queries show:
 
 | Fact | Value |

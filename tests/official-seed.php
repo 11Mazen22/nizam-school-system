@@ -308,8 +308,17 @@ try {
     $b7Christians = $count("SELECT COUNT(*) FROM students s JOIN student_enrollments e ON e.student_id = s.id AND e.academic_year_id = {$yearId} JOIN classes c ON c.id = e.class_id WHERE c.name = 'B7' AND s.religion = 'christian'");
     seedCheck($b7Christians === 1, 'B7 has only its one name-inferred Christian (يؤنا), not the A4 marker rule', (string) $b7Christians);
 
-    seedCheck($count("SELECT COUNT(*) FROM classes WHERE academic_year_id = {$yearId} AND name LIKE 'C%'") === 12, 'All 12 third-secondary classes exist');
+    seedCheck($count("SELECT COUNT(*) FROM classes WHERE academic_year_id = {$yearId} AND name LIKE 'C%'") === 11, 'All 11 school sections C01-C11 exist');
+    seedCheck($count("SELECT COUNT(*) FROM classes WHERE name = 'C12'") === 0, 'No class named C12 was created');
     seedCheck($count('SELECT COUNT(*) FROM students WHERE national_id IS NOT NULL') === 540, 'All 540 third-secondary students were imported');
+    seedCheck(
+        $count("SELECT COUNT(*) FROM students s JOIN student_enrollments e ON e.student_id = s.id AND e.academic_year_id = {$yearId} WHERE s.national_id IS NOT NULL AND e.class_id IS NOT NULL") === 524,
+        '524 third-secondary learners sit in a school-confirmed section'
+    );
+    seedCheck(
+        $count("SELECT COUNT(*) FROM students s JOIN student_enrollments e ON e.student_id = s.id AND e.academic_year_id = {$yearId} WHERE s.national_id IS NOT NULL AND e.class_id IS NULL") === 16,
+        'The 16 learners whose source section has no school class stay pending, not invented into C12'
+    );
     seedCheck(
         $count("SELECT COUNT(*) FROM students WHERE national_id IS NOT NULL AND gender IS NOT NULL AND date_of_birth IS NOT NULL AND religion IS NOT NULL") === 540,
         'Every third-secondary student has gender, birth date and religion from the source ID/name'
@@ -322,6 +331,8 @@ try {
     $marker = is_file($markerOne) ? json_decode((string) file_get_contents($markerOne), true) : null;
     seedCheck(is_array($marker) && ($marker['academic_year'] ?? '') === '2026/2027', 'The seed marker records the official year');
     seedCheck(is_array($marker) && (int) ($marker['official_data_version'] ?? 0) === 7, 'The marker records reviewed data version 7');
+    seedCheck(is_array($marker) && (int) ($marker['counts']['third_secondary_classes'] ?? 0) === 11, 'The marker records the 11 school sections');
+    seedCheck(is_array($marker) && (int) ($marker['counts']['third_secondary_pending'] ?? 0) === 16, 'The marker records the 16 pending class assignments');
     seedCheck(is_array($marker) && (int) ($marker['counts']['students_in_year'] ?? 0) === 1318, 'The marker records the verified student count');
 
     // A dry run must report the same package without writing a row or a marker.
@@ -383,6 +394,21 @@ try {
 
     $activeEnrollments = $count("SELECT COUNT(*) FROM student_enrollments WHERE academic_year_id = {$yearId} AND status = 'active'");
     seedCheck($activeEnrollments === 1318, 'All seeded enrollments are active', (string) $activeEnrollments);
+
+    // A lost marker on a populated installation must never re-import the
+    // school on an ordinary boot. The seeder refuses, the deployment holds,
+    // and an operator has to reconcile and pass --force deliberately.
+    $beforeGuard = $count('SELECT COUNT(*) FROM students');
+    $guard = runSeedCommand(
+        [$root . '/bin/seed-official-data.php', '--marker=' . $tempPath . '/storage/lost-marker.json'],
+        $tempPath
+    );
+    seedCheck($guard['status'] !== 0, 'A populated database without a marker refuses to seed', $logTail($guard['output']));
+    seedCheck(str_contains($guard['output'], 'Refusing to seed'), 'The refusal states why it stopped');
+    seedCheck(
+        $count('SELECT COUNT(*) FROM students') === $beforeGuard,
+        'The refused boot wrote no student row'
+    );
 } catch (Throwable $e) {
     fwrite(STDERR, 'BLOCKED: ' . $e->getMessage() . "\n");
     $failed++;

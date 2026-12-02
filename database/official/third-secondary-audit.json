@@ -1,5 +1,6 @@
 {
-  "version": 1,
+  "version": 2,
+  "revision": "2 - class structure corrected from the source: the spreadsheet's الفصل values 1-11 are the school's eleven third-secondary sections; value 12 has no corresponding school class and is held as a pending assignment, never as an invented twelfth class.",
   "academic_year": "2026/2027",
   "source_file": "database/official/third_secondary_students.xlsx",
   "source_sha256": "93033b699bb02c8f96346666af1f2fb866c7b4c7051576e21b7d9219ecf2db45",
@@ -11,8 +12,34 @@
     "gender": "Derived from the 13th digit of the Egyptian national ID (odd = male, even = female).",
     "date_of_birth": "Derived from national ID digits 1-7 (century 3 = 2000s, YY-MM-DD).",
     "religion": "Classified from the student name: 20 carry unmistakable Coptic/Christian names; every other student has no Christian marker and is recorded as Muslim.",
-    "class": "Spreadsheet الفصل number 1-12 mapped to classes C01-C12.",
+    "class": "Spreadsheet الفصل value 1-11 maps to internal codes C01-C11, one code per school section. The source prints no class name beyond the number, so no display name is invented. Value 12 has no school class and stays pending.",
     "second_language": "Not applicable: third-secondary students follow the Egyptian Baccalaureate system, which assigns tracks instead of a separate second language."
+  },
+  "class_structure": {
+    "source_column": "الفصل",
+    "source_values": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "confirmed_classes": 11,
+    "school_confirmation": "The school confirms eleven third-secondary sections (الفصل 1-11). There is no twelfth third-secondary class.",
+    "internal_naming": "C01-C11 mirror the source section numbers exactly (C01 = الفصل 1). They are internal codes, not an official school naming convention.",
+    "pending_assignment": {
+      "source_section": 12,
+      "students": 16,
+      "status": "pending_school_confirmation",
+      "reason": "The source spreadsheet numbers these 16 learners 12, but the school has no twelfth third-secondary class. They are enrolled in the grade with no class until the school names their section; no class was invented for them."
+    }
   },
   "christian_name_reasons": {
     "كيرلس امير انور قلاده حنا": "كيرلس + حنا - Coptic Christian names",
@@ -38,7 +65,7 @@
   },
   "totals": {
     "students": 540,
-    "classes": 12,
+    "classes": 11,
     "christian": 20,
     "muslim": 520,
     "male": 277,
@@ -46,7 +73,9 @@
     "with_gender": 540,
     "with_dob": 540,
     "with_religion": 540,
-    "with_national_id": 540
+    "with_national_id": 540,
+    "students_assigned": 524,
+    "pending_class_assignment": 16
   },
   "class_counts": {
     "C01": 49,
@@ -59,8 +88,7 @@
     "C08": 46,
     "C09": 48,
     "C10": 49,
-    "C11": 49,
-    "C12": 16
+    "C11": 49
   },
   "students": [
     {
@@ -77,7 +105,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 3,
@@ -93,7 +122,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 4,
@@ -109,14 +139,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 5,
       "source_code": "455412817",
       "full_name": "لميس احمد ماهر محمود",
       "national_id": "30712160106128",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2007-12-16",
@@ -125,7 +156,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 6,
@@ -141,7 +173,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 7,
@@ -157,7 +190,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 8,
@@ -173,14 +207,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 9,
       "source_code": "455872237",
       "full_name": "مريم ياسر سعد محمد عبدالحميد",
       "national_id": "30610162103064",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2006-10-16",
@@ -189,7 +224,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 10,
@@ -205,7 +241,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 11,
@@ -221,7 +258,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 12,
@@ -237,7 +275,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 13,
@@ -253,7 +292,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 14,
@@ -269,7 +309,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 15,
@@ -285,7 +326,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 16,
@@ -301,7 +343,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 17,
@@ -317,7 +360,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 18,
@@ -333,7 +377,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 19,
@@ -349,7 +394,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 20,
@@ -365,7 +411,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 21,
@@ -381,7 +428,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 22,
@@ -397,7 +445,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 23,
@@ -413,7 +462,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 24,
@@ -429,7 +479,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 25,
@@ -445,7 +496,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 26,
@@ -461,7 +513,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 27,
@@ -477,7 +530,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 28,
@@ -493,7 +547,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 29,
@@ -509,7 +564,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 30,
@@ -525,7 +581,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 31,
@@ -541,7 +598,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 32,
@@ -557,7 +615,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 33,
@@ -573,7 +632,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 34,
@@ -589,7 +649,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 35,
@@ -605,7 +666,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 36,
@@ -621,7 +683,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 37,
@@ -637,7 +700,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 38,
@@ -653,7 +717,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 39,
@@ -669,7 +734,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 40,
@@ -685,7 +751,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 41,
@@ -701,7 +768,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 42,
@@ -717,7 +785,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 43,
@@ -733,7 +802,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 44,
@@ -749,7 +819,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 45,
@@ -765,7 +836,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 46,
@@ -781,7 +853,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 47,
@@ -797,7 +870,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 48,
@@ -813,7 +887,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 49,
@@ -829,7 +904,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 50,
@@ -845,7 +921,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 51,
@@ -861,14 +938,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 52,
       "source_code": "459157788",
       "full_name": "محمد ياسر رمضان سيد",
       "national_id": "30808312100993",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "m",
       "date_of_birth": "2008-08-31",
@@ -877,7 +955,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 53,
@@ -893,7 +972,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 54,
@@ -909,7 +989,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 55,
@@ -925,7 +1006,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 56,
@@ -941,7 +1023,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 57,
@@ -957,7 +1040,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 58,
@@ -973,7 +1057,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 59,
@@ -989,7 +1074,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 60,
@@ -1005,7 +1091,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 61,
@@ -1021,7 +1108,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 62,
@@ -1037,7 +1125,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 63,
@@ -1053,7 +1142,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 64,
@@ -1069,7 +1159,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 65,
@@ -1085,7 +1176,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 66,
@@ -1101,7 +1193,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 67,
@@ -1117,7 +1210,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 68,
@@ -1133,7 +1227,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 69,
@@ -1149,7 +1244,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 70,
@@ -1165,7 +1261,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 71,
@@ -1181,7 +1278,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 72,
@@ -1197,7 +1295,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 73,
@@ -1213,7 +1312,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 74,
@@ -1229,7 +1329,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 75,
@@ -1245,7 +1346,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 76,
@@ -1261,7 +1363,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 77,
@@ -1277,7 +1380,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 78,
@@ -1293,7 +1397,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 79,
@@ -1309,7 +1414,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 80,
@@ -1325,7 +1431,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 81,
@@ -1341,7 +1448,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 82,
@@ -1357,7 +1465,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 83,
@@ -1373,7 +1482,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 84,
@@ -1389,7 +1499,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 85,
@@ -1405,7 +1516,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 86,
@@ -1421,7 +1533,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 87,
@@ -1437,7 +1550,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 88,
@@ -1453,7 +1567,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 89,
@@ -1469,7 +1584,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 90,
@@ -1485,7 +1601,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 91,
@@ -1501,7 +1618,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 92,
@@ -1517,7 +1635,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 93,
@@ -1533,7 +1652,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 94,
@@ -1549,7 +1669,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 95,
@@ -1565,7 +1686,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 96,
@@ -1581,7 +1703,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 97,
@@ -1597,7 +1720,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 98,
@@ -1613,7 +1737,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 99,
@@ -1629,7 +1754,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 100,
@@ -1645,7 +1771,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 101,
@@ -1661,7 +1788,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 102,
@@ -1677,14 +1805,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 103,
       "source_code": "459410541",
       "full_name": "ملك وائل فتحي على",
       "national_id": "30909152101808",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2009-09-15",
@@ -1693,7 +1822,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 104,
@@ -1709,7 +1839,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 105,
@@ -1725,7 +1856,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 106,
@@ -1741,7 +1873,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 107,
@@ -1757,7 +1890,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 108,
@@ -1773,7 +1907,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 109,
@@ -1789,7 +1924,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 110,
@@ -1805,7 +1941,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 111,
@@ -1821,7 +1958,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 112,
@@ -1837,7 +1975,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 113,
@@ -1853,7 +1992,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 114,
@@ -1869,7 +2009,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 115,
@@ -1885,7 +2026,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 116,
@@ -1901,7 +2043,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 117,
@@ -1917,7 +2060,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 118,
@@ -1933,7 +2077,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 119,
@@ -1949,7 +2094,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 120,
@@ -1965,7 +2111,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 121,
@@ -1981,7 +2128,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 122,
@@ -1997,7 +2145,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 123,
@@ -2013,7 +2162,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 124,
@@ -2029,7 +2179,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 125,
@@ -2045,7 +2196,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 126,
@@ -2061,7 +2213,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 127,
@@ -2077,7 +2230,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 128,
@@ -2093,7 +2247,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 129,
@@ -2109,7 +2264,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 130,
@@ -2125,14 +2281,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 131,
       "source_code": "459482547",
       "full_name": "جنى سمير عبد الرحمن عبدالرحمن عنان",
       "national_id": "30802012105766",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2008-02-01",
@@ -2141,7 +2298,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 132,
@@ -2157,7 +2315,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 133,
@@ -2173,7 +2332,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 134,
@@ -2189,7 +2349,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 135,
@@ -2205,7 +2366,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 136,
@@ -2221,7 +2383,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 137,
@@ -2237,7 +2400,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 138,
@@ -2253,7 +2417,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 139,
@@ -2269,7 +2434,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 140,
@@ -2285,7 +2451,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 141,
@@ -2301,7 +2468,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 142,
@@ -2317,7 +2485,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 143,
@@ -2333,7 +2502,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 144,
@@ -2349,7 +2519,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 145,
@@ -2365,7 +2536,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 146,
@@ -2381,7 +2553,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 147,
@@ -2397,7 +2570,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 148,
@@ -2413,7 +2587,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 149,
@@ -2429,7 +2604,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 150,
@@ -2445,7 +2621,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 151,
@@ -2461,7 +2638,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 152,
@@ -2477,7 +2655,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 153,
@@ -2493,7 +2672,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 154,
@@ -2509,7 +2689,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 155,
@@ -2525,7 +2706,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 156,
@@ -2541,7 +2723,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 157,
@@ -2557,7 +2740,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 158,
@@ -2573,7 +2757,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 159,
@@ -2589,7 +2774,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 160,
@@ -2605,7 +2791,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 161,
@@ -2621,7 +2808,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 162,
@@ -2637,7 +2825,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 163,
@@ -2653,7 +2842,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 164,
@@ -2669,7 +2859,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 165,
@@ -2685,7 +2876,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 166,
@@ -2701,7 +2893,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 167,
@@ -2717,7 +2910,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 168,
@@ -2733,7 +2927,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 169,
@@ -2749,7 +2944,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 170,
@@ -2765,7 +2961,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 171,
@@ -2781,7 +2978,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 172,
@@ -2797,7 +2995,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 173,
@@ -2813,7 +3012,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 174,
@@ -2829,7 +3029,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 175,
@@ -2845,7 +3046,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 176,
@@ -2861,7 +3063,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 177,
@@ -2877,7 +3080,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 178,
@@ -2893,7 +3097,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 179,
@@ -2909,7 +3114,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 180,
@@ -2925,7 +3131,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 181,
@@ -2941,14 +3148,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 182,
       "source_code": "459964065",
       "full_name": "بسمله عوض محمود ابراهيم",
       "national_id": "30611290105564",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2006-11-29",
@@ -2957,7 +3165,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 183,
@@ -2973,7 +3182,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 184,
@@ -2989,7 +3199,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 185,
@@ -3005,7 +3216,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 186,
@@ -3021,7 +3233,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 187,
@@ -3037,7 +3250,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 188,
@@ -3053,7 +3267,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 189,
@@ -3069,7 +3284,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 190,
@@ -3085,14 +3301,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 191,
       "source_code": "460090239",
       "full_name": "حبيبه اشرف ابراهيم محمد",
       "national_id": "30701212101721",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2007-01-21",
@@ -3101,7 +3318,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 192,
@@ -3117,7 +3335,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 193,
@@ -3133,7 +3352,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 194,
@@ -3149,7 +3369,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 195,
@@ -3165,7 +3386,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 196,
@@ -3181,7 +3403,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 197,
@@ -3197,7 +3420,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 198,
@@ -3213,7 +3437,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 199,
@@ -3229,7 +3454,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 200,
@@ -3245,7 +3471,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 201,
@@ -3261,7 +3488,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 202,
@@ -3277,7 +3505,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 203,
@@ -3293,7 +3522,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 204,
@@ -3309,7 +3539,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 205,
@@ -3325,7 +3556,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 206,
@@ -3341,7 +3573,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 207,
@@ -3357,7 +3590,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 208,
@@ -3373,7 +3607,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 209,
@@ -3389,7 +3624,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 210,
@@ -3405,7 +3641,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 211,
@@ -3421,7 +3658,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 212,
@@ -3437,7 +3675,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 213,
@@ -3453,7 +3692,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 214,
@@ -3469,7 +3709,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 215,
@@ -3485,7 +3726,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 216,
@@ -3501,7 +3743,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 217,
@@ -3517,7 +3760,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 218,
@@ -3533,7 +3777,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 219,
@@ -3549,7 +3794,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 220,
@@ -3565,7 +3811,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 221,
@@ -3581,7 +3828,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 222,
@@ -3597,7 +3845,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 223,
@@ -3613,14 +3862,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 224,
       "source_code": "460694944",
       "full_name": "ملك هانى محروس التابعى",
       "national_id": "30808012110024",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2008-08-01",
@@ -3629,7 +3879,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 225,
@@ -3645,7 +3896,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 226,
@@ -3661,7 +3913,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 227,
@@ -3677,7 +3930,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 228,
@@ -3693,7 +3947,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 229,
@@ -3709,7 +3964,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 230,
@@ -3725,14 +3981,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 231,
       "source_code": "460760647",
       "full_name": "موده اشرف عوض محمد",
       "national_id": "30604252103683",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2006-04-25",
@@ -3741,7 +3998,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 232,
@@ -3757,7 +4015,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 233,
@@ -3773,7 +4032,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 234,
@@ -3789,7 +4049,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 235,
@@ -3805,7 +4066,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 236,
@@ -3821,7 +4083,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 237,
@@ -3837,7 +4100,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 238,
@@ -3853,7 +4117,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 239,
@@ -3869,7 +4134,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 240,
@@ -3885,7 +4151,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 241,
@@ -3901,7 +4168,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 242,
@@ -3917,7 +4185,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 243,
@@ -3933,7 +4202,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 244,
@@ -3949,7 +4219,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 245,
@@ -3965,7 +4236,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 246,
@@ -3981,7 +4253,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 247,
@@ -3997,7 +4270,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 248,
@@ -4013,7 +4287,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 249,
@@ -4029,7 +4304,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 250,
@@ -4045,7 +4321,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 251,
@@ -4061,7 +4338,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 252,
@@ -4077,7 +4355,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 253,
@@ -4093,7 +4372,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 254,
@@ -4109,7 +4389,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 255,
@@ -4125,7 +4406,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 256,
@@ -4141,7 +4423,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 257,
@@ -4157,7 +4440,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 258,
@@ -4173,7 +4457,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 259,
@@ -4189,7 +4474,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 260,
@@ -4205,7 +4491,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 261,
@@ -4221,7 +4508,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 262,
@@ -4237,7 +4525,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 263,
@@ -4253,7 +4542,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 264,
@@ -4269,7 +4559,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 265,
@@ -4285,7 +4576,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 266,
@@ -4301,7 +4593,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 267,
@@ -4317,7 +4610,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 268,
@@ -4333,7 +4627,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 269,
@@ -4349,7 +4644,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 270,
@@ -4365,7 +4661,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 271,
@@ -4381,7 +4678,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 272,
@@ -4397,7 +4695,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 273,
@@ -4413,7 +4712,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 274,
@@ -4429,7 +4729,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 275,
@@ -4445,7 +4746,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 276,
@@ -4461,7 +4763,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 277,
@@ -4477,7 +4780,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 278,
@@ -4493,7 +4797,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 279,
@@ -4509,7 +4814,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 280,
@@ -4525,7 +4831,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 281,
@@ -4541,7 +4848,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 282,
@@ -4557,7 +4865,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 283,
@@ -4573,7 +4882,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 284,
@@ -4589,7 +4899,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 285,
@@ -4605,7 +4916,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 286,
@@ -4621,7 +4933,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 287,
@@ -4637,14 +4950,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 288,
       "source_code": "464159572",
       "full_name": "هنا وائل نصر الدين ابراهيم",
       "national_id": "30708142104366",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2007-08-14",
@@ -4653,7 +4967,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 289,
@@ -4669,7 +4984,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 290,
@@ -4685,7 +5001,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 291,
@@ -4701,7 +5018,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 292,
@@ -4717,7 +5035,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 293,
@@ -4733,7 +5052,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 294,
@@ -4749,7 +5069,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 295,
@@ -4765,7 +5086,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 296,
@@ -4781,7 +5103,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 297,
@@ -4797,7 +5120,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 298,
@@ -4813,7 +5137,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 299,
@@ -4829,7 +5154,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 300,
@@ -4845,14 +5171,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 301,
       "source_code": "464834004",
       "full_name": "انس محمد مصطفى محمد",
       "national_id": "30810010121333",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "m",
       "date_of_birth": "2008-10-01",
@@ -4861,7 +5188,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 302,
@@ -4877,7 +5205,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 303,
@@ -4893,7 +5222,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 304,
@@ -4909,7 +5239,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 305,
@@ -4925,7 +5256,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 306,
@@ -4941,7 +5273,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 307,
@@ -4957,7 +5290,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 308,
@@ -4973,7 +5307,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 309,
@@ -4989,7 +5324,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 310,
@@ -5005,7 +5341,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 311,
@@ -5021,7 +5358,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 312,
@@ -5037,7 +5375,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 313,
@@ -5053,7 +5392,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 314,
@@ -5069,7 +5409,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 315,
@@ -5085,7 +5426,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 316,
@@ -5101,7 +5443,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 317,
@@ -5117,7 +5460,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 318,
@@ -5133,7 +5477,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 319,
@@ -5149,7 +5494,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 320,
@@ -5165,7 +5511,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 321,
@@ -5181,7 +5528,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 322,
@@ -5197,7 +5545,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 323,
@@ -5213,7 +5562,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 324,
@@ -5229,7 +5579,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 325,
@@ -5245,7 +5596,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 326,
@@ -5261,7 +5613,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 327,
@@ -5277,7 +5630,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 328,
@@ -5293,7 +5647,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 329,
@@ -5309,7 +5664,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 330,
@@ -5325,7 +5681,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 331,
@@ -5341,7 +5698,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 332,
@@ -5357,7 +5715,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 333,
@@ -5373,7 +5732,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 334,
@@ -5389,7 +5749,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 335,
@@ -5405,7 +5766,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 336,
@@ -5421,7 +5783,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 337,
@@ -5437,7 +5800,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 338,
@@ -5453,7 +5817,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 339,
@@ -5469,7 +5834,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 340,
@@ -5485,7 +5851,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 341,
@@ -5501,7 +5868,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 342,
@@ -5517,7 +5885,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 343,
@@ -5533,7 +5902,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 344,
@@ -5549,7 +5919,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 345,
@@ -5565,7 +5936,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 346,
@@ -5581,7 +5953,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 347,
@@ -5597,7 +5970,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 348,
@@ -5613,7 +5987,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 349,
@@ -5629,7 +6004,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 350,
@@ -5645,7 +6021,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 351,
@@ -5661,7 +6038,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 352,
@@ -5677,7 +6055,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 353,
@@ -5693,7 +6072,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 354,
@@ -5709,7 +6089,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 355,
@@ -5725,7 +6106,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 356,
@@ -5741,7 +6123,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 357,
@@ -5757,7 +6140,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 358,
@@ -5773,7 +6157,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 359,
@@ -5789,7 +6174,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 360,
@@ -5805,7 +6191,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 361,
@@ -5821,7 +6208,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 362,
@@ -5837,7 +6225,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 363,
@@ -5853,7 +6242,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 364,
@@ -5869,7 +6259,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 365,
@@ -5885,7 +6276,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 366,
@@ -5901,7 +6293,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 367,
@@ -5917,7 +6310,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 368,
@@ -5933,7 +6327,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 369,
@@ -5949,14 +6344,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 370,
       "source_code": "469327103",
       "full_name": "مريم محمود صلاح عبدالفتاح",
       "national_id": "30912110102708",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2009-12-11",
@@ -5965,7 +6361,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 371,
@@ -5981,7 +6378,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 372,
@@ -5997,7 +6395,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 373,
@@ -6013,7 +6412,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 374,
@@ -6029,7 +6429,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 375,
@@ -6045,7 +6446,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 376,
@@ -6061,7 +6463,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 377,
@@ -6077,7 +6480,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 378,
@@ -6093,7 +6497,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 379,
@@ -6109,7 +6514,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 380,
@@ -6125,7 +6531,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 381,
@@ -6141,7 +6548,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 382,
@@ -6157,7 +6565,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 383,
@@ -6173,7 +6582,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 384,
@@ -6189,7 +6599,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 385,
@@ -6205,14 +6616,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 386,
       "source_code": "470288265",
       "full_name": "سلمى عماد حمدى امين",
       "national_id": "30907162101242",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2009-07-16",
@@ -6221,7 +6633,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 387,
@@ -6237,7 +6650,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 388,
@@ -6253,7 +6667,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 389,
@@ -6269,7 +6684,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 390,
@@ -6285,7 +6701,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 391,
@@ -6301,7 +6718,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 392,
@@ -6317,7 +6735,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 393,
@@ -6333,7 +6752,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 394,
@@ -6349,7 +6769,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 395,
@@ -6365,7 +6786,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 396,
@@ -6381,7 +6803,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 397,
@@ -6397,7 +6820,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 398,
@@ -6413,7 +6837,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 399,
@@ -6429,7 +6854,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 400,
@@ -6445,7 +6871,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 401,
@@ -6461,7 +6888,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 402,
@@ -6477,7 +6905,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 403,
@@ -6493,7 +6922,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 404,
@@ -6509,7 +6939,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 405,
@@ -6525,7 +6956,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 406,
@@ -6541,7 +6973,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 407,
@@ -6557,7 +6990,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 408,
@@ -6573,7 +7007,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 409,
@@ -6589,7 +7024,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 410,
@@ -6605,7 +7041,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 411,
@@ -6621,7 +7058,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 412,
@@ -6637,7 +7075,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 413,
@@ -6653,7 +7092,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 414,
@@ -6669,7 +7109,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 415,
@@ -6685,14 +7126,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 416,
       "source_code": "474117542",
       "full_name": "هاجر محمد كامل احمد",
       "national_id": "30911088800068",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2009-11-08",
@@ -6701,7 +7143,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 417,
@@ -6717,7 +7160,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 418,
@@ -6733,7 +7177,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 419,
@@ -6749,7 +7194,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 420,
@@ -6765,7 +7211,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 421,
@@ -6781,7 +7228,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 422,
@@ -6797,7 +7245,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 423,
@@ -6813,7 +7262,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 424,
@@ -6829,7 +7279,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 425,
@@ -6845,7 +7296,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 426,
@@ -6861,7 +7313,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 427,
@@ -6877,7 +7330,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 428,
@@ -6893,7 +7347,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 429,
@@ -6909,7 +7364,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 430,
@@ -6925,7 +7381,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 431,
@@ -6941,7 +7398,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 432,
@@ -6957,7 +7415,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 433,
@@ -6973,7 +7432,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 434,
@@ -6989,7 +7449,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 435,
@@ -7005,7 +7466,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 436,
@@ -7021,7 +7483,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 437,
@@ -7037,7 +7500,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 438,
@@ -7053,7 +7517,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 439,
@@ -7069,7 +7534,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 440,
@@ -7085,7 +7551,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 441,
@@ -7101,7 +7568,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 442,
@@ -7117,7 +7585,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 443,
@@ -7133,7 +7602,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 444,
@@ -7149,7 +7619,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 445,
@@ -7165,7 +7636,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 446,
@@ -7181,7 +7653,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 447,
@@ -7197,7 +7670,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 448,
@@ -7213,7 +7687,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 449,
@@ -7229,7 +7704,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 450,
@@ -7245,7 +7721,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 451,
@@ -7261,7 +7738,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 452,
@@ -7277,7 +7755,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 453,
@@ -7293,7 +7772,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 454,
@@ -7309,7 +7789,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 455,
@@ -7325,7 +7806,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 456,
@@ -7341,7 +7823,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 457,
@@ -7357,7 +7840,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 458,
@@ -7373,7 +7857,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 459,
@@ -7389,7 +7874,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 460,
@@ -7405,7 +7891,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 461,
@@ -7421,7 +7908,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 462,
@@ -7437,7 +7925,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 463,
@@ -7453,7 +7942,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 464,
@@ -7469,7 +7959,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 465,
@@ -7485,7 +7976,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 466,
@@ -7501,7 +7993,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 467,
@@ -7517,7 +8010,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 468,
@@ -7533,7 +8027,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 469,
@@ -7549,7 +8044,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 470,
@@ -7565,7 +8061,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 471,
@@ -7581,7 +8078,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 472,
@@ -7597,7 +8095,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 473,
@@ -7613,7 +8112,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 474,
@@ -7629,7 +8129,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 475,
@@ -7645,7 +8146,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 476,
@@ -7661,7 +8163,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 477,
@@ -7677,7 +8180,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 478,
@@ -7693,7 +8197,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 479,
@@ -7709,7 +8214,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 480,
@@ -7725,7 +8231,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 481,
@@ -7741,7 +8248,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 482,
@@ -7757,7 +8265,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 483,
@@ -7773,7 +8282,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 484,
@@ -7789,7 +8299,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 485,
@@ -7805,7 +8316,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 486,
@@ -7821,7 +8333,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 487,
@@ -7837,7 +8350,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 488,
@@ -7853,7 +8367,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 489,
@@ -7869,7 +8384,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 490,
@@ -7885,7 +8401,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 491,
@@ -7901,7 +8418,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 492,
@@ -7917,7 +8435,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 493,
@@ -7933,7 +8452,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 494,
@@ -7949,7 +8469,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 495,
@@ -7965,7 +8486,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 496,
@@ -7981,7 +8503,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 497,
@@ -7997,7 +8520,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 498,
@@ -8013,7 +8537,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 499,
@@ -8029,7 +8554,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 500,
@@ -8045,7 +8571,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 501,
@@ -8061,7 +8588,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 502,
@@ -8077,7 +8605,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 503,
@@ -8093,7 +8622,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 504,
@@ -8109,7 +8639,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 505,
@@ -8125,7 +8656,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 506,
@@ -8141,7 +8673,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 507,
@@ -8157,7 +8690,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 508,
@@ -8173,7 +8707,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 509,
@@ -8189,7 +8724,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 510,
@@ -8205,7 +8741,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 511,
@@ -8221,7 +8758,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 512,
@@ -8237,7 +8775,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 513,
@@ -8253,7 +8792,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 514,
@@ -8269,7 +8809,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 515,
@@ -8285,7 +8826,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 516,
@@ -8301,7 +8843,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 517,
@@ -8317,7 +8860,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 518,
@@ -8333,7 +8877,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 519,
@@ -8349,7 +8894,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 520,
@@ -8365,7 +8911,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 521,
@@ -8381,14 +8928,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 522,
       "source_code": "486521503",
       "full_name": "زينة محمد جابر محمود",
       "national_id": "30711091401043",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "f",
       "date_of_birth": "2007-11-09",
@@ -8397,7 +8945,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 523,
@@ -8413,7 +8962,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 524,
@@ -8429,14 +8979,15 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 525,
       "source_code": "486690660",
       "full_name": "عبدالله سامى عبدالله بلتاجى",
       "national_id": "30802101203933",
-      "class": "C12",
+      "class": "",
       "class_no": 12,
       "gender": "m",
       "date_of_birth": "2008-02-10",
@@ -8445,7 +8996,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "pending_school_confirmation"
     },
     {
       "source_row": 526,
@@ -8461,7 +9013,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 527,
@@ -8477,7 +9030,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 528,
@@ -8493,7 +9047,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 529,
@@ -8509,7 +9064,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 530,
@@ -8525,7 +9081,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 531,
@@ -8541,7 +9098,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 532,
@@ -8557,7 +9115,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 533,
@@ -8573,7 +9132,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 534,
@@ -8589,7 +9149,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 535,
@@ -8605,7 +9166,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 536,
@@ -8621,7 +9183,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 537,
@@ -8637,7 +9200,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 538,
@@ -8653,7 +9217,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 539,
@@ -8669,7 +9234,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 540,
@@ -8685,7 +9251,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     },
     {
       "source_row": 541,
@@ -8701,7 +9268,8 @@
       "gender_source": "national_id_digit_13",
       "date_of_birth_source": "national_id",
       "nationality": "مصرى",
-      "grade": "الصف الثالث"
+      "grade": "الصف الثالث",
+      "class_status": "assigned"
     }
   ]
 }

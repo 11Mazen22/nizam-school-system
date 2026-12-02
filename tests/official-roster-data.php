@@ -144,5 +144,52 @@ rosterDataCheck(is_array($audit) && (int) ($audit['version'] ?? 0) === 7, 'The c
 rosterDataCheck(is_array($audit) && count((array) ($audit['source_image_sha256'] ?? [])) === 17, 'The audit pins all 17 source-image checksums');
 rosterDataCheck(is_array($audit) && ($audit['totals']['students'] ?? 0) === 778, 'The audit records the exact source total');
 
+// ------------------------------------------------- third-secondary structure
+// The third-secondary source prints only a section number. The school confirms
+// eleven sections (الفصل 1-11) and no twelfth class, so the audit must pin
+// exactly 11 codes and keep the section-12 rows pending rather than invent a
+// class for them.
+$thirdPath = $root . '/database/official/third-secondary-audit.json';
+$thirdAudit = is_file($thirdPath) ? json_decode((string) file_get_contents($thirdPath), true) : null;
+rosterDataCheck(
+    is_array($thirdAudit) && (int) ($thirdAudit['version'] ?? 0) === 2,
+    'The third-secondary audit is version 2',
+    'version=' . (is_array($thirdAudit) ? (string) $thirdAudit['version'] : 'null')
+);
+$thirdCodes = array_keys((array) ($thirdAudit['class_counts'] ?? []));
+sort($thirdCodes);
+rosterDataCheck(
+    $thirdCodes === ['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C10', 'C11'],
+    'Third-secondary class codes are exactly C01-C11',
+    implode(',', $thirdCodes)
+);
+rosterDataCheck(
+    is_array($thirdAudit)
+        && (int) ($thirdAudit['totals']['students'] ?? 0) === 540
+        && (int) ($thirdAudit['totals']['students_assigned'] ?? 0) === 524
+        && (int) ($thirdAudit['totals']['pending_class_assignment'] ?? 0) === 16,
+    'The audit pins 540 learners: 524 in school sections, 16 pending'
+);
+$thirdPending = array_values(array_filter(
+    (array) ($thirdAudit['students'] ?? []),
+    static fn (array $row): bool => (string) ($row['class_status'] ?? '') === 'pending_school_confirmation'
+));
+rosterDataCheck(
+    count($thirdPending) === 16
+        && count(array_filter(
+            $thirdPending,
+            static fn (array $row): bool => (int) ($row['class_no'] ?? 0) === 12 && (string) ($row['class'] ?? '') === ''
+        )) === 16,
+    'Every pending learner is source section 12 with no class code'
+);
+$inventedTwelfth = array_filter(
+    (array) ($thirdAudit['students'] ?? []),
+    static fn (array $row): bool => (string) ($row['class'] ?? '') === 'C12'
+);
+rosterDataCheck(
+    $inventedTwelfth === [] && !array_key_exists('C12', (array) ($thirdAudit['class_counts'] ?? [])),
+    'No student or class is recorded as C12'
+);
+
 echo "\n{$passed} passed, {$failed} failed.\n";
 exit($failed === 0 ? 0 : 1);

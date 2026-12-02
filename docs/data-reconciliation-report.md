@@ -33,9 +33,25 @@ database, whose counts have not been read.
 - Third-secondary data is reconciled against its own audit file (national ID,
   gender, birth date and religion per learner).
 
+### 2.1 Third-secondary class structure (corrected)
+
+The spreadsheet has one class column, `الفصل`, and no class-name column. Its
+values and row counts are: `1`–`11` with 524 learners (42–49 per section) and
+`12` with 16 learners. The school confirms **eleven** third-secondary sections
+and **no class C12**.
+
+- Internal codes `C01`–`C11` mirror source values 1–11 exactly; the source
+  prints no class name, so none is invented.
+- The 16 learners whose source value is 12 are enrolled in the third-secondary
+  grade with **no class** and `pending_school_confirmation`. They are not
+  dropped, not reassigned, and not given an invented class.
+- The class total is therefore **28** (17 A/B + 11 third-secondary), not 29.
+- Audit version 2 (`database/official/third-secondary-audit.json`) pins this;
+  the seeder fails if `C12` exists or the pending count is not 16.
+
 ## 3. Source-to-database reconciliation (disposable database)
 
-`php tests/official-seed.php` — **48 passed, 0 failed** — builds a throwaway
+`php tests/official-seed.php` — **53 passed, 0 failed** — builds a throwaway
 MySQL database from the real migrations and seeds, then runs
 `bin/seed-official-data.php` exactly as the production entrypoint does:
 
@@ -44,6 +60,9 @@ MySQL database from the real migrations and seeds, then runs
 | 17 official classes (A1–A9, B1–B8) with Arabic pathway labels | 17, all labelled | ok |
 | 778 populated A/B source rows | 778 students, 778 active enrolments | ok |
 | 540 third-secondary learners | 540 with national ID | ok |
+| 11 third-secondary sections C01–C11 | 11, no class C12 | ok |
+| 524 learners placed in a school section | 524 with `class_id` | ok |
+| 16 learners pending a school-confirmed class | 16 with `class_id NULL` | ok |
 | 1 318 students in the active year | 1 318, all enrolments active | ok |
 | 17-subject catalogue | 17 | ok |
 | 557 printed lessons as timetable slots | 557 | ok |
@@ -58,6 +77,7 @@ MySQL database from the real migrations and seeds, then runs
 | Exception | Resolution | Evidence |
 |---|---|---|
 | B5 line L17 printed but missing from the earlier transcription | Restored exactly once | `roster-data-audit.json` → `restored_source_rows`; seed test asserts one row |
+| Spreadsheet `الفصل` value 12 on 16 learners, with no twelfth school class | Kept as source fact, enrolled with no class, marked `pending_school_confirmation`; no C12 created | `third-secondary-audit.json` v2 → `class_structure`; seed test asserts 16 pending |
 | B6/B8 pages print specialisations, not religions | 106 learners classified from names under the school's written confirmation (4 Christian, 102 Muslim) | `roster-data-audit.json` → `source_rule_confirmations`, `name_inference_details` |
 | B7 `م-`/`ج-` shorthand | Treated as a pathway/language code, never as a religion marker | `tests/official-roster-data.php` |
 | Ten printed timetable cells double-book a teacher | Kept as printed (`printed_teacher`), never booked as a second teacher | seed test: 10 printed clashes, 0 teacher bookings |
@@ -88,6 +108,9 @@ These were **not** inferred, and the software says so instead of filling them:
    timetable are the school's records.
 4. **Dates of birth for A/B learners** where the school needs them (the source
    does not print them).
+5. **The official section of the 16 learners the spreadsheet numbers 12.** The
+   school confirms no class C12; these learners are enrolled without a class and
+   marked `pending_school_confirmation` until the school names their section.
 
 ## 7. What this report does not claim
 

@@ -2554,3 +2554,108 @@ The register now reads **253 `VC` / 0 `IU` / 0 `NS` / 9 `BL`** over 262 rows
   (`ee0cc72`) are recorded in §24–§26.
 - **Real accounts.** None were created. The source proves no guardian contact,
   so guardian accounts could only be invented, which is forbidden.
+
+---
+
+## 28. Class-structure correction and final class inventory (2026-12-02)
+
+The school confirmed that no third-secondary class **C12** exists. The earlier
+package had mapped the spreadsheet's `الفصل` values 1–12 straight onto
+`C01–C12`, which invented a twelfth class and inflated the class total to 29.
+This section records the source evidence, the correction, and the final
+inventory.
+
+### 28.1 What the source actually says
+
+The spreadsheet `database/official/third_secondary_students.xlsx` (sheet
+`بيانات الجدول`, 540 data rows, `sha256` pinned in the audit) has one class
+column, `الفصل`, and no class-name column. Its distinct values and row counts,
+read from the workbook XML with `openpyxl` unavailable (a direct OOXML parse):
+
+| Measure | Value |
+|---|---|
+| Distinct `الفصل` values | `1`–`12` |
+| Learners in values 1–11 | **524** (42–49 per section) |
+| Learners in value 12 | **16** |
+| Duplicate school codes | **0** |
+| Duplicate national IDs | **0** |
+| Blank codes / IDs | **0 / 0** |
+
+Sixteen is far below a section's size, and no source document names a twelfth
+section. The only truthful reading is: eleven school sections, plus sixteen
+learners whose source value cannot be resolved to a class.
+
+### 28.2 The correction (no data invented, deleted or reassigned)
+
+- `database/official/third-secondary-audit.json` is now **version 2**: it
+  records `class_structure` (source column, values, the school's eleven-section
+  confirmation, the internal-naming rule and the pending group), `class_counts`
+  `C01–C11`, `totals.students_assigned = 524` and
+  `totals.pending_class_assignment = 16`.
+- The 16 rows keep their source fact `class_no: 12`, carry `class: ""` and
+  `class_status: "pending_school_confirmation"`. They are **not** given a class.
+- `bin/import-third-secondary.php` enrolls them in the third-secondary grade with
+  `class_id NULL` — the schema's own documented "promoted but not yet placed in
+  a class" state — and refuses any unnamed class that is not explicitly marked
+  pending. It also never overwrites a class a human has already assigned.
+- `bin/seed-official-data.php` now fails the release if a class named `C12`
+  exists, if the section count is not 11, or if the pending count is not 16.
+- No class was created, deleted, merged or renamed; no learner was moved.
+
+### 28.3 Commands run in this pass
+
+| Command | Result |
+|---|---|
+| `php tests/official-roster-data.php` | **25 passed, 0 failed** (20 + 5 class-structure checks) |
+| `php tests/official-seed.php` | **53 passed, 0 failed** (48 + 5: C01–C11, no C12, 524 placed, 16 pending, marker counts) |
+| `php -l` on the importer, seeder and both tests | no syntax errors |
+
+The seed test builds a throwaway MySQL database from the real migrations and
+runs the real seeder, so the 11/524/16 counts are database measurements, not
+assertions about the JSON alone.
+
+### 28.4 Final class inventory (28 classes)
+
+Enrolment counts are the source counts. "DB id" is assigned at import; no live
+production database was read (it is private to Railway, §27.4).
+
+| Class | Source name | Stage | Learners | Source | Status |
+|---|---|---|---|---|---|
+| A1 | A1 | First secondary | 46 | `roster_A1.csv` (roster page 1) | reconciled |
+| A2 | A2 | First secondary | 49 | `roster_A2.csv` (page 2) | reconciled |
+| A3 | A3 | First secondary | 47 | `roster_A3.csv` (page 3) | reconciled |
+| A4 | A4 | First secondary | 49 | `roster_A4.csv` (page 4) | reconciled |
+| A5 | A5 | First secondary | 48 | `roster_A5.csv` (page 5) | reconciled |
+| A6 | A6 | First secondary | 48 | `roster_A6.csv` (page 6) | reconciled |
+| A7 | A7 | First secondary | 43 | `roster_A7.csv` (page 7) | reconciled |
+| A8 | A8 | First secondary | 38 | `roster_A8.csv` (page 8) | reconciled |
+| A9 | A9 | First secondary | 49 | `roster_A9.csv` (page 9) | reconciled |
+| B1 | B1 | Second secondary | 49 | `roster_B1.csv` (page 10) | reconciled |
+| B2 | B2 | Second secondary | 49 | `roster_B2.csv` (page 11) | reconciled |
+| B3 | B3 | Second secondary | 49 | `roster_B3.csv` (page 12) | reconciled |
+| B4 | B4 | Second secondary | 48 | `roster_B4.csv` (page 13) | reconciled |
+| B5 | B5 | Second secondary | 49 | `roster_B5.csv` (page 14) | reconciled (L17 restored) |
+| B6 | B6 | Second secondary | 47 | `roster_B6.csv` (page 15) | reconciled |
+| B7 | B7 | Second secondary | 43 | `roster_B7.csv` (page 16) | reconciled |
+| B8 | B8 | Second secondary | 27 | `roster_B8.csv` (page 17) | reconciled |
+| C01 | `الفصل 1` (internal code) | Third secondary | 49 | `third_secondary_students.xlsx` → `الفصل`=1 | reconciled |
+| C02 | `الفصل 2` | Third secondary | 49 | same, value 2 | reconciled |
+| C03 | `الفصل 3` | Third secondary | 49 | same, value 3 | reconciled |
+| C04 | `الفصل 4` | Third secondary | 42 | same, value 4 | reconciled |
+| C05 | `الفصل 5` | Third secondary | 49 | same, value 5 | reconciled |
+| C06 | `الفصل 6` | Third secondary | 49 | same, value 6 | reconciled |
+| C07 | `الفصل 7` | Third secondary | 45 | same, value 7 | reconciled |
+| C08 | `الفصل 8` | Third secondary | 46 | same, value 8 | reconciled |
+| C09 | `الفصل 9` | Third secondary | 48 | same, value 9 | reconciled |
+| C10 | `الفصل 10` | Third secondary | 49 | same, value 10 | reconciled |
+| C11 | `الفصل 11` | Third secondary | 49 | same, value 11 | reconciled |
+| — | `الفصل 12` (no school class) | Third secondary | 16 | same, value 12 | **pending school confirmation** |
+
+**No C12 exists.** Total learners: 778 A/B + 540 third-secondary = **1 318**;
+placed in a class: 1 302; pending a class name: 16.
+
+### 28.5 What the school still owes for this item
+
+One decision: the official identity (section name and academic placement) of
+the 16 learners the spreadsheet numbers 12. They stay visible as unassigned
+until then; no engineer may guess it.
