@@ -11,13 +11,13 @@ guarded nor declared.
 
 | Measure | Value |
 | --- | --- |
-| Capabilities (routed controllers) | 95 |
-| Processes (registered routes) | 665 |
-| GET processes | 252 |
-| POST processes | 413 |
-| Governed by a named permission | 608 |
+| Capabilities (routed controllers) | 96 |
+| Processes (registered routes) | 679 |
+| GET processes | 257 |
+| POST processes | 422 |
+| Governed by a named permission | 618 |
 | Authenticated, no narrower permission | 30 |
-| Open by design (declared) | 24 |
+| Open by design (declared) | 27 |
 
 ## Capability inventory
 
@@ -37,7 +37,7 @@ guarded nor declared.
 | Assignment | `AssignmentController` | 8 | `assignments.manage`, `assignments.view` | — |
 | Attendance | `AttendanceController` | 3 | `attendance.manage`, `attendance.view` | `attendance` |
 | Attendance Policy | `AttendancePolicyController` | 7 | `attendance.manage`, `attendance.view` | `attendance` |
-| Auth | `AuthController` | 6 | authenticated role | — |
+| Auth | `AuthController` | 10 | authenticated role | — |
 | Baccalaureate | `BaccalaureateController` | 2 | `exams.view` | `exams` |
 | Baccalaureate Exception | `BaccalaureateExceptionController` | 5 | `students.edit`, `students.view` | — |
 | Backup | `BackupController` | 6 | `backups.restore`, `backups.run` | — |
@@ -86,7 +86,8 @@ guarded nor declared.
 | Notification | `NotificationController` | 6 | authenticated role | — |
 | Offboarding | `OffboardingController` | 7 | `offboarding.manage` | — |
 | Password | `PasswordController` | 2 | authenticated role | — |
-| Portal | `PortalController` | 5 | `portal.family`, `portal.student`, `portal.teacher` | `guardian_portal` |
+| Platform | `PlatformController` | 7 | `platform.manage`, `platform.schools.view` | — |
+| Portal | `PortalController` | 8 | `portal.family`, `portal.student`, `portal.teacher`, `teacher.insights.view`, `teacher.observations.manage` | `guardian_portal` |
 | Privacy | `PrivacyController` | 12 | `privacy.manage`, `privacy.view` | — |
 | Project | `ProjectController` | 21 | `projects.evaluate`, `projects.manage`, `projects.view` | `academics` |
 | Promotion | `PromotionController` | 3 | `students.promote` | — |
@@ -123,6 +124,9 @@ guarded nor declared.
 
 | Route | Why it is open |
 | --- | --- |
+| `/activate` | single-use code redemption for a provisioned account, rate-limited and token-bound |
+| `/activate/cancel` | abandon a pending activation and return to sign-in |
+| `/activate/password` | the holder chooses their own password after the code is verified |
 | `/backups/scheduled` | scheduled token endpoint, guarded by ScheduledTokenGuard |
 | `/login` | authentication entry point |
 | `/login/mfa` | second authentication factor |
