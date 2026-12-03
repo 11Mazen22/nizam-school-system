@@ -112,9 +112,12 @@ use App\Middleware\CsrfMiddleware;
                       <?= e($user['last_login_at'] ?? __('users.never_logged_in')) ?>
                     </td>
                     <td data-label="<?= e(__('academic_years.status')) ?>">
-                      <?php if ((int) $user['is_active'] === 1): ?>
+                      <?php if (!empty($user['activated_at'])): ?>
                         <span class="badge text-bg-success"><?= e(__('common.status_active')) ?></span>
                       <?php else: ?>
+                        <span class="badge text-bg-warning" title="<?= e(__('users.pending_activation_help')) ?>"><?= e(__('users.pending_activation')) ?></span>
+                      <?php endif; ?>
+                      <?php if ((int) $user['is_active'] !== 1): ?>
                         <span class="badge text-bg-secondary"><?= e(__('common.status_archived')) ?></span>
                       <?php endif; ?>
                     </td>
@@ -236,20 +239,22 @@ use App\Middleware\CsrfMiddleware;
         <?= CsrfMiddleware::field() ?>
 
         <div class="n-form-group-powerful">
-          <label class="n-label-powerful" for="username_new"><span><?= e(__('users.username')) ?></span></label>
-          <input type="text" class="form-control n-input-powerful" id="username_new" name="username"
-                 pattern="[a-zA-Z0-9_.\-]{3,50}" required>
-        </div>
-
-        <div class="n-form-group-powerful">
-          <label class="n-label-powerful" for="full_name_new"><span><?= e(__('users.full_name')) ?></span></label>
-          <input type="text" class="form-control n-input-powerful" id="full_name_new" name="full_name" required>
-        </div>
-
-        <div class="n-form-group-powerful">
-          <label class="n-label-powerful" for="email_new"><span><?= e(__('users.email')) ?> (<?= e(__('common.optional')) ?>)</span></label>
-          <input type="email" class="form-control n-input-powerful" id="email_new" name="email">
-          <div class="form-text"><?= e(__('users.email_help')) ?></div>
+          <label class="n-label-powerful" for="person_new"><span><?= e(__('users.person')) ?></span></label>
+          <select class="form-select n-input-powerful" id="person_new" name="person" required>
+            <option value=""><?= e(__('users.person_placeholder')) ?></option>
+            <?php foreach (['teacher', 'student', 'guardian'] as $personType): ?>
+              <?php if (!empty($personChoices[$personType])): ?>
+                <optgroup label="<?= e(__('users.person_type.' . $personType) . ' (' . count($personChoices[$personType]) . ')') ?>">
+                  <?php foreach ($personChoices[$personType] as $person): ?>
+                    <option value="<?= e($personType . ':' . $person['id']) ?>">
+                      <?= e($person['code'] . ' — ' . $person['full_name']) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </optgroup>
+              <?php endif; ?>
+            <?php endforeach; ?>
+          </select>
+          <div class="form-text"><?= e(__('users.person_help')) ?></div>
         </div>
 
         <div class="n-form-group-powerful">
@@ -261,12 +266,20 @@ use App\Middleware\CsrfMiddleware;
               </option>
             <?php endforeach; ?>
           </select>
+          <div class="form-text"><?= e(__('users.role_help')) ?></div>
         </div>
 
         <div class="n-form-group-powerful">
-          <label class="n-label-powerful" for="password_new"><span><?= e(__('users.password')) ?></span></label>
-          <input type="password" class="form-control n-input-powerful" id="password_new" name="password"
-                 autocomplete="new-password" required minlength="8">
+          <label class="n-label-powerful" for="username_new"><span><?= e(__('users.username')) ?> (<?= e(__('common.optional')) ?>)</span></label>
+          <input type="text" class="form-control n-input-powerful" id="username_new" name="username"
+                 pattern="[a-zA-Z0-9_.\-]{3,50}">
+          <div class="form-text"><?= e(__('users.username_help')) ?></div>
+        </div>
+
+        <div class="n-form-group-powerful">
+          <label class="n-label-powerful" for="email_new"><span><?= e(__('users.email')) ?> (<?= e(__('common.optional')) ?>)</span></label>
+          <input type="email" class="form-control n-input-powerful" id="email_new" name="email">
+          <div class="form-text"><?= e(__('users.email_help')) ?></div>
         </div>
 
         <div class="n-form-actions">
@@ -276,7 +289,7 @@ use App\Middleware\CsrfMiddleware;
           </button>
           <button type="submit" class="btn btn-primary n-btn-powerful">
             <?= icon('check') ?>
-            <span><?= e(__('common.save')) ?></span>
+            <span><?= e(__('users.provision_submit')) ?></span>
           </button>
         </div>
       </form>
@@ -327,10 +340,8 @@ use App\Middleware\CsrfMiddleware;
           </select>
         </div>
 
-        <div class="n-form-group-powerful">
-          <label class="n-label-powerful" for="password_edit"><span><?= e(__('users.password')) ?></span></label>
-          <input type="password" class="form-control n-input-powerful" id="password_edit" name="password"
-                 autocomplete="new-password" placeholder="<?= e(__('users.password_unchanged_hint')) ?>">
+        <div class="alert alert-light border small mb-0">
+          <?= e(__('users.password_not_editable')) ?>
         </div>
 
         <div class="n-form-actions">

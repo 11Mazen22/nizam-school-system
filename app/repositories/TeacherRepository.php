@@ -10,15 +10,20 @@ use App\Services\IdPattern;
 final class TeacherRepository
 {
     /** @return array<int, array<string, mixed>> */
+    private function schoolId(): int
+    {
+        return \App\Services\TenantContext::schoolId() ?? 1;
+    }
+
     public function all(string $status = 'active', string $religion = ''): array
     {
-        $sql = 'SELECT * FROM teachers WHERE status = :status';
+        $sql = 'SELECT * FROM teachers WHERE status = :status AND school_id = :school';
         if ($religion !== '') {
             $sql .= ' AND religion = :religion';
         }
         $sql .= ' ORDER BY full_name ASC';
         $stmt = Database::connection()->prepare($sql);
-        $params = ['status' => $status];
+        $params = ['status' => $status, 'school' => $this->schoolId()];
         if ($religion !== '') {
             $params['religion'] = $religion;
         }
@@ -29,13 +34,13 @@ final class TeacherRepository
     /** @return array<int, array<string, mixed>> case-insensitive full_name search, list screen's search box */
     public function search(string $term, string $status = 'active', string $religion = ''): array
     {
-        $sql = 'SELECT * FROM teachers WHERE status = :status AND full_name LIKE :term';
+        $sql = 'SELECT * FROM teachers WHERE status = :status AND school_id = :school AND full_name LIKE :term';
         if ($religion !== '') {
             $sql .= ' AND religion = :religion';
         }
         $sql .= ' ORDER BY full_name ASC';
         $stmt = Database::connection()->prepare($sql);
-        $params = ['status' => $status, 'term' => '%' . $term . '%'];
+        $params = ['status' => $status, 'school' => $this->schoolId(), 'term' => '%' . $term . '%'];
         if ($religion !== '') {
             $params['religion'] = $religion;
         }
@@ -45,8 +50,10 @@ final class TeacherRepository
 
     public function find(int $id): ?array
     {
-        $stmt = Database::connection()->prepare('SELECT * FROM teachers WHERE id = :id');
-        $stmt->execute(['id' => $id]);
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM teachers WHERE id = :id AND school_id = :school'
+        );
+        $stmt->execute(['id' => $id, 'school' => $this->schoolId()]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -77,11 +84,17 @@ final class TeacherRepository
     public function findForPortalUser(int $userId): ?array
     {
         $stmt = Database::connection()->prepare(
+            // Legacy accounts created before multi-school carry no school_id;
+            // TenantContext treats a non-operator without one as school 1, so
+            // identity resolution must read the same rule. A platform operator
+            // never resolves to a teacher.
             "SELECT t.*
              FROM users u
              JOIN teachers t ON t.teacher_code = u.username
                 OR (u.email IS NOT NULL AND u.email <> '' AND t.email IS NOT NULL AND LOWER(t.email) = LOWER(u.email))
              WHERE u.id = :user AND t.status = 'active'
+               AND t.school_id = COALESCE(u.school_id, 1)
+               AND COALESCE(u.is_platform_admin, 0) = 0
              ORDER BY CASE WHEN t.teacher_code = u.username THEN 0 ELSE 1 END, t.id ASC
              LIMIT 1"
         );
@@ -95,11 +108,14 @@ final class TeacherRepository
     {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            'INSERT INTO teachers (teacher_code, full_name, phone, email, religion, status)
-             VALUES (:code, :name, :phone, :email, :religion, \'active\')'
+            'INSERT INTO teachers (school_id, teacher_code, full_name, phone, email, religion, status)
+             VALUES (:school, :code, :name, :phone, :email, :religion, \'active\')'
         );
         // Placeholder code, immediately overwritten below once the real id exists (§O-7).
-        $stmt->execute(['code' => '', 'name' => $fullName, 'phone' => $phone, 'email' => $email, 'religion' => $religion]);
+        $stmt->execute([
+            'school' => $this->schoolId(), 'code' => '', 'name' => $fullName,
+            'phone' => $phone, 'email' => $email, 'religion' => $religion,
+        ]);
         $id = (int) $pdo->lastInsertId();
 
         $code = IdPattern::render($codePattern, $id);

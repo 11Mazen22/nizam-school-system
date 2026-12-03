@@ -4,6 +4,15 @@
 **Decision Driver:** Product Architecture & Deployment Reality (Offline-First Reliability vs Cloud SaaS Scaling)  
 **File:** `docs/product/multi-campus-and-tenancy-decision.md`
 
+> **Implementation note (2026-12-03).** The cloud deployment chosen for this
+> release is **shared schema with tenant root columns and backend-enforced
+> school scoping** (migration 116, `TenantContext`), not database-per-tenant.
+> Section 3.1 below records the earlier architectural preference; it is kept
+> as history. The implemented boundary, its guarantees and its residual
+> root-scoped limitation are documented in
+> `docs/product/platform-evolution.md` §2 and §9. Database-per-tenant remains a
+> possible future deployment change, not a current capability.
+
 ---
 
 ## 1. Context and Problem Statement

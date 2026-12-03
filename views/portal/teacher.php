@@ -60,6 +60,63 @@ require dirname(__DIR__) . '/layout/start.php';
     </div></div></div>
   </div>
 
+  <?php $ins = $insights ?? ['students' => [], 'summary' => []]; $flagged = array_values(array_filter(
+      $ins['students'],
+      static fn (array $row): bool => in_array($row['status'], ['needs_attention', 'monitor'], true)
+  )); ?>
+  <section class="card mb-4" aria-labelledby="teacher-attention-title">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+      <?= icon('target') ?>
+      <span id="teacher-attention-title" class="fw-semibold"><?= e(__('teacher.attention_title')) ?></span>
+      <span class="badge text-bg-danger" dir="ltr"><?= (int) ($ins['summary']['needs_attention'] ?? 0) ?></span>
+      <span class="badge text-bg-warning" dir="ltr"><?= (int) ($ins['summary']['monitor'] ?? 0) ?></span>
+      <a class="btn btn-sm btn-outline-primary ms-auto" href="/portal/teacher"><?= e(__('portal.open_workspace')) ?></a>
+    </div>
+    <div class="card-body pb-0"><p class="small text-muted mb-2"><?= e(__('teacher.attention_subtitle')) ?></p></div>
+    <?php if ($flagged === []): ?>
+      <div class="card-body pt-0"><p class="text-muted small mb-0"><?= e(__('teacher.attention_empty')) ?></p></div>
+    <?php else: ?>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 n-table-stack">
+          <thead class="table-light">
+            <tr>
+              <th><?= e(__('students.name')) ?></th>
+              <th><?= e(__('classes.class')) ?></th>
+              <th><?= e(__('teacher.recent_average')) ?></th>
+              <th><?= e(__('teacher.attendance_rate')) ?></th>
+              <th><?= e(__('platform.status')) ?></th>
+              <th class="text-end"><?= e(__('common.action')) ?></th>
+            </tr>
+          </thead>
+          <tbody>
+          <?php foreach (array_slice($flagged, 0, 8) as $insight): ?>
+            <tr>
+              <td data-label="<?= e(__('students.name')) ?>" class="fw-semibold"><?= e($insight['full_name']) ?></td>
+              <td data-label="<?= e(__('classes.class')) ?>"><?= e($insight['class_name']) ?></td>
+              <td data-label="<?= e(__('teacher.recent_average')) ?>" dir="ltr">
+                <?= $insight['recent_average'] === null ? '—' : e((string) $insight['recent_average']) . '%' ?>
+              </td>
+              <td data-label="<?= e(__('teacher.attendance_rate')) ?>" dir="ltr">
+                <?= $insight['attendance_rate'] === null ? '—' : e((string) $insight['attendance_rate']) . '%' ?>
+              </td>
+              <td data-label="<?= e(__('platform.status')) ?>">
+                <span class="badge text-bg-<?= e(teacherStatusTone((string) $insight['status'])) ?>">
+                  <?= e(teacherStatusLabel((string) $insight['status'])) ?>
+                </span>
+              </td>
+              <td data-label="<?= e(__('common.action')) ?>" class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="/portal/teacher/student/<?= (int) $insight['student_id'] ?><?= $canSwitchIdentity ? '?teacher_id=' . (int) $teacher['id'] : '' ?>">
+                  <?= e(__('teacher.open_profile')) ?>
+                </a>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
+  </section>
+
   <div class="row g-4 mb-4">
     <div class="col-lg-7">
       <section class="card h-100" aria-labelledby="teacher-today-title">

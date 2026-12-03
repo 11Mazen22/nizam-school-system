@@ -75,9 +75,9 @@ final class RoleGuardMiddleware implements MiddlewareInterface
         $_SESSION['permissions'] = $users->permissionCodesFor((int) $user['id']);
         $_SESSION['role_code'] = $user['role_code'];
 
-        // Administrator-issued temporary passwords cannot reach any other
-        // screen until they are replaced. The change screen itself and
-        // logout must stay reachable or the account would be trapped.
+        // A legacy account that still carries a forced password change cannot
+        // reach any other screen until it is replaced. The change screen itself
+        // and logout must stay reachable or the account would be trapped.
         if (dbBool($user['must_change_password'] ?? false)) {
             $_SESSION['must_change_password'] = true;
             $path = $request->path();

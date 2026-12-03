@@ -199,8 +199,10 @@ onlineCheck(
     'Academic-year seeds honor the PostgreSQL SMALLINT flag contract'
 );
 onlineCheck(
-    str_contains($allSeedSql, "WHERE r.code = 'admin' AND p.code <> 'reflections.write'\nON CONFLICT (role_id, permission_id) DO NOTHING"),
-    'Fresh Postgres administrators receive every permission except the learner-only write'
+    str_contains($allSeedSql, "AND p.code <> 'reflections.write'")
+    && str_contains($allSeedSql, "AND p.code NOT LIKE 'platform.%'")
+    && !str_contains($allSeedSql, "WHERE r.code = 'admin' AND p.code <> 'reflections.write'\n"),
+    'Fresh Postgres administrators receive every school permission, never platform or learner-only writes'
 );
 onlineCheck(
     is_file($root . '/database/seeds-pg/008_role_template_permissions.sql'),

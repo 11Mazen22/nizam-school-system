@@ -193,11 +193,11 @@ final class RecoveryTokenService
                 return ['status' => 'expired'];
             }
 
-            if (!password_verify($normalized, (string) $candidate['token_hash'])) {
+            if (!PasswordHasher::verify($normalized, (string) $candidate['token_hash'])) {
                 return ['status' => 'invalid'];
             }
 
-            $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+            $passwordHash = PasswordHasher::hash($password);
 
             $pdo->beginTransaction();
             $locked = self::findByDigest($pdo, $digest, true);
@@ -270,7 +270,7 @@ final class RecoveryTokenService
             'slot' => self::SLOT_ID,
             'user' => (int) $user['id'],
             'digest' => hash('sha256', $normalized),
-            'hash' => password_hash($normalized, PASSWORD_DEFAULT),
+            'hash' => PasswordHasher::hash($normalized),
             'issued' => $issuedSql,
             'expires' => $expiresSql,
         ];

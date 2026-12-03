@@ -40,6 +40,11 @@ final class SetupGateMiddleware implements MiddlewareInterface
         if ($path === '/recover' || str_starts_with($path, '/recover/')) {
             return true;
         }
+        // First-time activation is the other pre-sign-in screen: a provisioned
+        // account must be able to redeem its code on a fresh installation.
+        if ($path === '/activate' || str_starts_with($path, '/activate/')) {
+            return true;
+        }
         if (str_starts_with($path, '/recovery-console/')) {
             return true;
         }

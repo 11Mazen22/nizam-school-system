@@ -351,6 +351,7 @@ function navItems(): array
         ['key' => 'modules', 'href' => '/settings/modules', 'label' => 'nav.modules', 'permission' => 'modules.manage', 'icon' => 'puzzle', 'group' => 'system', 'module' => 'core'],
         ['key' => 'upgrade', 'href' => '/settings/upgrade', 'label' => 'nav.upgrade', 'permission' => 'settings.manage', 'icon' => 'shield-check', 'group' => 'system', 'module' => 'core'],
         ['key' => 'backups', 'href' => '/backups', 'label' => 'nav.backups', 'permission' => 'backups.run', 'icon' => 'shield-check', 'group' => 'system', 'module' => 'core'],
+        ['key' => 'platform', 'href' => '/platform', 'label' => 'nav.platform', 'permission' => 'platform.schools.view', 'icon' => 'grid', 'group' => 'system', 'module' => 'core'],
     ];
 
     $items = [];
@@ -544,4 +545,87 @@ function icon(string $name, string $class = ''): string
     return '<svg class="' . $cls . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         . 'stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
         . $paths[$name] . '</svg>';
+}
+
+/**
+ * A teacher attention status as reader-facing text.
+ *
+ * The status codes are stable API values; the label is always translated, so
+ * "needs_attention" never reaches a teacher's screen as an underscore string.
+ */
+function teacherStatusLabel(string $status): string
+{
+    $key = 'teacher.status_' . $status;
+
+    return __($key) === $key ? $status : __($key);
+}
+
+/** A Bootstrap text/badge tone for an attention status. */
+function teacherStatusTone(string $status): string
+{
+    return match ($status) {
+        'needs_attention' => 'danger',
+        'monitor' => 'warning',
+        'improving' => 'info',
+        'excellent' => 'success',
+        default => 'secondary',
+    };
+}
+
+/**
+ * The evidence sentence behind one attention signal.
+ *
+ * Every number in the sentence came from the database row that produced the
+ * signal; the translation only arranges the words, so a teacher can always
+ * check the claim against the record.
+ *
+ * @param array<string,mixed> $reason
+ */
+function teacherReasonText(array $reason): string
+{
+    $params = (array) ($reason['params'] ?? []);
+
+    return match ((string) ($reason['code'] ?? '')) {
+        'reason_low_recent' => __('teacher.reason_low_recent', [
+            'avg' => $params['avg'] ?? '—',
+            'count' => $params['count'] ?? 0,
+            'floor' => $params['floor'] ?? '—',
+        ]),
+        'reason_below_target' => __('teacher.reason_below_target', [
+            'avg' => $params['avg'] ?? '—',
+            'target' => $params['target'] ?? '—',
+        ]),
+        'reason_declining' => __('teacher.reason_declining', [
+            'change' => $params['change'] ?? '—',
+            'recent' => $params['recent'] ?? '—',
+            'previous' => $params['previous'] ?? '—',
+        ]),
+        'reason_soft_decline' => __('teacher.reason_soft_decline', ['change' => $params['change'] ?? '—']),
+        'reason_subject_low' => __('teacher.reason_subject_low', [
+            'subject' => $params['subject'] ?? '—',
+            'avg' => $params['avg'] ?? '—',
+        ]),
+        'reason_attendance' => __('teacher.reason_attendance', [
+            'rate' => $params['rate'] ?? '—',
+            'absent' => $params['absent'] ?? 0,
+            'floor' => $params['floor'] ?? '—',
+        ]),
+        'reason_attendance_soft' => __('teacher.reason_attendance_soft', ['rate' => $params['rate'] ?? '—']),
+        'reason_missing_work' => __('teacher.reason_missing_work', ['count' => $params['count'] ?? 0]),
+        'reason_missing_work_soft' => __('teacher.reason_missing_work_soft', ['count' => $params['count'] ?? 0]),
+        'reason_improving' => __('teacher.reason_improving', [
+            'change' => $params['change'] ?? '—',
+            'avg' => $params['avg'] ?? '—',
+        ]),
+        'reason_excellent' => __('teacher.reason_excellent', ['avg' => $params['avg'] ?? '—']),
+        default => '',
+    };
+}
+
+/** A practical next step for one suggested action key. */
+function teacherActionText(string $action): string
+{
+    $key = 'teacher.' . $action;
+
+    return __($key) === $key ? '' : __($key);
 }

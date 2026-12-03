@@ -133,6 +133,7 @@ use App\Controllers\PasswordController;
 use App\Controllers\SafetyController;
 use App\Controllers\TripController;
 use App\Controllers\ReflectionController;
+use App\Controllers\PlatformController;
 use App\Controllers\PortalController;
 use App\Controllers\ProjectController;
 use App\Controllers\PromotionController;
@@ -176,6 +177,7 @@ use App\Middleware\ModuleGateMiddleware;
 use App\Controllers\AcademicConfigController;
 use App\Middleware\RoleGuardMiddleware;
 use App\Middleware\SessionMiddleware;
+use App\Middleware\TenantMiddleware;
 use App\Middleware\SetupGateMiddleware;
 use App\Request;
 use App\Response;
@@ -187,6 +189,7 @@ $session = new SessionMiddleware();
 $csrf = new CsrfMiddleware();
 $yearContext = new AcademicYearContextMiddleware();
 $setupGate = new SetupGateMiddleware();
+$tenant = new TenantMiddleware();
 
 $request = new Request();
 
@@ -197,6 +200,13 @@ $request = new Request();
 // closed to everyone except the administrator finishing that confirmation.
 $session->handle($request);
 if (!$setupGate->handle($request)) {
+    exit;
+}
+
+// The tenant is resolved from the signed-in account on every request, never
+// from the URL. It runs before the router so a suspended school cannot reach
+// a single controller, and so every query below runs inside the right school.
+if (!$tenant->handle($request)) {
     exit;
 }
 
@@ -255,6 +265,13 @@ $router->post('/login/mfa', [AuthController::class, 'verifyMfa'], [$session, $cs
 $router->post('/login/mfa/cancel', [AuthController::class, 'cancelMfa'], [$session, $csrf]);
 $router->post('/logout', [AuthController::class, 'logout'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 
+// First-time activation. Public by design: the account holder is not signed
+// in yet. The single-use code is checked and redeemed here; no e-mail is sent.
+$router->get('/activate', [AuthController::class, 'showActivate'], [$session, $csrf]);
+$router->post('/activate', [AuthController::class, 'verifyActivation'], [$session, $csrf]);
+$router->post('/activate/password', [AuthController::class, 'completeActivation'], [$session, $csrf]);
+$router->post('/activate/cancel', [AuthController::class, 'cancelActivation'], [$session, $csrf]);
+
 // ------------------------------------------------------- Account recovery
 // Self-service recovery with a printed Recovery Card. Public by design (the
 // person cannot sign in), but every action is CSRF-checked, rate-limited and
@@ -279,6 +296,18 @@ $router->post('/mfa/disable', [MfaController::class, 'disable'], [$session, $csr
 
 // ---------------------------------------------------------------- Dashboard
 $router->get('/dashboard', [DashboardController::class, 'index'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresAuth()]);
+
+// -------------------------------------------------------- Platform console
+// Platform operators register and operate schools. These routes carry the
+// platform permission, NOT a school permission, and the console never opens a
+// school's student, result or finance record.
+$router->get('/platform', [PlatformController::class, 'index'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('platform.schools.view')]);
+$router->get('/platform/schools/create', [PlatformController::class, 'create'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('platform.manage')]);
+$router->post('/platform/schools', [PlatformController::class, 'store'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('platform.manage')]);
+$router->get('/platform/schools/{id}', [PlatformController::class, 'show'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('platform.schools.view')]);
+$router->post('/platform/schools/{id}/status', [PlatformController::class, 'setStatus'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('platform.manage')]);
+$router->post('/platform/schools/{id}', [PlatformController::class, 'update'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('platform.manage')]);
+$router->post('/platform/schools/{id}/modules/{key}', [PlatformController::class, 'toggleModule'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('platform.manage')]);
 
 // --------------------------------------------------------- Executive Office
 // Every route is permission-gated. Record-level scoping (a staff member sees
@@ -961,6 +990,9 @@ $router->post('/library/reservations/{id}/fulfil', [LibraryController::class, 'f
 // the account would then be refused.
 $router->get('/portal', [PortalController::class, 'hub'], [$session, $csrf, $yearContext]);
 $router->get('/portal/teacher', [PortalController::class, 'teacher'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('portal.teacher')]);
+$router->get('/portal/teacher/student/{id}', [PortalController::class, 'teacherStudent'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('teacher.insights.view')]);
+$router->post('/portal/teacher/student/{id}/observations', [PortalController::class, 'storeObservation'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('teacher.observations.manage')]);
+$router->post('/portal/teacher/observations/{id}/follow-up', [PortalController::class, 'followUpObservation'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('teacher.observations.manage')]);
 $router->get('/portal/family',  [PortalController::class, 'family'],  [$session, $csrf, $yearContext, ModuleGateMiddleware::for('guardian_portal'), RoleGuardMiddleware::requiresPermission('portal.family')]);
 $router->get('/portal/student', [PortalController::class, 'student'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('portal.student')]);
 // A learner hands in their own homework. Ownership (class roster) and the

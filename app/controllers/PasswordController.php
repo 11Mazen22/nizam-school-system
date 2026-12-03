@@ -10,15 +10,17 @@ use App\Request;
 use App\Response;
 use App\Repositories\UserRepository;
 use App\Services\ActivityLogger;
+use App\Services\PasswordHasher;
 use App\Services\PasswordPolicyService;
 
 /**
- * Changing one's own password. Reachable both voluntarily and as the forced
- * first step after an administrator issues a temporary password.
+ * Changing one's own password. Reachable both voluntarily and on the legacy
+ * forced path for an account that still carries must_change_password from an
+ * older installation.
  *
  * The current password is always required, including on the forced path:
- * the temporary password is what the person was given, so requiring it costs
- * nothing and keeps a stolen session from silently taking over the account.
+ * requiring it costs nothing and keeps a stolen session from silently taking
+ * over the account.
  */
 final class PasswordController extends Controller
 {
@@ -51,7 +53,7 @@ final class PasswordController extends Controller
             $this->renderError(__('password.error.current_required'), $forced);
             return;
         }
-        if (!password_verify($current, (string) $user['password_hash'])) {
+        if (!PasswordHasher::verify($current, (string) $user['password_hash'])) {
             ActivityLogger::log('password.change_failed', 'users', (int) $user['id'], 'Current password rejected');
             $this->renderError(__('password.error.current_wrong'), $forced);
             return;
@@ -69,7 +71,7 @@ final class PasswordController extends Controller
             return;
         }
 
-        $epoch = $users->replacePassword((int) $user['id'], password_hash($password, PASSWORD_BCRYPT), false);
+        $epoch = $users->replacePassword((int) $user['id'], PasswordHasher::hash($password), false);
 
         // This session performed the change, so it adopts the new epoch and
         // stays signed in. Every other session is refused on its next request.

@@ -84,5 +84,7 @@ INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r
 CROSS JOIN permissions p
-WHERE r.code = 'admin' AND p.code <> 'reflections.write'
+WHERE r.code = 'admin'
+  AND p.code <> 'reflections.write'
+  AND p.code NOT LIKE 'platform.%'
 ON CONFLICT (role_id, permission_id) DO NOTHING;

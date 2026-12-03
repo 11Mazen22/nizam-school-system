@@ -15,9 +15,16 @@ final class StudentRepository
     /** @return array<int, array<string, mixed>> */
     public function all(string $status = 'active'): array
     {
-        $stmt = Database::connection()->prepare('SELECT * FROM students WHERE status = :status ORDER BY full_name ASC');
-        $stmt->execute(['status' => $status]);
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM students WHERE status = :status AND school_id = :school ORDER BY full_name ASC'
+        );
+        $stmt->execute(['status' => $status, 'school' => $this->schoolId()]);
         return $stmt->fetchAll();
+    }
+
+    private function schoolId(): int
+    {
+        return \App\Services\TenantContext::schoolId() ?? 1;
     }
 
     /** A student portal login is bound by its unique username = student code. */
@@ -43,10 +50,16 @@ final class StudentRepository
     public function findForPortalUser(int $userId): ?array
     {
         $stmt = Database::connection()->prepare(
+            // Legacy accounts created before multi-school carry no school_id;
+            // TenantContext treats a non-operator without one as school 1, so
+            // identity resolution must read the same rule. A platform operator
+            // never resolves to a learner.
             "SELECT s.*
              FROM users u
              JOIN students s ON s.student_code = u.username
              WHERE u.id = :user AND s.status = 'active'
+               AND s.school_id = COALESCE(u.school_id, 1)
+               AND COALESCE(u.is_platform_admin, 0) = 0
              LIMIT 1"
         );
         $stmt->execute(['user' => $userId]);
@@ -75,7 +88,7 @@ final class StudentRepository
                 LEFT JOIN student_enrollments e ON e.student_id = s.id AND e.academic_year_id = :year_id
                 LEFT JOIN classes c ON c.id = e.class_id
                 LEFT JOIN grades g ON g.id = c.grade_id
-                WHERE s.status = :status';
+                WHERE s.status = :status AND s.school_id = :school';
 
         if ($term !== '') {
             // LOWER() on both sides: MySQL's collation folds case inside LIKE,
@@ -98,6 +111,7 @@ final class StudentRepository
         $stmt = $pdo->prepare($sql);
         $stmt->bindValue(':year_id', $academicYearId, \PDO::PARAM_INT);
         $stmt->bindValue(':status', $status);
+        $stmt->bindValue(':school', $this->schoolId(), \PDO::PARAM_INT);
         if ($term !== '') {
             $like = '%' . $term . '%';
             $stmt->bindValue(':term1', $like);
@@ -131,7 +145,7 @@ final class StudentRepository
                 FROM students s 
                 LEFT JOIN student_enrollments e ON e.student_id = s.id AND e.academic_year_id = :year_id
                 LEFT JOIN classes c ON c.id = e.class_id
-                WHERE s.status = :status';
+                WHERE s.status = :status AND s.school_id = :school';
                 
         if ($term !== '') {
             // Same LOWER() folding as paginate(): the search must match the
@@ -152,6 +166,7 @@ final class StudentRepository
         $stmt = $pdo->prepare($sql);
         $stmt->bindValue(':year_id', $academicYearId, \PDO::PARAM_INT);
         $stmt->bindValue(':status', $status);
+        $stmt->bindValue(':school', $this->schoolId(), \PDO::PARAM_INT);
         if ($term !== '') {
             $like = '%' . $term . '%';
             $stmt->bindValue(':term1', $like);
@@ -321,19 +336,24 @@ final class StudentRepository
     public function search(string $term, string $status = 'active'): array
     {
         $stmt = Database::connection()->prepare(
-            'SELECT * FROM students WHERE status = :status
+            'SELECT * FROM students WHERE status = :status AND school_id = :school
              AND (LOWER(full_name) LIKE LOWER(:term1) OR LOWER(student_code) LIKE LOWER(:term2))
              ORDER BY full_name ASC'
         );
         $like = '%' . $term . '%';
-        $stmt->execute(['status' => $status, 'term1' => $like, 'term2' => $like]);
+        $stmt->execute([
+            'status' => $status, 'school' => $this->schoolId(),
+            'term1' => $like, 'term2' => $like,
+        ]);
         return $stmt->fetchAll();
     }
 
     public function find(int $id): ?array
     {
-        $stmt = Database::connection()->prepare('SELECT * FROM students WHERE id = :id');
-        $stmt->execute(['id' => $id]);
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM students WHERE id = :id AND school_id = :school'
+        );
+        $stmt->execute(['id' => $id, 'school' => $this->schoolId()]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -359,12 +379,13 @@ final class StudentRepository
         $id = Database::insert(
             $pdo,
             'INSERT INTO students
-                (student_code, full_name, gender, gender_source, date_of_birth, religion, religion_source,
+                (school_id, student_code, full_name, gender, gender_source, date_of_birth, religion, religion_source,
                  phone, guardian_phone, address, notes, status)
              VALUES
-                (\'\', :name, :gender, :gender_source, :dob, :religion, :religion_source,
+                (:school, \'\', :name, :gender, :gender_source, :dob, :religion, :religion_source,
                  :phone, :guardian, :address, :notes, \'active\')',
             [
+                'school' => $this->schoolId(),
                 'name' => $fullName, 'gender' => $gender, 'dob' => $dateOfBirth, 'religion' => $religion,
                 'gender_source' => $gender !== null ? 'manual' : null,
                 'religion_source' => $religion !== null ? 'manual' : null,

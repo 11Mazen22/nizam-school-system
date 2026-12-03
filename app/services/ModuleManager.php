@@ -6,16 +6,25 @@ namespace App\Services;
 
 use App\Repositories\ModuleRepository;
 
+/**
+ * Module activation, now per school.
+ *
+ * The catalog (`installed_modules`) says which modules exist and what each one
+ * needs. `school_modules` says which of them THIS school may use. A school that
+ * has never made a choice inherits the catalog default; a school that disables
+ * a module loses the route (ModuleGateMiddleware consults this class, not the
+ * navigation), the API and the portal entry in the same decision.
+ *
+ * The dependency rules are evaluated inside the same school, so enabling
+ * "attendance" for school B cannot be satisfied by school A's "academics" row.
+ */
 final class ModuleManager
 {
-    private static ?array $enabledCache = null;
+    /** @var array<string,array<string,bool>> */
+    private static array $enabledCache = [];
     private ModuleRepository $repository;
 
     /**
-     * Module dependency graph (single source of truth). A module cannot be
-     * enabled while a prerequisite is disabled, and a module that other ACTIVE
-     * modules depend on cannot be disabled out from under them.
-     *
      * @var array<string,list<string>>
      */
     public const DEPENDENCIES = [
@@ -33,33 +42,58 @@ final class ModuleManager
         'hr'             => ['people'],
         'transport'      => ['people'],
         'library'        => ['people'],
+        'analytics'      => ['core', 'people', 'academics'],
     ];
 
-    public function __construct(?ModuleRepository $repository = null)
+    /**
+     * A platform operator manages another school's modules. The override is
+     * explicit and only ever set by the platform console; ordinary requests
+     * always resolve the school from the signed-in account.
+     */
+    private ?int $schoolOverride;
+
+    public function __construct(?ModuleRepository $repository = null, ?int $schoolOverride = null)
     {
         $this->repository = $repository ?? new ModuleRepository();
+        $this->schoolOverride = $schoolOverride !== null && $schoolOverride > 0 ? $schoolOverride : null;
+    }
+
+    public static function forSchool(int $schoolId): self
+    {
+        return new self(null, $schoolId);
+    }
+
+    private function activeSchoolId(): ?int
+    {
+        return $this->schoolOverride ?? TenantContext::schoolId();
     }
 
     public static function resetCache(): void
     {
-        self::$enabledCache = null;
+        self::$enabledCache = [];
     }
 
     public function isEnabled(string $moduleKey): bool
     {
-        if (self::$enabledCache === null) {
-            self::$enabledCache = [];
-            foreach ($this->repository->all() as $m) {
-                self::$enabledCache[$m['module_key']] = dbBool($m['is_enabled']);
-            }
+        $schoolId = $this->activeSchoolId();
+        $cacheKey = $schoolId === null ? 'platform' : (string) $schoolId;
+
+        if (!isset(self::$enabledCache[$cacheKey])) {
+            self::$enabledCache[$cacheKey] = $schoolId === null
+                ? $this->globalMap()
+                : $this->repository->enabledMapForSchool($schoolId);
         }
 
-        return self::$enabledCache[$moduleKey] ?? true;
+        // Unknown keys stay enabled: the catalog is the source of truth and a
+        // module that predates the registry must not disappear on upgrade.
+        return self::$enabledCache[$cacheKey][$moduleKey] ?? true;
     }
 
     public function all(): array
     {
-        return $this->repository->all();
+        $schoolId = $this->activeSchoolId();
+
+        return $schoolId === null ? $this->repository->all() : $this->repository->allForSchool($schoolId);
     }
 
     /**
@@ -97,13 +131,26 @@ final class ModuleManager
             }
         }
 
-        $this->repository->setEnabled($moduleKey, $enabled);
+        $schoolId = $this->activeSchoolId();
+        $actorId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+        if ($schoolId === null) {
+            $this->repository->setEnabled($moduleKey, $enabled);
+        } else {
+            $this->repository->setEnabledForSchool($schoolId, $moduleKey, $enabled, $actorId);
+        }
         self::resetCache();
 
         ActivityLogger::log(
             'module.toggle', 'modules', (int) $module['id'],
-            ($enabled ? 'Enabled' : 'Disabled') . ' module ' . $moduleKey,
-            ['module' => $moduleKey, 'old' => !$enabled, 'new' => $enabled, 'time' => date('Y-m-d H:i:s')]
+            ($enabled ? 'Enabled' : 'Disabled') . ' module ' . $moduleKey
+                . ($schoolId === null ? '' : ' for school ' . $schoolId),
+            [
+                'module' => $moduleKey,
+                'school_id' => $schoolId,
+                'old' => !$enabled,
+                'new' => $enabled,
+                'time' => date('Y-m-d H:i:s'),
+            ]
         );
 
         return ['success' => true];
@@ -113,6 +160,7 @@ final class ModuleManager
     {
         $target = $enabled ?? !$this->isEnabled($moduleKey);
         $res = $this->setEnabled($moduleKey, $target);
+
         return $res['success'];
     }
 
@@ -125,6 +173,7 @@ final class ModuleManager
                 $dependents[] = $child;
             }
         }
+
         return $dependents;
     }
 
@@ -132,5 +181,16 @@ final class ModuleManager
     public function dependenciesFor(string $moduleKey): array
     {
         return self::DEPENDENCIES[$moduleKey] ?? [];
+    }
+
+    /** @return array<string,bool> */
+    private function globalMap(): array
+    {
+        $map = [];
+        foreach ($this->repository->all() as $module) {
+            $map[(string) $module['module_key']] = dbBool($module['is_enabled']);
+        }
+
+        return $map;
     }
 }

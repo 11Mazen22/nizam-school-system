@@ -117,7 +117,10 @@
         "112_executive_delegation_fk.sql",
         "113_learner_only_reflection_write.sql",
         "114_staff_role_grants.sql",
-        "115_retire_invented_c12.sql"
+        "115_retire_invented_c12.sql",
+        "116_multi_school_platform.sql",
+        "117_account_activation.sql",
+        "118_school_module_boolean_flag.sql"
     ],
     "seeds": [
         "001_roles.sql",
@@ -131,6 +134,7 @@
     ],
     "required_tables": [
         "academic_calculation_snapshots",
+        "account_activation_tokens",
         "admissions_documents",
         "admissions_history",
         "approval_decisions",
@@ -201,6 +205,17 @@
         "student_exits"
     ],
     "required_columns": {
+        "account_activation_tokens": [
+            "purpose",
+            "code_digest",
+            "active_slot",
+            "attempts",
+            "expires_at",
+            "used_at"
+        ],
+        "users": [
+            "activated_at"
+        ],
         "fee_structures": [
             "class_id",
             "student_id"
@@ -255,6 +270,7 @@
     },
     "required_rls_tables": [
         "academic_calculation_snapshots",
+        "account_activation_tokens",
         "admissions_documents",
         "admissions_history",
         "assessment_scores",

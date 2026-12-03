@@ -25,6 +25,9 @@ if (PHP_SAPI !== 'cli') {
  */
 
 $root = dirname(__DIR__, 2);
+// This suite owns a disposable database and exercises the platform console,
+// so it enables the shared-platform gate explicitly.
+putenv('NIZAM_MULTI_SCHOOL=1');
 require $root . '/app/bootstrap.php';
 restore_exception_handler();
 
@@ -292,7 +295,7 @@ try {
 
     $hash = password_hash('HttpSuite!2026', PASSWORD_BCRYPT);
     $insertUser = $pdo->prepare(
-        'INSERT INTO users (username, password_hash, full_name, role_id, is_active) VALUES (:u, :h, :n, :r, 1)'
+        'INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active) VALUES (1, :u, :h, :n, :r, 1)'
     );
     $insertUser->execute(['u' => 'http_admin', 'h' => $hash, 'n' => 'HTTP Admin', 'r' => $adminRoleId]);
 
@@ -521,6 +524,10 @@ try {
         && $adminPermissionCount < (int) $pdo->query('SELECT COUNT(*) FROM permissions')->fetchColumn(),
         'The administrator profile is a real subset of the catalogue'
     );
+    same(0, (int) $pdo->query(
+        "SELECT COUNT(*) FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+          WHERE rp.role_id = {$adminRoleId} AND p.code LIKE 'platform.%'"
+    )->fetchColumn(), 'A fresh administrator holds no platform permission');
 
     $newRole = $admin->post('/settings/roles', [
         'code' => 'http_role', 'name_en' => 'HTTP Role', 'name_ar' => 'دور اختبار',
@@ -1298,8 +1305,8 @@ try {
     ok($approverRoleId > 0, 'The principal role exists for the second approver');
     $approverUsername = 'http-fin-approver-' . strtolower(bin2hex(random_bytes(3)));
     $pdo->prepare(
-        'INSERT INTO users (username, password_hash, full_name, role_id, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 1, NOW(), NOW())'
+        'INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active, created_at, updated_at)
+         VALUES (1, ?, ?, ?, ?, 1, NOW(), NOW())'
     )->execute([$approverUsername, password_hash($password, PASSWORD_DEFAULT), 'HTTP Finance Approver', $approverRoleId]);
     $httpApproverId = (int) $pdo->lastInsertId();
 
@@ -1704,14 +1711,109 @@ try {
     same(302, $admin->post('/hr/departments', ['code' => 'HTTPD', 'name_en' => 'HTTP Dept', 'name_ar' => 'قسم اختبار', '_csrf_token' => $formToken])['status'], 'POST /hr/departments redirects');
     same($departmentsBefore + 1, $count('staff_departments'), 'POST /hr/departments persisted one department');
 
-    // Users (create + duplicate rejection)
+    // Users: provisioned only from an authoritative person record, with a
+    // one-time activation code instead of an administrator-chosen password.
     $before = $count('users');
-    same(302, $admin->post('/users', ['username' => 'http_created', 'password' => 'Str0ng!Pass2026', 'full_name' => 'HTTP Created User', 'role_code' => 'staff', 'email' => 'http.created@example.com', '_csrf_token' => $formToken])['status'], 'POST /users redirects');
-    same($before + 1, $count('users'), 'POST /users persisted one user');
-    same(302, $admin->post('/users', ['username' => 'http_created', 'password' => 'Str0ng!Pass2026', 'full_name' => 'Duplicate User', 'role_code' => 'staff', '_csrf_token' => $formToken])['status'], 'Duplicate username is rejected');
+    $provision = $admin->post('/users', [
+        'person' => 'teacher:' . $teacherId,
+        'role_code' => 'teacher',
+        'username' => 'http_created',
+        'email' => 'http.created@example.com',
+        '_csrf_token' => $formToken,
+    ]);
+    same(200, $provision['status'], 'Provisioning a person renders the one-time code');
+    ok(strpos($provision['body'], 'NZA-') !== false, 'The activation code is shown exactly once');
+    same($before + 1, $count('users'), 'POST /users persisted one pending account');
+    same('1', $scalar("SELECT activated_at IS NULL FROM users WHERE username = 'http_created'"), 'A provisioned account starts pending');
+    same(1, (int) $scalar("SELECT COUNT(*) FROM person_account_links WHERE person_type = 'teacher' AND person_id = {$teacherId} AND unlinked_at IS NULL"), 'Provisioning creates the explicit identity link');
+
+    same(302, $admin->post('/users', [
+        'person' => 'teacher:' . $teacherId,
+        'role_code' => 'teacher',
+        'username' => 'http_second',
+        '_csrf_token' => $formToken,
+    ])['status'], 'The same person cannot be provisioned twice');
+    same($before + 1, $count('users'), 'Duplicate person created no row');
+
+    same(302, $admin->post('/users', [
+        'person' => 'student:' . $studentId,
+        'role_code' => 'student',
+        'username' => 'http_created',
+        '_csrf_token' => $formToken,
+    ])['status'], 'A duplicate username is rejected');
     same($before + 1, $count('users'), 'Duplicate username created no row');
-    same(302, $admin->post('/users', ['username' => 'ab', 'password' => 'Str0ng!Pass2026', 'full_name' => 'Bad Username', 'role_code' => 'staff', '_csrf_token' => $formToken])['status'], 'Invalid username is rejected');
-    same($before + 1, $count('users'), 'Invalid username created no row');
+
+    same(302, $admin->post('/users', [
+        'person' => 'teacher:999999',
+        'role_code' => 'teacher',
+        'username' => 'http_missing',
+        '_csrf_token' => $formToken,
+    ])['status'], 'A missing person record is rejected');
+    same($before + 1, $count('users'), 'Missing person created no row');
+
+    same(302, $admin->post('/users', [
+        'person' => 'student:' . $studentId,
+        'role_code' => 'teacher',
+        'username' => 'http_wrong_role',
+        '_csrf_token' => $formToken,
+    ])['status'], 'A role that does not match the person is rejected');
+    same($before + 1, $count('users'), 'Role/person mismatch created no row');
+
+    same(302, $admin->post('/users', [
+        'person' => '',
+        'role_code' => 'staff',
+        'username' => 'http_no_person',
+        '_csrf_token' => $formToken,
+    ])['status'], 'An account without a person record is rejected');
+    same($before + 1, $count('users'), 'No person record created no row');
+
+    ok(!str_contains($admin->get('/users')['body'], 'name="password"'), 'The account form has no password field an administrator could fill');
+
+    // End-to-end activation: the one-time code shown once to the administrator
+    // is redeemed by the account holder, who chooses the password. No e-mail is
+    // involved, so this is also the offline hand-over path.
+    preg_match('/(NZA(?:-[0-9A-HJKMNP-TV-Z]{4}){5})/', $provision['body'], $codeMatch);
+    $activationCode = $codeMatch[1] ?? '';
+    ok($activationCode !== '', 'The provisioning page shows the full one-time code once');
+
+    $activate = new Browser($base, 'activate');
+    $activatePage = $activate->get('/activate');
+    same(200, $activatePage['status'], 'GET /activate renders for an anonymous visitor');
+    $activateToken = $activate->csrf($activatePage['body']);
+    ok($activateToken !== null, 'The activation form carries a CSRF token');
+
+    $codeStep = $activate->post('/activate', ['code' => $activationCode, '_csrf_token' => (string) $activateToken]);
+    same(200, $codeStep['status'], 'A valid activation code advances to the password step');
+    ok(str_contains($codeStep['body'], 'http_created'), 'The password step names the account being activated');
+    ok(!str_contains($codeStep['body'], 'activation_pending_code'), 'The raw code is never echoed back into the page');
+
+    $chosen = 'Quiet-Harbor-7788!';
+    $completed = $activate->post('/activate/password', [
+        'password' => $chosen,
+        'password_confirm' => $chosen,
+        '_csrf_token' => (string) $activate->csrf($codeStep['body']),
+    ]);
+    same(200, $completed['status'], 'Choosing a password completes activation');
+    ok(!str_contains($completed['body'], 'alert-danger'), 'No error is shown after a valid activation');
+    same('0', $scalar("SELECT activated_at IS NULL FROM users WHERE username = 'http_created'"), 'The account is activated in the database');
+    ok(password_verify($chosen, $scalar("SELECT password_hash FROM users WHERE username = 'http_created'")), 'The stored hash matches the password the person chose');
+    same('0', $scalar("SELECT must_change_password FROM users WHERE username = 'http_created'"), 'The account is not forced to change the password it just chose');
+
+    $replay = new Browser($base, 'activate-replay');
+    $replayPage = $replay->get('/activate');
+    $replayStep = $replay->post('/activate', ['code' => $activationCode, '_csrf_token' => (string) $replay->csrf($replayPage['body'])]);
+    same(200, $replayStep['status'], 'A used code returns to the code step');
+    ok(str_contains($replayStep['body'], 'name="code"') && !str_contains($replayStep['body'], 'name="password_confirm"'), 'A spent code cannot reach the password step again');
+
+    $activatedLogin = new Browser($base, 'activated-login');
+    $activatedForm = $activatedLogin->get('/login');
+    $activatedSignIn = $activatedLogin->post('/login', [
+        'username' => 'http_created',
+        'password' => $chosen,
+        '_csrf_token' => (string) $activatedLogin->csrf($activatedForm['body']),
+    ]);
+    same(302, $activatedSignIn['status'], 'The person can sign in with the password they chose');
+    same(200, $activatedLogin->get('/dashboard')['status'], 'The activated account reaches the dashboard');
 
     // Render the conditional unread-notification action. This path previously
     // referenced CsrfMiddleware before importing it and only crashed when an
@@ -2079,16 +2181,17 @@ try {
     $libraryKey = $scalar("SELECT module_key FROM installed_modules WHERE module_key = 'library' LIMIT 1");
     if ($libraryKey !== '') {
         same(302, $admin->post('/settings/modules/' . $libraryKey . '/toggle', ['enable' => '0', '_csrf_token' => $formToken])['status'], 'Module toggle redirects');
-        same('0', $scalar("SELECT is_enabled FROM installed_modules WHERE module_key = 'library'"), 'Module toggle disabled the module');
+        same('0', $scalar("SELECT is_enabled FROM school_modules WHERE school_id = 1 AND module_key = 'library'"), 'Module toggle disabled the module for this school');
+        same('1', $scalar("SELECT is_enabled FROM installed_modules WHERE module_key = 'library'"), 'The platform catalog default is not rewritten by a school toggle');
         $admin->post('/settings/modules/' . $libraryKey . '/toggle', ['enable' => '1', '_csrf_token' => $formToken]);
-        same('1', $scalar("SELECT is_enabled FROM installed_modules WHERE module_key = 'library'"), 'Module toggle re-enabled the module');
+        same('1', $scalar("SELECT is_enabled FROM school_modules WHERE school_id = 1 AND module_key = 'library'"), 'Module toggle re-enabled the module');
     } else {
         skipped('Module toggle (no library row in installed_modules)');
     }
     $coreKey = $scalar('SELECT module_key FROM installed_modules WHERE is_core = 1 LIMIT 1');
     if ($coreKey !== '') {
         $admin->post('/settings/modules/' . $coreKey . '/toggle', ['enable' => '0', '_csrf_token' => $formToken]);
-        same('1', $scalar("SELECT is_enabled FROM installed_modules WHERE module_key = '{$coreKey}'"), 'A core module cannot be disabled');
+        same('1', $scalar("SELECT is_enabled FROM school_modules WHERE school_id = 1 AND module_key = '{$coreKey}'"), 'A core module cannot be disabled');
     } else {
         skipped('Core-module refusal (no core module row)');
     }
@@ -2354,11 +2457,15 @@ try {
     $hasModules = (bool) $pdo->query("SHOW TABLES LIKE 'installed_modules'")->fetchColumn();
     $libraryModule = $hasModules ? $pdo->query("SELECT id, is_core FROM installed_modules WHERE module_key = 'library' LIMIT 1")->fetch() : false;
     if ($libraryModule !== false && (int) $libraryModule['is_core'] === 0) {
-        $pdo->exec("UPDATE installed_modules SET is_enabled = 0 WHERE module_key = 'library'");
+        // Module activation is per school: the school's row is what the gate
+        // reads, while installed_modules remains the platform catalog default.
+        $pdo->exec("INSERT INTO school_modules (school_id, module_key, is_enabled, updated_at)
+                    VALUES (1, 'library', 0, NOW())
+                    ON DUPLICATE KEY UPDATE is_enabled = 0");
         $gated = $admin->get('/library');
         same(302, $gated['status'], 'Disabled module does not render');
         ok(str_contains((string) $gated['location'], '/dashboard'), 'Disabled module redirects to the dashboard');
-        $pdo->exec("UPDATE installed_modules SET is_enabled = 1 WHERE module_key = 'library'");
+        $pdo->exec("UPDATE school_modules SET is_enabled = 1 WHERE school_id = 1 AND module_key = 'library'");
         same(200, $admin->get('/library')['status'], 'Re-enabled module renders again');
     } else {
         skipped('Module gate (no non-core library row in installed_modules)');
@@ -2497,8 +2604,8 @@ try {
     $teacherUsername = 'http-teacher-' . strtolower(bin2hex(random_bytes(3)));
     $healthUsername = 'http-health-' . strtolower(bin2hex(random_bytes(3)));
     $insertBoundaryUser = $pdo->prepare(
-        'INSERT INTO users (username, password_hash, full_name, role_id, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 1, NOW(), NOW())'
+        'INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active, created_at, updated_at)
+         VALUES (1, ?, ?, ?, ?, 1, NOW(), NOW())'
     );
     $insertBoundaryUser->execute([$teacherUsername, password_hash($password, PASSWORD_DEFAULT), 'HTTP Teacher', $teacherRoleId]);
     $insertBoundaryUser->execute([$healthUsername, password_hash($password, PASSWORD_DEFAULT), 'HTTP Health Officer', $healthRoleId]);
@@ -4340,7 +4447,7 @@ same(419, $anon->post('/help/feedback', [])['status'], 'An anonymous feedback su
     http_out();
     http_out('Offboarding');
     $leaverRole = (int) $scalar("SELECT id FROM roles WHERE code = 'staff' LIMIT 1");
-    $pdo->prepare("INSERT INTO users (username, password_hash, full_name, role_id, is_active) VALUES ('http_leaver', ?, 'HTTP Leaver', ?, 1)")
+    $pdo->prepare("INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active) VALUES (1, 'http_leaver', ?, 'HTTP Leaver', ?, 1)")
         ->execute([password_hash('HttpSuite!2026', PASSWORD_BCRYPT), $leaverRole]);
     $leaverId = (int) $scalar("SELECT id FROM users WHERE username = 'http_leaver' LIMIT 1");
     ok($leaverId > 0, 'A leaver account exists for the offboarding run');

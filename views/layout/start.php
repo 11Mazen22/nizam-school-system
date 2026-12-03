@@ -10,11 +10,13 @@ use App\Middleware\AcademicYearContext;
 use App\Middleware\CsrfMiddleware;
 use App\Repositories\SchoolRepository;
 
-$school = (new SchoolRepository())->full();
-$schoolName = $school === null
+// Named for the layout, not "$school": this file runs inside the view's own
+// scope, and a platform screen already passes its selected school as $school.
+$layoutSchool = (new SchoolRepository())->full();
+$schoolName = $layoutSchool === null
     ? __('app.name')
-    : (currentLocale() === 'ar' ? $school['name_ar'] : $school['name']);
-$logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png';
+    : (currentLocale() === 'ar' ? $layoutSchool['name_ar'] : $layoutSchool['name']);
+$logoUrl = !empty($layoutSchool['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png';
 
 $allAcademicYears = hasPermission('academic_years.manage')
     ? (new \App\Repositories\AcademicYearRepository())->all()

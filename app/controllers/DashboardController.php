@@ -20,6 +20,14 @@ final class DashboardController extends Controller
 {
     public function index(Request $request): void
     {
+        // A platform operator is not a member of any school, so the school
+        // dashboard has no tenant to show. Send them to the console they own.
+        if (\App\Services\TenantContext::isPlatformAdmin()) {
+            \App\Response::redirect('/platform');
+
+            return;
+        }
+
         $stats = (new DashboardStatsService())->build();
         $insights = (new IntelligenceService())->getAtRiskStudents();
         $this->view('dashboard', ['stats' => $stats, 'insights' => $insights]);

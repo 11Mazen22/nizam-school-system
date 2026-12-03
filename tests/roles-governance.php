@@ -59,11 +59,12 @@ try {
 
     $allPermissionIds = $roles->allPermissionIds();
     check($allPermissionIds !== [], 'Permission catalogue is non-empty (' . count($allPermissionIds) . ' permissions)');
-    // 133 through migrations 104/105 (privacy and sources). The catalogue grows
-    // with each module that ships its own permissions; the exact number is the
+    // 137 through applications 104/105 (privacy and sources) and 116 (the
+    // platform operator and multi-school console). The catalogue grows with
+    // each module that ships its own permissions; the exact number is the
     // regression guard against a migration silently deleting or duplicating a
     // code.
-    check(count($allPermissionIds) === 133, 'Permission catalogue has the expected 133 codes');
+    check(count($allPermissionIds) === 137, 'Permission catalogue has the expected 137 codes');
 
     // --- Invalid input is refused before anything is written -----------------
     expectCode(fn () => $service->create('Bad Code', 'Bad', 'سيئ'), RoleService::ERR_CODE, 'Uppercase/spaced code is refused');
@@ -158,14 +159,16 @@ try {
     check($admin !== null, 'Administrator role exists');
     $adminId = (int) $admin['id'];
     $adminBefore = $roles->permissionIds($adminId);
-    // One permission is deliberately learner-only: reflections.write is
-    // meaningful only to the signed-in learner's own page, and the service
-    // resolves the student from the session rather than a posted id. Every
-    // other code -- including reflections.view -- belongs to the administrator.
-    $learnerOnly = ['reflections.write'];
+    // Two kinds of code are deliberately outside the school administrator:
+    // reflections.write is meaningful only to the signed-in learner, and the
+    // platform.* codes belong to the platform operator who registers schools.
+    // Every other code -- including reflections.view and the portals -- belongs
+    // to the administrator.
+    $operatorOnly = ['reflections.write'];
     $administrableCodes = array_values(array_filter(
         $roles->permissions(),
-        static fn (array $permission): bool => !in_array((string) $permission['code'], $learnerOnly, true)
+        static fn (array $permission): bool => !in_array((string) $permission['code'], $operatorOnly, true)
+            && !str_starts_with((string) $permission['code'], 'platform.')
     ));
     $administrableIds = array_map(static fn (array $permission): int => (int) $permission['id'], $administrableCodes);
     sort($administrableIds);
@@ -178,7 +181,7 @@ try {
     $adminAfter = $roles->permissionIds($adminId);
     check(count($adminAfter) === count($administrableIds), 'Administrator keeps every non-learner permission after a narrowed submission');
     check($adminAfter === $administrableIds, 'Administrator permission set is byte-for-byte the non-learner catalogue');
-    check(!in_array($learnerOnly[0], $codesOf($adminAfter), true), 'A role edit never hands reflections.write back to the administrator');
+    check(!in_array($operatorOnly[0], $codesOf($adminAfter), true), 'A role edit never hands reflections.write back to the administrator');
 
     // An admin rename is still allowed; only its authority is locked.
     $service->update($adminId, 'System Administrator', 'مسؤول النظام', []);
@@ -190,10 +193,10 @@ try {
     foreach ($roles->permissions() as $permission) {
         $modules[(string) $permission['module']] = true;
     }
-    // 30 through migration 071; 074-105 added communication, safety,
-    // academics, trips, records, data, help, facilities, committees, privacy
-    // and sources groups.
-    check(count($modules) === 40, 'Permission catalogue spans 40 module groups (' . count($modules) . ')');
+    // 30 through migration 071; 074-116 added communication, safety,
+    // academics, trips, records, data, help, facilities, committees, privacy,
+    // sources and platform groups.
+    check(count($modules) === 41, 'Permission catalogue spans 41 module groups (' . count($modules) . ')');
     $untranslated = [];
     foreach (array_keys($modules) as $module) {
         $label = permissionGroupLabel($module);

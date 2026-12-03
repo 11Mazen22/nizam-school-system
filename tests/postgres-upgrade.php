@@ -297,8 +297,33 @@ try {
     );
     check(count($baseline['applied']) === 46, 'The upgrade database records 46 applied migrations', (string) count($baseline['applied']));
 
-    $baselineSeeds = $seedService->run($upgrade, $seeds);
-    check($baselineSeeds['failure'] === null, 'The reference seeds apply at the 046 stage');
+    $baselineSeedsDir = $partialDir . '-seeds';
+    mkdir($baselineSeedsDir, 0777, true);
+    $baselineSeedFiles = 0;
+    $baselineSeedsSkipped = [];
+    foreach (glob($seeds . '/*.sql') ?: [] as $file) {
+        $name = basename($file);
+        // 004_settings and 005_subjects write the per-school columns that
+        // migration 116 introduces. An 046-era database predates them and
+        // already holds its own settings/subjects, so only the stage-compatible
+        // reference files can be replayed here.
+        if (in_array($name, ['004_settings.sql', '005_subjects.sql'], true)) {
+            $baselineSeedsSkipped[] = $name;
+            continue;
+        }
+        copy($file, $baselineSeedsDir . '/' . $name);
+        $baselineSeedFiles++;
+    }
+
+    $baselineSeeds = $seedService->run($upgrade, $baselineSeedsDir);
+    check(
+        $baselineSeeds['failure'] === null,
+        'The 046-era reference seeds apply at the 046 stage'
+        . " ({$baselineSeedFiles} files; deferred: " . implode(', ', $baselineSeedsSkipped) . ')'
+        . ($baselineSeeds['failure'] === null
+            ? ''
+            : ' (' . $baselineSeeds['failure']['seed'] . ': ' . $baselineSeeds['failure']['error'] . ')')
+    );
 
     // A realistic 046-era school: a year, grade, two classes, a subject,
     // three students, two teachers, a guardian, a timetable, an admissions
@@ -717,6 +742,7 @@ try {
         }
     }
     removeTree($partialDir);
+    removeTree($baselineSeedsDir);
 }
 
 echo str_repeat('-', 60), "\n";

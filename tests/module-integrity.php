@@ -16,22 +16,22 @@ if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
 }
 
 $definitions = [
-    'students' => 'id INT AUTO_INCREMENT PRIMARY KEY, student_code VARCHAR(30), full_name VARCHAR(150), gender VARCHAR(1) NULL, date_of_birth DATE NULL, religion VARCHAR(20) NULL, phone VARCHAR(30) NULL, guardian_phone VARCHAR(30) NULL, address VARCHAR(255) NULL, status VARCHAR(20) NULL, created_at DATETIME NULL, updated_at DATETIME NULL',
-    'academic_years' => 'id INT PRIMARY KEY, label VARCHAR(20), start_date DATE, end_date DATE, is_active TINYINT, is_closed TINYINT',
-    'grades' => 'id INT PRIMARY KEY, name_en VARCHAR(60), name_ar VARCHAR(60), sort_order INT',
-    'classes' => 'id INT PRIMARY KEY, name VARCHAR(50), grade_id INT, academic_year_id INT',
+    'students' => 'id INT AUTO_INCREMENT PRIMARY KEY, student_code VARCHAR(30), full_name VARCHAR(150), gender VARCHAR(1) NULL, date_of_birth DATE NULL, religion VARCHAR(20) NULL, phone VARCHAR(30) NULL, guardian_phone VARCHAR(30) NULL, address VARCHAR(255) NULL, status VARCHAR(20) NULL, school_id INT NOT NULL DEFAULT 1, created_at DATETIME NULL, updated_at DATETIME NULL',
+    'academic_years' => 'id INT PRIMARY KEY, label VARCHAR(20), start_date DATE, end_date DATE, is_active TINYINT, is_closed TINYINT, school_id INT NOT NULL DEFAULT 1',
+    'grades' => 'id INT PRIMARY KEY, name_en VARCHAR(60), name_ar VARCHAR(60), sort_order INT, school_id INT NOT NULL DEFAULT 1',
+    'classes' => 'id INT PRIMARY KEY, name VARCHAR(50), grade_id INT, academic_year_id INT, school_id INT NOT NULL DEFAULT 1',
     'student_enrollments' => 'id INT AUTO_INCREMENT PRIMARY KEY, student_id INT, academic_year_id INT, grade_id INT, class_id INT NULL, enrollment_date DATE, status VARCHAR(20), created_at DATETIME NULL',
-    'guardians' => 'id INT AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(150), phone VARCHAR(30), email VARCHAR(100) NULL, national_id VARCHAR(30) NULL, relationship_type VARCHAR(30), occupation VARCHAR(100) NULL, address VARCHAR(255) NULL, notes TEXT NULL, user_id INT NULL, created_at DATETIME NULL, updated_at DATETIME NULL',
+    'guardians' => 'id INT AUTO_INCREMENT PRIMARY KEY, full_name VARCHAR(150), phone VARCHAR(30), email VARCHAR(100) NULL, national_id VARCHAR(30) NULL, relationship_type VARCHAR(30), occupation VARCHAR(100) NULL, address VARCHAR(255) NULL, notes TEXT NULL, user_id INT NULL, school_id INT NOT NULL DEFAULT 1, created_at DATETIME NULL, updated_at DATETIME NULL',
     'student_guardians' => 'id INT AUTO_INCREMENT PRIMARY KEY, student_id INT, guardian_id INT, relationship VARCHAR(30), is_primary TINYINT, is_emergency TINYINT, can_pickup TINYINT, receives_reports TINYINT, created_at DATETIME NULL, UNIQUE(student_id, guardian_id)',
     'admissions_applications' => 'id INT AUTO_INCREMENT PRIMARY KEY, application_number VARCHAR(30), applicant_name VARCHAR(150), gender VARCHAR(1), date_of_birth DATE, grade_id INT, academic_year_id INT, guardian_name VARCHAR(150), guardian_phone VARCHAR(30), guardian_email VARCHAR(100) NULL, guardian_relationship VARCHAR(30), status VARCHAR(20), assessment_date DATE NULL, assessment_score DECIMAL(5,2) NULL, assessment_notes TEXT NULL, decision_date DATE NULL, decision_notes TEXT NULL, enrolled_student_id INT NULL, created_at DATETIME NULL, updated_at DATETIME NULL',
     'student_invoices' => 'id INT AUTO_INCREMENT PRIMARY KEY, invoice_number VARCHAR(30), student_id INT, academic_year_id INT, fee_structure_id INT NULL, title VARCHAR(150), total_amount DECIMAL(10,2), discount_amount DECIMAL(10,2), paid_amount DECIMAL(10,2), status VARCHAR(20), due_date DATE, notes TEXT NULL, created_at DATETIME NULL, updated_at DATETIME NULL',
     'invoice_payments' => 'id INT AUTO_INCREMENT PRIMARY KEY, invoice_id INT, receipt_number VARCHAR(30), amount DECIMAL(10,2), payment_date DATE, payment_method VARCHAR(20), reference_number VARCHAR(60) NULL, notes VARCHAR(255) NULL, recorded_by INT NULL, created_at DATETIME NULL',
-    'users' => 'id INT PRIMARY KEY, full_name VARCHAR(150)',
+    'users' => 'id INT PRIMARY KEY, full_name VARCHAR(150), school_id INT NULL',
     'library_books' => 'id INT AUTO_INCREMENT PRIMARY KEY, isbn VARCHAR(30) NULL, title VARCHAR(200), author VARCHAR(150), category VARCHAR(60), total_copies INT, available_copies INT, shelf_location VARCHAR(50) NULL, created_at DATETIME NULL',
     'library_borrows' => 'id INT AUTO_INCREMENT PRIMARY KEY, book_id INT, borrower_type VARCHAR(20), student_id INT NULL, teacher_id INT NULL, borrow_date DATE, due_date DATE, return_date DATE NULL, status VARCHAR(20), created_at DATETIME NULL',
     'transport_routes' => 'id INT AUTO_INCREMENT PRIMARY KEY, route_name VARCHAR(100), vehicle_number VARCHAR(30), driver_name VARCHAR(100), driver_phone VARCHAR(30), capacity INT, fee_amount DECIMAL(10,2), is_active TINYINT, created_at DATETIME NULL',
     'student_transport' => 'id INT AUTO_INCREMENT PRIMARY KEY, student_id INT, route_id INT, stop_id INT NULL, pickup_point VARCHAR(150) NULL, dropoff_point VARCHAR(150) NULL, status VARCHAR(20), created_at DATETIME NULL, UNIQUE(student_id, route_id)',
-    'teachers' => 'id INT PRIMARY KEY, full_name VARCHAR(150), teacher_code VARCHAR(30), phone VARCHAR(30)',
+    'teachers' => 'id INT PRIMARY KEY, full_name VARCHAR(150), teacher_code VARCHAR(30), phone VARCHAR(30), school_id INT NOT NULL DEFAULT 1',
     'staff_leaves' => 'id INT AUTO_INCREMENT PRIMARY KEY, teacher_id INT, academic_year_id INT NULL, leave_type VARCHAR(20), start_date DATE, end_date DATE, days_count DECIMAL(6,2) NULL, reason TEXT, status VARCHAR(20), approved_by INT NULL, action_notes VARCHAR(255) NULL, decided_at DATETIME NULL, created_at DATETIME NULL',
     'activity_logs' => 'user_id INT, action TEXT, entity_type TEXT, entity_id INT, description TEXT, metadata TEXT, ip_address TEXT',
 ];
@@ -57,11 +57,11 @@ $throws = static function (callable $fn, string $expected, string $message) use 
 
 $pdo->exec("INSERT INTO students (id, student_code, full_name, status) VALUES
     (1,'S1','Student One','active'),(2,'S2','Student Two','active'),(3,'S3','Student Three','active')");
-$pdo->exec("INSERT INTO academic_years VALUES (1,'2025/2026','2025-09-01','2026-06-30',1,0)");
-$pdo->exec("INSERT INTO grades VALUES (1,'Grade 1','الصف الأول',1),(2,'Grade 2','الصف الثاني',2)");
-$pdo->exec("INSERT INTO classes VALUES (10,'1A',2,1),(11,'1B',1,1)");
-$pdo->exec("INSERT INTO teachers VALUES (1,'Teacher One','T1','0100')");
-$pdo->exec("INSERT INTO users VALUES (1,'Admin')");
+$pdo->exec("INSERT INTO academic_years (id, label, start_date, end_date, is_active, is_closed) VALUES (1,'2025/2026','2025-09-01','2026-06-30',1,0)");
+$pdo->exec("INSERT INTO grades (id, name_en, name_ar, sort_order) VALUES (1,'Grade 1','الصف الأول',1),(2,'Grade 2','الصف الثاني',2)");
+$pdo->exec("INSERT INTO classes (id, name, grade_id, academic_year_id) VALUES (10,'1A',2,1),(11,'1B',1,1)");
+$pdo->exec("INSERT INTO teachers (id, full_name, teacher_code, phone) VALUES (1,'Teacher One','T1','0100')");
+$pdo->exec("INSERT INTO users (id, full_name) VALUES (1,'Admin')");
 
 // ───────────────────────────────────────────────────────────────── Finance
 $finance = new App\Repositories\FinanceRepository();

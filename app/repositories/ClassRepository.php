@@ -66,10 +66,14 @@ final class ClassRepository
     {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            'INSERT INTO classes (grade_id, academic_year_id, name, capacity, is_active)
-             VALUES (:grade, :year, :name, :capacity, 1)'
+            'INSERT INTO classes (school_id, grade_id, academic_year_id, name, capacity, is_active)
+             VALUES (:school, :grade, :year, :name, :capacity, 1)'
         );
-        $stmt->execute(['grade' => $gradeId, 'year' => $academicYearId, 'name' => $name, 'capacity' => $capacity]);
+        $stmt->execute([
+            'school' => \App\Services\TenantContext::schoolId() ?? 1,
+            'grade' => $gradeId, 'year' => $academicYearId,
+            'name' => $name, 'capacity' => $capacity,
+        ]);
         return (int) $pdo->lastInsertId();
     }
 
@@ -145,13 +149,14 @@ final class ClassRepository
         $source->execute(['year' => $fromYearId]);
 
         $insert = $pdo->prepare(
-            'INSERT INTO classes (grade_id, academic_year_id, name, capacity, is_active)
-             VALUES (:grade, :year, :name, :capacity, 1)'
+            'INSERT INTO classes (school_id, grade_id, academic_year_id, name, capacity, is_active)
+             VALUES (:school, :grade, :year, :name, :capacity, 1)'
         );
 
         $map = [];
         foreach ($source->fetchAll() as $row) {
             $insert->execute([
+                'school' => \App\Services\TenantContext::schoolId() ?? 1,
                 'grade' => $row['grade_id'], 'year' => $toYearId,
                 'name' => $row['name'], 'capacity' => $row['capacity'],
             ]);

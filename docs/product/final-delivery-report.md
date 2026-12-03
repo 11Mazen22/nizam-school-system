@@ -206,10 +206,51 @@ timetable resolutions 0, import exclusions 0.
 
 ---
 
-## 5. Bottom line
+## 5. Platform evolution (2026-12-03)
 
-All requested P0–P5 work was implemented and exercised against the real school
-database or isolated, rolled-back fixtures. The automated evidence is strong
+This pass added the three initiatives requested after the original delivery:
+
+- **Mobile family portal** — `/portal/family` rebuilt as a phone-first reading
+  surface with child switching, attendance ring, subject bars, announcements,
+  homework, results, invoices and a fixed bottom bar. Access is limited to the
+  verified guardian relationship set; a child id in the URL is ignored unless
+  it is already in that set.
+- **Teacher intelligence** — five transparent attention statuses, evidence
+  parameters for every signal, practical suggested actions, a learner detail
+  page and private observations with follow-up. A teacher can only open a
+  learner in one of their own classes; the family portal never reads the
+  observation table.
+- **Multi-school foundation** — migration 116 (`school_id` on tenant roots,
+  `school_modules`, platform audit, teacher observations), a separate
+  `platform_admin` role with only platform permissions, transactional school
+  provisioning, a platform console, per-school module activation and
+  `bin/create-platform-admin.php` for the first operator.
+
+Evidence run in this pass:
+
+| Command | Result |
+|---|---|
+| `php tests/platform-evolution.php` | PASS — provisioning atomicity, tenant reads, per-school modules/settings, teacher statuses and evidence, observation authorization, guardian scope |
+| `php tests/portal-workspaces.php` | 63 passed, 0 failed (teacher workspace 8 SELECTs) |
+| `php tests/portal-depth.php` | PASS |
+| `php tests/module-integrity.php` | PASS (fixture updated for `school_id`) |
+| `php database/migrate.php` | 116 applied; 1318 students, 38 teachers and all users backfilled to school 1 |
+| Live HTTP pass on `127.0.0.1:8899` | family, teacher workspace, learner detail and platform pages 200; platform account refused on `/students` and `/portal/family` (403); observation POST stored and cleaned up |
+
+Honest limits: tenant enforcement is root-scoped rather than universal;
+PostgreSQL migration 116 was not executed against a live server in this pass;
+the mobile layout was inspected at narrow desktop widths, not on physical
+iOS/Android devices; and the teacher model is rule-based, not predictive.
+Details, migration/rollback steps and role guides are in
+`docs/product/platform-evolution.md`.
+
+---
+
+## 6. Bottom line
+
+All requested P0–P5 work, and the later platform-evolution pass, was implemented
+and exercised against the real school database or isolated, rolled-back
+fixtures. The automated evidence is strong
 for data integrity, authorisation, provenance, pagination and artifact
 generation. The two genuinely unverified areas are live PostgreSQL behaviour
 and human visual review of Excel/PDF output; neither is claimed as passing.

@@ -260,7 +260,13 @@ try {
         $admin->exec('DROP DATABASE IF EXISTS ' . $database);
     } catch (Throwable) {
     }
-    removeTree($tempPath);
+    // The built-in server writes PHP/SQL errors to storage/logs/server.err.
+    // Keep the directory when debugging a failure: NIZAM_PG_KEEP_TEMP=1.
+    if (getenv('NIZAM_PG_KEEP_TEMP') === '1') {
+        fwrite(STDOUT, "Temp preserved: {$tempPath}\n");
+    } else {
+        removeTree($tempPath);
+    }
 }
 
 fwrite(STDOUT, "\n" . str_repeat('=', 60) . "\n");

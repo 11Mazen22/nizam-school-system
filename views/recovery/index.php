@@ -4,7 +4,7 @@
  *
  * Three paths are always on screen, in order of preference:
  *   1. the printed Recovery Card (self-service, works with no staff present),
- *   2. an administrator who can issue a temporary password,
+ *   2. an administrator who can issue a one-time recovery code,
  *   3. the school's support contact and the portable Recovery Console.
  *
  * @var string|null $error

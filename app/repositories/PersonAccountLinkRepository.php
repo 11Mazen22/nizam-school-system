@@ -179,6 +179,118 @@ final class PersonAccountLinkRepository
         )->fetchAll() ?: [];
     }
 
+    /**
+     * Active people who do not yet have a login, grouped by person type.
+     *
+     * This is the list an administrator chooses from when provisioning an
+     * account. It is scoped to the signed-in school, and a person who already
+     * has an active link is omitted so the same person cannot be given a
+     * second account by accident.
+     *
+     * @return array{teacher:list<array{id:int,code:string,full_name:string,email:?string}>,
+     *               student:list<array{id:int,code:string,full_name:string,email:?string}>,
+     *               guardian:list<array{id:int,code:string,full_name:string,email:?string}>}
+     */
+    public function selectablePersons(?int $schoolId = null): array
+    {
+        $schoolId = $schoolId ?? \App\Services\TenantContext::schoolId();
+        $empty = ['teacher' => [], 'student' => [], 'guardian' => []];
+        if ($schoolId === null) {
+            return $empty;
+        }
+
+        $queries = [
+            'teacher' => "SELECT t.id, t.teacher_code AS code, t.full_name, t.email
+                            FROM teachers t
+                           WHERE t.school_id = :school AND t.status = 'active'
+                             AND NOT EXISTS (
+                                 SELECT 1 FROM person_account_links l
+                                  WHERE l.person_type = 'teacher' AND l.person_id = t.id
+                                    AND l.unlinked_at IS NULL)
+                           ORDER BY t.full_name ASC",
+            'student' => "SELECT s.id, s.student_code AS code, s.full_name, NULL AS email
+                            FROM students s
+                           WHERE s.school_id = :school AND s.status = 'active'
+                             AND NOT EXISTS (
+                                 SELECT 1 FROM person_account_links l
+                                  WHERE l.person_type = 'student' AND l.person_id = s.id
+                                    AND l.unlinked_at IS NULL)
+                           ORDER BY s.full_name ASC",
+            'guardian' => "SELECT g.id, CONCAT('guardian.', g.id) AS code, g.full_name, g.email
+                             FROM guardians g
+                            WHERE g.school_id = :school
+                              AND NOT EXISTS (
+                                  SELECT 1 FROM person_account_links l
+                                   WHERE l.person_type = 'guardian' AND l.person_id = g.id
+                                     AND l.unlinked_at IS NULL)
+                            ORDER BY g.full_name ASC",
+        ];
+
+        $result = $empty;
+        foreach ($queries as $type => $sql) {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute(['school' => $schoolId]);
+            foreach ($stmt->fetchAll() ?: [] as $row) {
+                $result[$type][] = [
+                    'id' => (int) $row['id'],
+                    'code' => (string) $row['code'],
+                    'full_name' => (string) $row['full_name'],
+                    'email' => isset($row['email']) && $row['email'] !== '' ? (string) $row['email'] : null,
+                ];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * The authoritative fields a new login is derived from.
+     *
+     * A teacher or learner code is issued by the school's own record; a
+     * guardian has no code column, so the row id is the stable identifier.
+     * Nothing here is invented: the name, status, code and e-mail all come
+     * from the person record the school already maintains.
+     *
+     * @return array{id:int, full_name:string, status:string, login_code:string, email:?string}|null
+     */
+    public function personLoginDetails(string $personType, int $personId, ?int $schoolId = null): ?array
+    {
+        $tenant = $schoolId === null ? '' : ' AND school_id = :school';
+        $params = ['id' => $personId];
+        if ($schoolId !== null) {
+            $params['school'] = $schoolId;
+        }
+
+        $sql = match ($personType) {
+            'teacher' => 'SELECT id, full_name, status, teacher_code AS login_code, email
+                            FROM teachers WHERE id = :id' . $tenant,
+            'student' => "SELECT id, full_name, status, student_code AS login_code,
+                                 NULL AS email
+                            FROM students WHERE id = :id" . $tenant,
+            'guardian' => "SELECT id, full_name, 'active' AS status,
+                                  NULL AS login_code, email
+                             FROM guardians WHERE id = :id" . $tenant,
+            default => null,
+        };
+        if ($sql === null) {
+            return null;
+        }
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : [
+            'id' => (int) $row['id'],
+            'full_name' => (string) $row['full_name'],
+            'status' => (string) $row['status'],
+            'login_code' => $personType === 'guardian'
+                ? 'guardian.' . (int) $row['id']
+                : (string) $row['login_code'],
+            'email' => isset($row['email']) && $row['email'] !== '' ? (string) $row['email'] : null,
+        ];
+    }
+
     /** The person row a link points at, or null when it no longer exists. */
     public function person(string $personType, int $personId): ?array
     {

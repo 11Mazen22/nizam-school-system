@@ -1,7 +1,7 @@
 <?php
 /**
- * Change your own password -- and the forced first screen after an
- * administrator issues a temporary password.
+ * Change your own password -- and the forced screen for a legacy account
+ * that still carries must_change_password from an older installation.
  *
  * @var string|null $error
  * @var bool $forced

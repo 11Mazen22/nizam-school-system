@@ -9,6 +9,7 @@ use App\Flash;
 use App\Middleware\CsrfMiddleware;
 use App\Request;
 use App\Response;
+use App\Services\AccountActivationService;
 use App\Services\AuthService;
 
 final class AuthController extends Controller
@@ -52,8 +53,8 @@ final class AuthController extends Controller
         $result = (new AuthService())->attempt($username, $password, $request->ip());
 
         if ($result['status'] === 'ok') {
-            // An administrator-issued temporary password cannot reach the
-            // dashboard: the account is asked to replace it first.
+            // A legacy account still carrying a forced password change cannot
+            // reach the dashboard until it replaces the password first.
             if (!empty($_SESSION['must_change_password'])) {
                 $this->redirect('/password/change');
                 return;
@@ -70,6 +71,7 @@ final class AuthController extends Controller
         $error = match ($result['status']) {
             'locked' => __('auth.login.locked', ['minutes' => $this->minutesUntil($result['lockedUntil'] ?? null)]),
             'throttled' => __('auth.login.throttled'),
+            'pending' => __('auth.login.pending'),
             default => __('auth.login.invalid'),
         };
 
@@ -79,6 +81,141 @@ final class AuthController extends Controller
             'username' => $username,
             'recoveredUsername' => null,
         ]);
+    }
+
+    /** First-time activation: enter the single-use code issued by the school. */
+    public function showActivate(Request $request): void
+    {
+        Response::noStore();
+        $this->clearActivationPending();
+
+        $this->view('auth/activate', [
+            'stage' => 'code',
+            'error' => null,
+            'username' => '',
+            'fullName' => '',
+        ]);
+    }
+
+    /** Check the code and greet the holder before asking for a password. */
+    public function verifyActivation(Request $request): void
+    {
+        Response::noStore();
+
+        $code = (string) ($request->post('code', '') ?? '');
+        $result = (new AccountActivationService())->verify($code, $request->ip());
+
+        if ($result['status'] === 'ok') {
+            $_SESSION['activation_pending_code'] = AccountActivationService::normalize($code);
+            $_SESSION['activation_pending_at'] = time();
+
+            $this->view('auth/activate', [
+                'stage' => 'password',
+                'error' => null,
+                'username' => $result['username'],
+                'fullName' => $result['full_name'],
+            ]);
+
+            return;
+        }
+
+        $this->view('auth/activate', [
+            'stage' => 'code',
+            'error' => $this->activationError($result['status']),
+            'username' => '',
+            'fullName' => '',
+        ]);
+    }
+
+    /** The holder chooses their own password; the school never sets it. */
+    public function completeActivation(Request $request): void
+    {
+        Response::noStore();
+
+        $code = (string) ($_SESSION['activation_pending_code'] ?? '');
+        $issuedAt = (int) ($_SESSION['activation_pending_at'] ?? 0);
+        if ($code === '' || $issuedAt === 0 || (time() - $issuedAt) > 600) {
+            $this->clearActivationPending();
+            $this->view('auth/activate', [
+                'stage' => 'code',
+                'error' => __('auth.activate.expired'),
+                'username' => '',
+                'fullName' => '',
+            ]);
+
+            return;
+        }
+
+        $password = (string) ($request->post('password', '') ?? '');
+        $confirm = (string) ($request->post('password_confirm', '') ?? '');
+
+        // Ask the verifier for the name so the page can re-render with it.
+        $service = new AccountActivationService();
+        $verified = $service->verify($code, $request->ip());
+        if ($verified['status'] !== 'ok') {
+            $this->clearActivationPending();
+            $this->view('auth/activate', [
+                'stage' => 'code',
+                'error' => $this->activationError($verified['status']),
+                'username' => '',
+                'fullName' => '',
+            ]);
+
+            return;
+        }
+
+        $result = $service->redeem($code, $password, $confirm, $request->ip());
+
+        if ($result['status'] === 'ok') {
+            $this->clearActivationPending();
+            $this->view('auth/activate-complete', [
+                'username' => $result['username'],
+                'fullName' => $result['full_name'],
+            ]);
+
+            return;
+        }
+
+        if ($result['status'] === 'password_rejected') {
+            $this->view('auth/activate', [
+                'stage' => 'password',
+                'error' => \App\Services\PasswordPolicyService::message((string) ($result['error'] ?? '')),
+                'username' => $verified['username'],
+                'fullName' => $verified['full_name'],
+            ]);
+
+            return;
+        }
+
+        $this->clearActivationPending();
+        $this->view('auth/activate', [
+            'stage' => 'code',
+            'error' => $this->activationError($result['status']),
+            'username' => '',
+            'fullName' => '',
+        ]);
+    }
+
+    public function cancelActivation(Request $request): void
+    {
+        $this->clearActivationPending();
+        $this->redirect('/login');
+    }
+
+    private function clearActivationPending(): void
+    {
+        unset($_SESSION['activation_pending_code'], $_SESSION['activation_pending_at']);
+    }
+
+    private function activationError(string $status): string
+    {
+        return match ($status) {
+            'throttled' => __('auth.activate.throttled'),
+            'expired' => __('auth.activate.expired'),
+            'inactive' => __('auth.activate.inactive'),
+            'unavailable' => __('auth.activate.unavailable'),
+            default => __('auth.activate.invalid'),
+        };
     }
 
     public function showMfa(Request $request): void

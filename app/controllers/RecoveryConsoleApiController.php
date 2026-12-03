@@ -137,7 +137,11 @@ final class RecoveryConsoleApiController extends Controller
             return;
         }
 
-        $result = (new AssistedRecoveryService())->issueTemporaryPassword($userId, null);
+        $result = (new AssistedRecoveryService())->issueCode(
+            $userId,
+            null,
+            \App\Services\AccountActivationService::PURPOSE_RECOVERY
+        );
         if ($result['status'] !== 'ok') {
             $this->fail($result['status'], $result['status'] === 'inactive' ? 409 : 404);
             return;
@@ -149,7 +153,8 @@ final class RecoveryConsoleApiController extends Controller
                 'username' => $result['username'],
                 'full_name' => $result['full_name'],
             ],
-            'password' => $result['password'],
+            'code' => $result['code'],
+            'expires_at' => $result['expires_at'],
         ]);
     }
 

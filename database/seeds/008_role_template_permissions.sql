@@ -12,7 +12,8 @@
 -- Read-only templates: every *.view permission in the catalogue.
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p ON p.code LIKE '%.view'
-WHERE r.code IN ('owner', 'principal', 'auditor');
+WHERE r.code IN ('owner', 'principal', 'auditor')
+  AND p.code NOT LIKE 'platform.%';
 
 -- Owner additionally sees exports and can generate backups.
 INSERT IGNORE INTO role_permissions (role_id, permission_id)

@@ -174,6 +174,10 @@ $logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png
         </form>
         
         <div class="mt-3 text-center">
+          <a href="/activate" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2">
+            <?= icon('shield') ?>
+            <span><?= e(__('auth.login.activate_link')) ?></span>
+          </a>
           <a href="/recover" class="btn btn-outline-warning btn-sm d-inline-flex align-items-center gap-2">
             <?= icon('shield-alert') ?>
             <span><?= e(__('auth.login.recover_admin')) ?></span>

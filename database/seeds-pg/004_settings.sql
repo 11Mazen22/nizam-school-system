@@ -27,4 +27,4 @@ INSERT INTO settings (setting_key, value, value_type) VALUES
   ('academic.attendance_critical_consecutive','15', 'int'),
   ('academic.attendance_critical_separate',   '30', 'int'),
   ('academic.year_work_completion_percent',   '60', 'int')
-ON CONFLICT (setting_key) DO NOTHING;
+ON CONFLICT (school_id, setting_key) DO NOTHING;

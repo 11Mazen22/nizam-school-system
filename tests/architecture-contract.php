@@ -68,9 +68,9 @@ $index = (string) file_get_contents($root . '/public/index.php');
 
 fwrite(STDOUT, "Layers\n" . str_repeat('=', 60) . "\n");
 // Exact inventory, re-measured after the privacy and source registries were added.
-check(count($controllers) === 96, '96 controllers', (string) count($controllers));
+check(count($controllers) === 97, '97 controllers', (string) count($controllers));
 check(count($services) >= 100, 'At least 100 services', (string) count($services));
-check(count($repositories) === 89, '89 repositories', (string) count($repositories));
+check(count($repositories) === 91, '91 repositories', (string) count($repositories));
 check(count($views) >= 200, 'At least 200 view templates', (string) count($views));
 
 // --- Every controller delegates -------------------------------------------

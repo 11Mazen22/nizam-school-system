@@ -18,9 +18,16 @@ final class SchoolRepository
      */
     public function current(): ?array
     {
-        $row = Database::connection()
-            ->query('SELECT name, name_ar FROM schools ORDER BY id LIMIT 1')
-            ->fetch();
+        $schoolId = \App\Services\TenantContext::schoolId();
+        if ($schoolId === null) {
+            return null;
+        }
+        $stmt = Database::connection()->prepare(
+            'SELECT name, name_ar FROM schools WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute(['id' => $schoolId]);
+        $row = $stmt->fetch();
+
         return $row === false ? null : $row;
     }
 
@@ -29,14 +36,59 @@ final class SchoolRepository
      */
     public function full(): ?array
     {
-        $row = Database::connection()
-            ->query('SELECT id, name, name_ar, address, phone, logo_path,
-                            email, website, country, region, timezone, default_locale,
-                            currency, date_format, number_format, school_week,
-                            school_type, school_structure, tax_number, affiliation_code
-                     FROM schools ORDER BY id LIMIT 1')
-            ->fetch();
+        $schoolId = \App\Services\TenantContext::schoolId();
+        if ($schoolId === null) {
+            return null;
+        }
+        $stmt = Database::connection()->prepare(
+            'SELECT id, name, name_ar, slug, status, address, phone, logo_path,
+                    email, website, country, region, timezone, default_locale,
+                    currency, date_format, number_format, school_week,
+                    school_type, school_structure, tax_number, affiliation_code,
+                    provisioned_at
+             FROM schools WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute(['id' => $schoolId]);
+        $row = $stmt->fetch();
+
         return $row === false ? null : $row;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function all(): array
+    {
+        return Database::connection()
+            ->query('SELECT * FROM schools ORDER BY id ASC')
+            ->fetchAll() ?: [];
+    }
+
+    public function find(int $id): ?array
+    {
+        $stmt = Database::connection()->prepare('SELECT * FROM schools WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    public function slugExists(string $slug, ?int $excludeId = null): bool
+    {
+        $sql = 'SELECT 1 FROM schools WHERE slug = :slug';
+        $params = ['slug' => $slug];
+        if ($excludeId !== null) {
+            $sql .= ' AND id <> :id';
+            $params['id'] = $excludeId;
+        }
+        $stmt = Database::connection()->prepare($sql . ' LIMIT 1');
+        $stmt->execute($params);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function setStatus(int $id, string $status): void
+    {
+        $stmt = Database::connection()->prepare('UPDATE schools SET status = :status WHERE id = :id');
+        $stmt->execute(['status' => $status, 'id' => $id]);
     }
 
     public function create(

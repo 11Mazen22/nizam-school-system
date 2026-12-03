@@ -37,7 +37,9 @@ final class RoleService
         if ($this->roles->codeExists($code)) {
             throw new RuntimeException(self::ERR_DUPLICATE);
         }
-        $permissions = $this->roles->existingPermissionIds(array_map('intval', $permissionIds));
+        $permissions = $code === 'platform_admin'
+            ? $this->roles->existingPermissionIds(array_map('intval', $permissionIds))
+            : $this->withoutPlatform($this->roles->existingPermissionIds(array_map('intval', $permissionIds)));
         $id = DbTransaction::run(function () use ($code, $nameEn, $nameAr, $permissions): int {
             $id = $this->roles->create($code, $nameEn, $nameAr);
             $this->roles->syncPermissions($id, $permissions);
@@ -63,6 +65,9 @@ final class RoleService
         $permissions = (string) $role['code'] === 'admin'
             ? $this->administratorCatalogue()
             : $this->roles->existingPermissionIds(array_map('intval', $permissionIds));
+        if ((string) $role['code'] !== 'platform_admin') {
+            $permissions = $this->withoutPlatform($permissions);
+        }
 
         // A permission change is an authority change. An auditor reading the
         // log must be able to see exactly which codes were granted or removed,
@@ -94,11 +99,32 @@ final class RoleService
      *
      * @return list<int>
      */
+    /**
+     * School roles may never hold a platform permission: operating the
+     * registry is a separate identity (platform_admin) with no school
+     * membership, not a checkbox on a school administrator.
+     *
+     * @param list<int> $ids
+     * @return list<int>
+     */
+    private function withoutPlatform(array $ids): array
+    {
+        $platform = [];
+        foreach ($this->roles->permissions() as $permission) {
+            if (str_starts_with((string) $permission['code'], 'platform.')) {
+                $platform[] = (int) $permission['id'];
+            }
+        }
+
+        return array_values(array_diff($ids, $platform));
+    }
+
     private function administratorCatalogue(): array
     {
         $excluded = [];
         foreach ($this->roles->permissions() as $permission) {
-            if (in_array((string) $permission['code'], self::LEARNER_EXCLUSIVE, true)) {
+            $code = (string) $permission['code'];
+            if (in_array($code, self::LEARNER_EXCLUSIVE, true) || str_starts_with($code, 'platform.')) {
                 $excluded[] = (int) $permission['id'];
             }
         }

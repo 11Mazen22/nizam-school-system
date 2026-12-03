@@ -353,9 +353,15 @@ and the HTTP pipeline. The gaps listed above are the remaining honest ones.
    assessment to the current term.
 3. **Campuses exist as schema only.** `campuses` was created in migration 019
    with no controller, route, view or query scoping. Multi-campus must not be
-   claimed.
-4. **Multi-tenancy is not implemented.** There is no tenant column, no query
-   scoping and no isolation test. Do not describe this build as SaaS-ready.
+   claimed. The multi-school tenant work (migration 116) is a different axis:
+   it separates independent schools, not campuses inside one school.
+4. **Multi-tenancy is now implemented at the root-entity level** (migration
+   116, 2026-12-03): `school_id` on the tenant roots, session-resolved
+   `TenantContext`, per-school modules and a separate platform operator role.
+   It is shared-schema tenancy, not database-per-tenant, and legacy child-table
+   queries still rely on the scoped root lookup. See
+   `docs/product/platform-evolution.md` §2 and §9 before describing the build
+   as multi-school ready.
 5. **No complete physical-device responsive verification was performed.**
    Targeted Playwright/screenshots pass, but the school's actual phones,
    displays and printers remain a go-live check.

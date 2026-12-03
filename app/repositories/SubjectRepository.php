@@ -35,9 +35,13 @@ final class SubjectRepository
     {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            'INSERT INTO subjects (code, name_en, name_ar, is_active) VALUES (:code, :en, :ar, 1)'
+            'INSERT INTO subjects (school_id, code, name_en, name_ar, is_active)
+             VALUES (:school, :code, :en, :ar, 1)'
         );
-        $stmt->execute(['code' => $code, 'en' => $nameEn, 'ar' => $nameAr]);
+        $stmt->execute([
+            'school' => \App\Services\TenantContext::schoolId() ?? 1,
+            'code' => $code, 'en' => $nameEn, 'ar' => $nameAr,
+        ]);
         return (int) $pdo->lastInsertId();
     }
 
