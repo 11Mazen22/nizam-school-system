@@ -27,6 +27,10 @@ INSERT INTO schools (id, name, name_ar, logo_path, address, phone)
 OVERRIDING SYSTEM VALUE 
 VALUES (1, 'Hadaba Al-Ahram Language School', 'هضبة الأهرام الثانوية', 'school/hadaba-logo.png', NULL, NULL);
 
+-- The explicit id above does not advance the IDENTITY sequence, so the first
+-- generated school (platform provisioning) would collide on id=1.
+SELECT setval(pg_get_serial_sequence('schools', 'id'), GREATEST(1, (SELECT MAX(id) FROM schools)));
+
 CREATE TABLE settings (
   id           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   setting_key  VARCHAR(100) NOT NULL UNIQUE,

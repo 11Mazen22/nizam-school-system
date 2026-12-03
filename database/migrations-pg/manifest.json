@@ -117,7 +117,8 @@
         "112_executive_delegation_fk.sql",
         "113_learner_only_reflection_write.sql",
         "114_staff_role_grants.sql",
-        "115_retire_invented_c12.sql"
+        "115_retire_invented_c12.sql",
+        "116_multi_school_platform.sql"
     ],
     "seeds": [
         "001_roles.sql",

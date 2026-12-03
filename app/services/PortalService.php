@@ -171,12 +171,19 @@ final class PortalService
             $messages = (new NotificationRepository())->recent($guardianUserId, 8);
         }
 
+        $enrollment = $workspace['enrollment'];
+
         return [
             'workspace' => $workspace,
             'summary' => $workspace['summary'],
             'invoices' => $invoices,
             'balance' => round($balance, 2),
             'attendance_events' => $this->recentAttendanceEvents($studentId, $yearId),
+            'attendance_history' => $this->attendanceHistory($studentId, $yearId),
+            'subject_performance' => $this->subjectPerformance($workspace),
+            'announcements' => $this->announcementsForStudent(
+                $enrollment !== null && $enrollment['class_id'] !== null ? (int) $enrollment['class_id'] : null
+            ),
             'messages' => $messages,
             'calendar' => $this->upcomingFor(
                 $yearId,
@@ -235,8 +242,8 @@ final class PortalService
             'today_timetable' => $this->todayTimetable($teacherId, $yearId),
             'review_queue' => $reviewQueue,
             'assessments' => $this->assessmentSchedule($classIds, $yearId),
-            'projects' => $projects,
             'homework' => $homework,
+            'projects' => $projects,
             'support_plans' => $plans,
             'summary' => [
                 'classes' => count($assignments),
@@ -247,6 +254,118 @@ final class PortalService
                 'support_plans' => count($plans),
             ],
         ];
+    }
+
+    /**
+     * The last 30 recorded attendance days, present or not, for a chronological
+     * strip. The summary counts are the module's; this is only the history the
+     * family reads.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function attendanceHistory(int $studentId, int $yearId): array
+    {
+        $stmt = Database::connection()->prepare(
+            "SELECT record_date, status
+             FROM attendance_records
+             WHERE student_id = :student AND academic_year_id = :year
+             ORDER BY record_date DESC
+             LIMIT 30"
+        );
+        $stmt->execute(['student' => $studentId, 'year' => $yearId]);
+
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * Per-subject performance for the family view, composed from the two
+     * records the school already owns: weekly assessment results and published
+     * examination scores. Missing data stays missing -- a subject with no
+     * recorded result is listed with a null average, never with zero.
+     *
+     * @param array<string,mixed> $workspace
+     * @return list<array<string,mixed>>
+     */
+    private function subjectPerformance(array $workspace): array
+    {
+        $subjects = [];
+
+        foreach (($workspace['weekly']['rows'] ?? []) as $row) {
+            if ((string) ($row['status'] ?? '') !== 'scored' || ($row['score'] ?? null) === null) {
+                continue;
+            }
+            $max = (float) ($row['max_score'] ?? 0);
+            if ($max <= 0) {
+                continue;
+            }
+            $key = (string) ($row['subject_en'] ?? $row['subject_ar'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+            $subjects[$key]['name_en'] = (string) ($row['subject_en'] ?? $key);
+            $subjects[$key]['name_ar'] = (string) ($row['subject_ar'] ?? $key);
+            $subjects[$key]['values'][] = ((float) $row['score'] / $max) * 100;
+        }
+
+        foreach (($workspace['exams'] ?? []) as $row) {
+            if (($row['percentage'] ?? null) === null) {
+                continue;
+            }
+            $key = (string) ($row['subject_name_en'] ?? $row['subject_name_ar'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+            $subjects[$key]['name_en'] = (string) ($row['subject_name_en'] ?? $key);
+            $subjects[$key]['name_ar'] = (string) ($row['subject_name_ar'] ?? $key);
+            $subjects[$key]['values'][] = (float) $row['percentage'];
+        }
+
+        $result = [];
+        foreach ($subjects as $subject) {
+            $values = $subject['values'];
+            $result[] = [
+                'name_en' => $subject['name_en'],
+                'name_ar' => $subject['name_ar'],
+                'average' => round(array_sum($values) / count($values), 1),
+                'assessments' => count($values),
+                'best' => round(max($values), 1),
+                'lowest' => round(min($values), 1),
+            ];
+        }
+        usort($result, static fn (array $a, array $b): int => $a['average'] <=> $b['average']);
+
+        return $result;
+    }
+
+    /**
+     * Published announcements this family may read: school-wide, guardian
+     * audience, or the child's own class. Expired notices are excluded by the
+     * database, not by the view.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function announcementsForStudent(?int $classId): array
+    {
+        $schoolId = \App\Services\TenantContext::schoolId() ?? 1;
+        $sql = "SELECT id, title_en, title_ar, body_en, body_ar, priority, publish_at
+                FROM announcements
+                WHERE school_id = :school AND status = 'published'
+                  AND (expires_at IS NULL OR expires_at >= :today)
+                  AND (audience IN ('all', 'guardians')";
+        $params = ['school' => $schoolId, 'today' => date('Y-m-d')];
+        if ($classId !== null) {
+            $sql .= ' OR (audience = \'classes\' AND audience_class_id = :class)';
+            $params['class'] = $classId;
+        }
+        $sql .= ")
+                ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'important' THEN 1 ELSE 2 END,
+                         publish_at DESC, id DESC
+                LIMIT 6";
+
+        $stmt = Database::connection()->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll() ?: [];
     }
 
     /**

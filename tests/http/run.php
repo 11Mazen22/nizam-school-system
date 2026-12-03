@@ -25,6 +25,9 @@ if (PHP_SAPI !== 'cli') {
  */
 
 $root = dirname(__DIR__, 2);
+// This suite owns a disposable database and exercises the platform console,
+// so it enables the shared-platform gate explicitly.
+putenv('NIZAM_MULTI_SCHOOL=1');
 require $root . '/app/bootstrap.php';
 restore_exception_handler();
 
@@ -292,7 +295,7 @@ try {
 
     $hash = password_hash('HttpSuite!2026', PASSWORD_BCRYPT);
     $insertUser = $pdo->prepare(
-        'INSERT INTO users (username, password_hash, full_name, role_id, is_active) VALUES (:u, :h, :n, :r, 1)'
+        'INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active) VALUES (1, :u, :h, :n, :r, 1)'
     );
     $insertUser->execute(['u' => 'http_admin', 'h' => $hash, 'n' => 'HTTP Admin', 'r' => $adminRoleId]);
 
@@ -521,6 +524,10 @@ try {
         && $adminPermissionCount < (int) $pdo->query('SELECT COUNT(*) FROM permissions')->fetchColumn(),
         'The administrator profile is a real subset of the catalogue'
     );
+    same(0, (int) $pdo->query(
+        "SELECT COUNT(*) FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
+          WHERE rp.role_id = {$adminRoleId} AND p.code LIKE 'platform.%'"
+    )->fetchColumn(), 'A fresh administrator holds no platform permission');
 
     $newRole = $admin->post('/settings/roles', [
         'code' => 'http_role', 'name_en' => 'HTTP Role', 'name_ar' => 'دور اختبار',
@@ -1298,8 +1305,8 @@ try {
     ok($approverRoleId > 0, 'The principal role exists for the second approver');
     $approverUsername = 'http-fin-approver-' . strtolower(bin2hex(random_bytes(3)));
     $pdo->prepare(
-        'INSERT INTO users (username, password_hash, full_name, role_id, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 1, NOW(), NOW())'
+        'INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active, created_at, updated_at)
+         VALUES (1, ?, ?, ?, ?, 1, NOW(), NOW())'
     )->execute([$approverUsername, password_hash($password, PASSWORD_DEFAULT), 'HTTP Finance Approver', $approverRoleId]);
     $httpApproverId = (int) $pdo->lastInsertId();
 
@@ -2079,16 +2086,17 @@ try {
     $libraryKey = $scalar("SELECT module_key FROM installed_modules WHERE module_key = 'library' LIMIT 1");
     if ($libraryKey !== '') {
         same(302, $admin->post('/settings/modules/' . $libraryKey . '/toggle', ['enable' => '0', '_csrf_token' => $formToken])['status'], 'Module toggle redirects');
-        same('0', $scalar("SELECT is_enabled FROM installed_modules WHERE module_key = 'library'"), 'Module toggle disabled the module');
+        same('0', $scalar("SELECT is_enabled FROM school_modules WHERE school_id = 1 AND module_key = 'library'"), 'Module toggle disabled the module for this school');
+        same('1', $scalar("SELECT is_enabled FROM installed_modules WHERE module_key = 'library'"), 'The platform catalog default is not rewritten by a school toggle');
         $admin->post('/settings/modules/' . $libraryKey . '/toggle', ['enable' => '1', '_csrf_token' => $formToken]);
-        same('1', $scalar("SELECT is_enabled FROM installed_modules WHERE module_key = 'library'"), 'Module toggle re-enabled the module');
+        same('1', $scalar("SELECT is_enabled FROM school_modules WHERE school_id = 1 AND module_key = 'library'"), 'Module toggle re-enabled the module');
     } else {
         skipped('Module toggle (no library row in installed_modules)');
     }
     $coreKey = $scalar('SELECT module_key FROM installed_modules WHERE is_core = 1 LIMIT 1');
     if ($coreKey !== '') {
         $admin->post('/settings/modules/' . $coreKey . '/toggle', ['enable' => '0', '_csrf_token' => $formToken]);
-        same('1', $scalar("SELECT is_enabled FROM installed_modules WHERE module_key = '{$coreKey}'"), 'A core module cannot be disabled');
+        same('1', $scalar("SELECT is_enabled FROM school_modules WHERE school_id = 1 AND module_key = '{$coreKey}'"), 'A core module cannot be disabled');
     } else {
         skipped('Core-module refusal (no core module row)');
     }
@@ -2354,11 +2362,15 @@ try {
     $hasModules = (bool) $pdo->query("SHOW TABLES LIKE 'installed_modules'")->fetchColumn();
     $libraryModule = $hasModules ? $pdo->query("SELECT id, is_core FROM installed_modules WHERE module_key = 'library' LIMIT 1")->fetch() : false;
     if ($libraryModule !== false && (int) $libraryModule['is_core'] === 0) {
-        $pdo->exec("UPDATE installed_modules SET is_enabled = 0 WHERE module_key = 'library'");
+        // Module activation is per school: the school's row is what the gate
+        // reads, while installed_modules remains the platform catalog default.
+        $pdo->exec("INSERT INTO school_modules (school_id, module_key, is_enabled, updated_at)
+                    VALUES (1, 'library', 0, NOW())
+                    ON DUPLICATE KEY UPDATE is_enabled = 0");
         $gated = $admin->get('/library');
         same(302, $gated['status'], 'Disabled module does not render');
         ok(str_contains((string) $gated['location'], '/dashboard'), 'Disabled module redirects to the dashboard');
-        $pdo->exec("UPDATE installed_modules SET is_enabled = 1 WHERE module_key = 'library'");
+        $pdo->exec("UPDATE school_modules SET is_enabled = 1 WHERE school_id = 1 AND module_key = 'library'");
         same(200, $admin->get('/library')['status'], 'Re-enabled module renders again');
     } else {
         skipped('Module gate (no non-core library row in installed_modules)');
@@ -2497,8 +2509,8 @@ try {
     $teacherUsername = 'http-teacher-' . strtolower(bin2hex(random_bytes(3)));
     $healthUsername = 'http-health-' . strtolower(bin2hex(random_bytes(3)));
     $insertBoundaryUser = $pdo->prepare(
-        'INSERT INTO users (username, password_hash, full_name, role_id, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 1, NOW(), NOW())'
+        'INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active, created_at, updated_at)
+         VALUES (1, ?, ?, ?, ?, 1, NOW(), NOW())'
     );
     $insertBoundaryUser->execute([$teacherUsername, password_hash($password, PASSWORD_DEFAULT), 'HTTP Teacher', $teacherRoleId]);
     $insertBoundaryUser->execute([$healthUsername, password_hash($password, PASSWORD_DEFAULT), 'HTTP Health Officer', $healthRoleId]);
@@ -4340,7 +4352,7 @@ same(419, $anon->post('/help/feedback', [])['status'], 'An anonymous feedback su
     http_out();
     http_out('Offboarding');
     $leaverRole = (int) $scalar("SELECT id FROM roles WHERE code = 'staff' LIMIT 1");
-    $pdo->prepare("INSERT INTO users (username, password_hash, full_name, role_id, is_active) VALUES ('http_leaver', ?, 'HTTP Leaver', ?, 1)")
+    $pdo->prepare("INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active) VALUES (1, 'http_leaver', ?, 'HTTP Leaver', ?, 1)")
         ->execute([password_hash('HttpSuite!2026', PASSWORD_BCRYPT), $leaverRole]);
     $leaverId = (int) $scalar("SELECT id FROM users WHERE username = 'http_leaver' LIMIT 1");
     ok($leaverId > 0, 'A leaver account exists for the offboarding run');

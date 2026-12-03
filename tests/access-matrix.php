@@ -135,17 +135,27 @@ $roleCodes = array_map(static fn (array $row): string => (string) $row['code'], 
 $permissionCount = count($rendered['catalogue']);
 
 fwrite(STDOUT, "Access matrix\n");
-check(count($roles) === 19, 'The database defines 19 roles');
-check($permissionCount === 133, 'The database defines 133 permissions');
-check(count(array_unique(array_values($rendered['catalogue']))) === 40, 'Those permissions span 40 modules');
+check(count($roles) === 20, 'The database defines 20 roles');
+check($permissionCount === 137, 'The database defines 137 permissions');
+check(count(array_unique(array_values($rendered['catalogue']))) === 41, 'Those permissions span 41 modules');
 $unnamed = array_filter($roles, static fn (array $row): bool =>
     trim((string) $row['name_en']) === '' || trim((string) $row['name_ar']) === '');
 check($unnamed === [], 'Every role has an English and an Arabic name');
 
 $adminGrants = $rendered['roles']['admin'] ?? [];
-check(count($adminGrants) === 132, 'The administrator holds 132 permissions');
+check(count($adminGrants) === 134, 'The administrator holds 134 school permissions');
 $missing = array_values(array_diff(array_keys($rendered['catalogue']), $adminGrants));
-check($missing === ['reflections.write'], 'The one permission an administrator does not hold is reflections.write');
+sort($missing);
+check($missing === ['platform.manage', 'platform.schools.view', 'reflections.write'],
+    'An administrator holds every school permission, never platform or learner-only writes');
+
+$platformLeaks = [];
+foreach ($rendered['roles'] as $code => $grants) {
+    if ($code !== 'platform_admin' && array_filter($grants, static fn (string $p): bool => str_starts_with($p, 'platform.')) !== []) {
+        $platformLeaks[] = $code;
+    }
+}
+check($platformLeaks === [], 'No school role inherits a platform permission');
 
 $reflectionHolders = [];
 foreach ($rendered['roles'] as $code => $grants) {

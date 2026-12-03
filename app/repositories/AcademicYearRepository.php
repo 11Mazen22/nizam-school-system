@@ -17,48 +17,71 @@ final class AcademicYearRepository
 {
     public function findActive(): ?array
     {
-        $stmt = Database::connection()->query(
-            'SELECT id, label, is_closed FROM academic_years WHERE is_active = 1 LIMIT 1'
+        $stmt = Database::connection()->prepare(
+            'SELECT id, label, is_closed FROM academic_years
+              WHERE is_active = 1 AND school_id = :school LIMIT 1'
         );
+        $stmt->execute(['school' => $this->schoolId()]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
 
     public function exists(): bool
     {
-        return (int) Database::connection()->query('SELECT COUNT(*) FROM academic_years')->fetchColumn() > 0;
+        $stmt = Database::connection()->prepare(
+            'SELECT COUNT(*) FROM academic_years WHERE school_id = :school'
+        );
+        $stmt->execute(['school' => $this->schoolId()]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    private function schoolId(): int
+    {
+        return \App\Services\TenantContext::schoolId() ?? 1;
     }
 
     public function createFirst(string $label, string $startDate, string $endDate): void
     {
         $capacity = SettingsService::get('academic.expected_weekly_capacity', 20);
         $stmt = Database::connection()->prepare(
-            'INSERT INTO academic_years (label, start_date, end_date, is_active, is_closed, expected_weekly_capacity)
-             VALUES (:label, :start, :end, 1, 0, :capacity)'
+            'INSERT INTO academic_years (school_id, label, start_date, end_date, is_active, is_closed, expected_weekly_capacity)
+             VALUES (:school, :label, :start, :end, 1, 0, :capacity)'
         );
-        $stmt->execute(['label' => $label, 'start' => $startDate, 'end' => $endDate, 'capacity' => $capacity]);
+        $stmt->execute([
+            'school' => $this->schoolId(), 'label' => $label,
+            'start' => $startDate, 'end' => $endDate, 'capacity' => $capacity,
+        ]);
     }
 
     /** @return array<int, array<string, mixed>> newest first */
     public function all(): array
     {
-        return Database::connection()
-            ->query('SELECT * FROM academic_years ORDER BY start_date DESC, id DESC')
-            ->fetchAll();
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM academic_years WHERE school_id = :school
+             ORDER BY start_date DESC, id DESC'
+        );
+        $stmt->execute(['school' => $this->schoolId()]);
+
+        return $stmt->fetchAll() ?: [];
     }
 
     public function find(int $id): ?array
     {
-        $stmt = Database::connection()->prepare('SELECT * FROM academic_years WHERE id = :id');
-        $stmt->execute(['id' => $id]);
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM academic_years WHERE id = :id AND school_id = :school'
+        );
+        $stmt->execute(['id' => $id, 'school' => $this->schoolId()]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
 
     public function findByLabel(string $label): ?array
     {
-        $stmt = Database::connection()->prepare('SELECT * FROM academic_years WHERE label = :label');
-        $stmt->execute(['label' => $label]);
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM academic_years WHERE label = :label AND school_id = :school'
+        );
+        $stmt->execute(['label' => $label, 'school' => $this->schoolId()]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -69,17 +92,23 @@ final class AcademicYearRepository
         $capacity = SettingsService::get('academic.expected_weekly_capacity', 20);
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            'INSERT INTO academic_years (label, start_date, end_date, is_active, is_closed, expected_weekly_capacity)
-             VALUES (:label, :start, :end, 0, 0, :capacity)'
+            'INSERT INTO academic_years (school_id, label, start_date, end_date, is_active, is_closed, expected_weekly_capacity)
+             VALUES (:school, :label, :start, :end, 0, 0, :capacity)'
         );
-        $stmt->execute(['label' => $label, 'start' => $startDate, 'end' => $endDate, 'capacity' => $capacity]);
+        $stmt->execute([
+            'school' => $this->schoolId(), 'label' => $label,
+            'start' => $startDate, 'end' => $endDate, 'capacity' => $capacity,
+        ]);
         return (int) $pdo->lastInsertId();
     }
 
     /** §I.4 "Activate": deactivates whatever was active, in the same transaction as the caller. */
     public function deactivateAll(): void
     {
-        Database::connection()->exec('UPDATE academic_years SET is_active = 0 WHERE is_active = 1');
+        $stmt = Database::connection()->prepare(
+            'UPDATE academic_years SET is_active = 0 WHERE is_active = 1 AND school_id = :school'
+        );
+        $stmt->execute(['school' => $this->schoolId()]);
     }
 
     public function setActive(int $id): void

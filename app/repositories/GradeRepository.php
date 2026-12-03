@@ -52,9 +52,13 @@ final class GradeRepository
     {
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
-            'INSERT INTO grades (name_en, name_ar, sort_order, is_active) VALUES (:en, :ar, :sort, 1)'
+            'INSERT INTO grades (school_id, name_en, name_ar, sort_order, is_active)
+             VALUES (:school, :en, :ar, :sort, 1)'
         );
-        $stmt->execute(['en' => $nameEn, 'ar' => $nameAr, 'sort' => $sortOrder]);
+        $stmt->execute([
+            'school' => \App\Services\TenantContext::schoolId() ?? 1,
+            'en' => $nameEn, 'ar' => $nameAr, 'sort' => $sortOrder,
+        ]);
         return (int) $pdo->lastInsertId();
     }
 

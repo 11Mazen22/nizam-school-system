@@ -1,7 +1,18 @@
 # NIZAM UNIVERSAL SCHOOL PLATFORM -- MODULE REGISTRY & DEPENDENCIES
 **Product:** Nizam Universal School Platform  
 **System:** Module Manager & Feature Registry Architecture  
-**Document Version:** 1.0.0
+**Document Version:** 1.1.0 (2026-12-03)
+
+> **Implementation correction.** The catalog is global, but activation is now
+> **per school** through `school_modules (school_id, module_key, is_enabled)`.
+> `ModuleManager::isEnabled()` resolves the active school from
+> `TenantContext`; `ModuleManager::forSchool($id)` is the platform-console
+> override. The actual dependency map lives in `ModuleManager::DEPENDENCIES`
+> and now also includes `analytics` and `health_records`. The service is
+> request-scoped (a static per-school cache), not a singleton, and it does not
+> expose `canEnable()` or `getActiveNavItems()`; navigation is filtered where
+> it is built. When a school has no row for a module, the catalog default
+> applies.
 
 ---
 
@@ -79,22 +90,28 @@ The `ModuleManager` is a singleton service that queries the `installed_modules` 
 ```php
 namespace App\Services;
 
-class ModuleManager
+final class ModuleManager
 {
-    /** Returns true if the module key is currently enabled. */
+    /** The school whose entitlements this instance reads (platform override). */
+    public static function forSchool(int $schoolId): self;
+
+    /** Returns true if the active school may use the module. */
     public function isEnabled(string $moduleKey): bool;
 
-    /** Returns all installed modules with their metadata and activation state. */
+    /** All catalog modules with this school's effective activation state. */
     public function all(): array;
 
-    /** Toggles module activation after checking dependency tree. */
+    /** Enable/disable with core and dependency guards; returns success/error. */
     public function setEnabled(string $moduleKey, bool $enabled): array;
 
-    /** Validates whether all dependencies for a module are satisfied. */
-    public function canEnable(string $moduleKey): array;
+    /** Modules that declare $moduleKey as a prerequisite and are enabled. */
+    public function activeDependents(string $moduleKey): array;
 
-    /** Returns list of active navigation items filtering out disabled modules. */
-    public function getActiveNavItems(): array;
+    /** Prerequisites for a module, for UI display. */
+    public function dependenciesFor(string $moduleKey): array;
+
+    /** Clear the per-request cache after a toggle (tests and console). */
+    public static function resetCache(): void;
 }
 ```
 

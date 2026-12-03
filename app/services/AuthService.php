@@ -149,6 +149,14 @@ final class AuthService
         $_SESSION['username'] = $user['username'];
         $_SESSION['full_name'] = $user['full_name'];
         $_SESSION['role_code'] = $user['role_code'];
+        // The tenant is a property of the account, fixed at sign-in and
+        // re-checked on every request by TenantMiddleware. It never comes
+        // from the browser.
+        $_SESSION['school_id'] = isset($user['school_id']) && $user['school_id'] !== null
+            ? (int) $user['school_id']
+            : null;
+        $_SESSION['is_platform_admin'] = dbBool($user['is_platform_admin'] ?? false);
+        \App\Services\TenantContext::fromUser($user);
         $_SESSION['permissions'] = $this->users->permissionCodesFor((int) $user['id']);
         // The epoch this session belongs to. RoleGuardMiddleware refuses a
         // session whose epoch no longer matches the database, which is how a

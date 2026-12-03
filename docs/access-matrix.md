@@ -30,6 +30,8 @@ Every permission the application knows, with its bilingual label and module. A p
 | `curriculum.approve` | Approve or archive curriculum plans | اعتماد خطط المنهج أو أرشفتها | `academics` |
 | `curriculum.manage` | Create and edit curriculum plans | إنشاء خطط المنهج وتعديلها | `academics` |
 | `curriculum.view` | View curriculum plans and coverage | عرض خطط المنهج ونسب التغطية | `academics` |
+| `teacher.insights.view` | View educational attention insights | عرض مؤشرات اهتمام المعلم | `academics` |
+| `teacher.observations.manage` | Record private teacher observations | تسجيل ملاحظات المعلم الخاصة | `academics` |
 | `activity_log.view` | View Activity Log | عرض سجل النشاط | `activity_log` |
 | `admissions.convert` | Convert Applicants to Students | تحويل المتقدمين لطلاب رسميين | `admissions` |
 | `admissions.manage` | Manage Admissions | إدارة القبول والتسجيل | `admissions` |
@@ -102,6 +104,8 @@ Every permission the application knows, with its bilingual label and module. A p
 | `guardians.manage` | Manage Guardians | إدارة أولياء الأمور | `people` |
 | `guardians.verify` | Verify or revoke guardian relationships | التحقق من صلة ولي الأمر وإلغاؤها | `people` |
 | `guardians.view` | View Guardians | عرض أولياء الأمور | `people` |
+| `platform.manage` | Operate the multi-school platform | إدارة منصة المدارس | `platform` |
+| `platform.schools.view` | View the school registry | عرض سجل المدارس | `platform` |
 | `portal.family` | Access Family Portal | دخول بوابة أولياء الأمور | `portal` |
 | `portal.student` | Access Student Portal | دخول بوابة الطالب | `portal` |
 | `portal.teacher` | Access Teacher Workspace | دخول مساحة المعلم الأكاديمية | `portal` |
@@ -161,7 +165,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### accountant -- Accountant / المحاسب المالي
 
-**12 of 133 permissions.**
+**12 of 137 permissions.**
 
 - **communication** (1): `announcements.view`
 
@@ -177,11 +181,11 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### admin -- Administrator / مدير النظام
 
-**132 of 133 permissions.**
+**134 of 137 permissions.**
 
 - **academic_years** (3): `academic_years.close`, `academic_years.manage`, `academic_years.view`
 
-- **academics** (6): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`
+- **academics** (8): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`, `teacher.insights.view`, `teacher.observations.manage`
 
 - **activity_log** (1): `activity_log.view`
 
@@ -261,7 +265,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### admissions -- Admissions Officer / مسؤول القبول والتسجيل
 
-**15 of 133 permissions.**
+**15 of 137 permissions.**
 
 - **academic_years** (1): `academic_years.view`
 
@@ -279,7 +283,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### attendance_officer -- Attendance Supervisor / مسؤول الغياب والحضور
 
-**15 of 133 permissions.**
+**15 of 137 permissions.**
 
 - **attendance** (2): `attendance.manage`, `attendance.view`
 
@@ -301,7 +305,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### auditor -- Read-only Auditor / مدقق / مراجع خارجي
 
-**50 of 133 permissions.**
+**50 of 137 permissions.**
 
 - **academic_years** (1): `academic_years.view`
 
@@ -373,9 +377,9 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### class_teacher -- Class Teacher / رائد الفصل
 
-**28 of 133 permissions.**
+**30 of 137 permissions.**
 
-- **academics** (4): `collaboration.post`, `collaboration.view`, `curriculum.manage`, `curriculum.view`
+- **academics** (6): `collaboration.post`, `collaboration.view`, `curriculum.manage`, `curriculum.view`, `teacher.insights.view`, `teacher.observations.manage`
 
 - **calendar** (1): `calendar.view`
 
@@ -405,11 +409,11 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### director -- Academic Director / المشرف الأكاديمي
 
-**81 of 133 permissions.**
+**83 of 137 permissions.**
 
 - **academic_years** (1): `academic_years.manage`
 
-- **academics** (6): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`
+- **academics** (8): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`, `teacher.insights.view`, `teacher.observations.manage`
 
 - **assignments** (1): `assignments.manage`
 
@@ -465,7 +469,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### health_officer -- Health Officer / الزائرة الصحية / الطبيب
 
-**18 of 133 permissions.**
+**18 of 137 permissions.**
 
 - **communication** (1): `announcements.view`
 
@@ -483,7 +487,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### hr_officer -- HR Manager / مسؤول الموارد البشرية
 
-**18 of 133 permissions.**
+**18 of 137 permissions.**
 
 - **attendance** (1): `attendance.view`
 
@@ -505,7 +509,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### librarian -- Librarian / أمين المكتبة
 
-**11 of 133 permissions.**
+**11 of 137 permissions.**
 
 - **communication** (1): `announcements.view`
 
@@ -523,11 +527,11 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### owner -- School Owner / Board / مالك المدرسة / مجلس الإدارة
 
-**111 of 133 permissions.**
+**113 of 137 permissions.**
 
 - **academic_years** (1): `academic_years.view`
 
-- **academics** (6): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`
+- **academics** (8): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`, `teacher.insights.view`, `teacher.observations.manage`
 
 - **activity_log** (1): `activity_log.view`
 
@@ -605,19 +609,25 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### parent -- Parent / Guardian / ولي الأمر
 
-**2 of 133 permissions.**
+**2 of 137 permissions.**
 
 - **communication** (1): `announcements.view`
 
 - **portal** (1): `portal.family`
 
+### platform_admin -- Platform Administrator / مسؤول المنصة
+
+**2 of 137 permissions.**
+
+- **platform** (2): `platform.manage`, `platform.schools.view`
+
 ### principal -- School Principal / مدير المدرسة
 
-**97 of 133 permissions.**
+**99 of 137 permissions.**
 
 - **academic_years** (1): `academic_years.view`
 
-- **academics** (6): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`
+- **academics** (8): `collaboration.manage`, `collaboration.post`, `collaboration.view`, `curriculum.approve`, `curriculum.manage`, `curriculum.view`, `teacher.insights.view`, `teacher.observations.manage`
 
 - **activity_log** (1): `activity_log.view`
 
@@ -689,7 +699,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### registrar -- Registrar / مسجل شؤون الطلاب
 
-**35 of 133 permissions.**
+**35 of 137 permissions.**
 
 - **academic_years** (1): `academic_years.view`
 
@@ -723,7 +733,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### staff -- Staff / موظف
 
-**37 of 133 permissions.**
+**37 of 137 permissions.**
 
 - **academic_years** (1): `academic_years.view`
 
@@ -777,7 +787,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### student -- Student / الطالب
 
-**3 of 133 permissions.**
+**3 of 137 permissions.**
 
 - **communication** (1): `announcements.view`
 
@@ -787,7 +797,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### student_affairs -- Student Affairs Officer / أخصائي شؤون الطلاب
 
-**37 of 133 permissions.**
+**37 of 137 permissions.**
 
 - **academics** (3): `collaboration.post`, `collaboration.view`, `curriculum.view`
 
@@ -825,9 +835,9 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### teacher -- Teacher / معلم
 
-**39 of 133 permissions.**
+**41 of 137 permissions.**
 
-- **academics** (4): `collaboration.post`, `collaboration.view`, `curriculum.manage`, `curriculum.view`
+- **academics** (6): `collaboration.post`, `collaboration.view`, `curriculum.manage`, `curriculum.view`, `teacher.insights.view`, `teacher.observations.manage`
 
 - **assignments** (1): `assignments.view`
 
@@ -875,7 +885,7 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### transport_manager -- Transport Supervisor / مشرف النقل والمواصلات
 
-**19 of 133 permissions.**
+**19 of 137 permissions.**
 
 - **communication** (1): `announcements.view`
 

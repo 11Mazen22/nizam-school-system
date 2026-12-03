@@ -130,6 +130,9 @@ try {
     $seeds = new App\Services\SeedService();
     $seeded = $seeds->run($pdo, $root . '/database/seeds-pg');
     check($seeded['failure'] === null, 'All PostgreSQL seeds apply');
+    if ($seeded['failure'] !== null) {
+        fwrite(STDOUT, "        seed: {$seeded['failure']['seed']}\n        SQL: {$seeded['failure']['statement']}\n        {$seeded['failure']['error']}\n");
+    }
 
     // The legacy staff template on PostgreSQL must carry exactly the rights the
     // module migrations grant by role code, and migration 114 must not have
@@ -169,8 +172,67 @@ try {
               WHERE r.code = " . $pdo->quote($role)
         )->fetchColumn();
     };
-    check($grantByRole($pdo, 'admin') === 132, 'The administrator still holds 132 rights');
-    check($grantByRole($pdo, 'owner') === 111, 'The board owner still holds 111 rights');
+    $adminRights = $grantByRole($pdo, 'admin');
+    $ownerRights = $grantByRole($pdo, 'owner');
+    check($adminRights === 134, "The administrator holds the 134 school rights (got {$adminRights})");
+    check($ownerRights === 113, "The board owner holds the 113 school rights (got {$ownerRights})");
+    $platformLeaks = (int) $pdo->query(
+        "SELECT COUNT(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+          JOIN permissions p ON p.id = rp.permission_id
+          WHERE p.code LIKE 'platform.%' AND r.code <> 'platform_admin'"
+    )->fetchColumn();
+    check($platformLeaks === 0, 'No school role inherits platform permissions');
+
+    // Migration 116's product behavior, not just its DDL: provisioning must be
+    // atomic on PostgreSQL, create an isolated school + administrator, and
+    // copy the module registry for that school only.
+    putenv('NIZAM_MULTI_SCHOOL=1');
+    $platform = new App\Services\PlatformService();
+    $provisioned = null;
+    try {
+        $provisioned = $platform->provision([
+        'name' => 'PG Second School',
+        'name_ar' => 'مدرسة ثانية',
+        'slug' => 'pg-second-school',
+        'default_locale' => 'en',
+        'admin_full_name' => 'PG Admin',
+        'admin_username' => 'pg_admin',
+        'admin_email' => 'pg-admin@example.test',
+        'admin_password' => 'PgSecondSchool!2026',
+        ], null);
+    } catch (Throwable $e) {
+        check(false, 'Platform provisioning completes on PostgreSQL: '
+            . ($e->getPrevious()?->getMessage() ?? $e->getMessage()));
+    }
+    $secondId = (int) ($provisioned['school_id'] ?? 0);
+    check($secondId > 1, 'Platform provisioning creates a second school on PostgreSQL');
+    $second = $pdo->query('SELECT name, slug, status FROM schools WHERE id = ' . $secondId)->fetch();
+    check($second !== false && $second['slug'] === 'pg-second-school' && $second['status'] === 'active',
+        'The provisioned school keeps its identity and starts active');
+    $secondModules = (int) $pdo->query('SELECT COUNT(*) FROM school_modules WHERE school_id = ' . $secondId)->fetchColumn();
+    check($secondModules > 0, 'The provisioned school receives its own module registry');
+    check((int) $pdo->query("SELECT COUNT(*) FROM users WHERE username = 'pg_admin' AND school_id = {$secondId}")->fetchColumn() === 1,
+        'The first school administrator belongs to the new school only');
+
+    App\Services\TenantContext::set($secondId);
+    check((int) $pdo->query('SELECT COUNT(*) FROM students WHERE school_id = ' . $secondId)->fetchColumn() === 0,
+        'A new school starts with no borrowed students');
+    $duplicateRefused = false;
+    try {
+        $platform->provision([
+            'name' => 'PG Duplicate', 'name_ar' => 'مكرر', 'slug' => 'pg-second-school',
+            'default_locale' => 'en', 'admin_full_name' => 'Other', 'admin_username' => 'pg_admin2',
+            'admin_password' => 'PgSecondSchool!2026',
+        ], null);
+    } catch (Throwable $e) {
+        $duplicateRefused = true;
+    }
+    check($duplicateRefused, 'A duplicate school slug is refused on PostgreSQL');
+    $platform->setStatus($secondId, 'suspended', null);
+    check((string) $pdo->query('SELECT status FROM schools WHERE id = ' . $secondId)->fetchColumn() === 'suspended',
+        'Suspension is recorded on PostgreSQL');
+    App\Services\TenantContext::reset();
+    putenv('NIZAM_MULTI_SCHOOL');
 
     $columns = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_name = 'teacher_assignments'")->fetchAll(PDO::FETCH_COLUMN);
     check(in_array('weekly_periods_source', $columns, true), 'Migration 030 adds the load-source column');

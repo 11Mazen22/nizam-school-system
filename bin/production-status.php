@@ -143,3 +143,43 @@ try {
 } catch (Throwable) {
     echo "  third-secondary    : (class structure not readable on this schema)\n";
 }
+
+// Shared-platform preflight. Read-only: schools, their population, and the
+// privilege boundary that keeps a school administrator out of platform.*.
+echo "\nTenant inventory:\n";
+try {
+    $schools = $pdo->query('SELECT id, name, slug, status FROM schools ORDER BY id')->fetchAll();
+    if ($schools === []) {
+        echo "  schools            : none (isolated single-school install or unprovisioned)\n";
+    }
+    foreach ($schools as $school) {
+        $counts = [];
+        foreach (['students', 'teachers', 'classes', 'users'] as $table) {
+            $stmt = $pdo->prepare('SELECT COUNT(*) FROM ' . $table . ' WHERE school_id = ?');
+            $stmt->execute([(int) $school['id']]);
+            $counts[] = $table . ' ' . (int) $stmt->fetchColumn();
+        }
+        printf(
+            "  school #%d        : %s (%s), %s, %s\n",
+            (int) $school['id'],
+            (string) $school['name'],
+            (string) $school['slug'],
+            (string) $school['status'],
+            implode(', ', $counts)
+        );
+    }
+    $platformAdmins = (int) $pdo->query(
+        "SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id
+          WHERE r.code = 'platform_admin' AND u.is_platform_admin = 1 AND u.school_id IS NULL"
+    )->fetchColumn();
+    printf("  platform operators : %d (school_id NULL)\n", $platformAdmins);
+    $leaks = (int) $pdo->query(
+        "SELECT COUNT(*) FROM role_permissions rp
+           JOIN roles r ON r.id = rp.role_id
+           JOIN permissions p ON p.id = rp.permission_id
+          WHERE p.code LIKE 'platform.%' AND r.code <> 'platform_admin'"
+    )->fetchColumn();
+    printf("  platform grants    : %d outside platform_admin %s\n", $leaks, $leaks === 0 ? '(clean)' : '(LEAK)');
+} catch (Throwable) {
+    echo "  schools            : (migration 116 not applied)\n";
+}

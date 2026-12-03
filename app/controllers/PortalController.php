@@ -14,6 +14,7 @@ use App\Request;
 use App\Response;
 use App\Services\HomeworkService;
 use App\Services\PortalService;
+use App\Services\TeacherInsightService;
 use App\Services\TimetableService;
 use App\Services\UploadService;
 use RuntimeException;
@@ -73,10 +74,17 @@ final class PortalController extends Controller
         $workspace = ($teacher !== null && $activeYearId !== null)
             ? $this->portals->teacherWorkspace((int) $teacher['id'], $activeYearId)
             : null;
+        // Educational attention is computed beside the workspace, not inside
+        // it: the workspace is the day's operational view and keeps its own
+        // query budget, while the insight pass reads the assessment history.
+        $insights = ($teacher !== null && $activeYearId !== null)
+            ? (new TeacherInsightService())->forTeacher((int) $teacher['id'], $activeYearId)
+            : null;
 
         $this->view('portal/teacher', [
             'teacher' => $teacher,
             'workspace' => $workspace,
+            'insights' => $insights,
             'teachers' => $teachers,
             'canSwitchIdentity' => $canSwitchIdentity,
             'dayLabels' => (new TimetableService())->getDayLabels(),
@@ -197,6 +205,129 @@ final class PortalController extends Controller
             'canSwitchIdentity' => $canSwitchIdentity,
             'dayLabels' => (new TimetableService())->getDayLabels(),
         ]);
+    }
+
+    /**
+     * GET /portal/teacher/student/{id} -- one learner's educational picture,
+     * with the evidence behind their attention status.
+     *
+     * The teacher identity is resolved exactly like /portal/teacher (the
+     * account's own link, or an administrator's explicit switch). The service
+     * then proves the learner is in one of that teacher's classes; a student id
+     * from the URL is never trusted on its own.
+     */
+    public function teacherStudent(Request $request): void
+    {
+        $teacher = $this->currentTeacher($request);
+        $studentId = $request->paramInt('id');
+        $yearId = AcademicYearContext::activeYearId();
+        if ($teacher === null || $studentId === null || $yearId === null) {
+            Response::redirect('/portal/teacher');
+
+            return;
+        }
+
+        $insights = new TeacherInsightService();
+        $insight = $insights->studentInsight((int) $teacher['id'], $studentId, $yearId);
+        if ($insight === null) {
+            \App\ErrorHandler::renderNotFound();
+
+            return;
+        }
+
+        $this->view('portal/teacher-student', [
+            'teacher' => $teacher,
+            'insight' => $insight,
+            'observations' => $insights->observationsFor($studentId, $yearId),
+            'thresholds' => $insights->thresholds(),
+        ]);
+    }
+
+    /** POST /portal/teacher/student/{id}/observations */
+    public function storeObservation(Request $request): void
+    {
+        $teacher = $this->currentTeacher($request);
+        $studentId = $request->paramInt('id');
+        $yearId = AcademicYearContext::activeYearId();
+        if ($teacher === null || $studentId === null || $yearId === null) {
+            Response::redirect('/portal/teacher');
+
+            return;
+        }
+
+        try {
+            (new TeacherInsightService())->recordObservation(
+                (int) $teacher['id'],
+                $studentId,
+                $yearId,
+                [
+                    'category' => (string) $request->post('category', 'academic'),
+                    'observation' => (string) $request->post('observation', ''),
+                    'action_taken' => (string) $request->post('action_taken', ''),
+                    'follow_up_on' => (string) $request->post('follow_up_on', ''),
+                ],
+                (int) ($_SESSION['user_id'] ?? 0) ?: null
+            );
+            Flash::success(__('teacher.observation_saved'));
+        } catch (RuntimeException $e) {
+            Flash::error($e->getMessage() === 'not_authorised'
+                ? __('teacher.not_authorised')
+                : __('teacher.observation_invalid'));
+        }
+
+        $back = '/portal/teacher/student/' . $studentId
+            . (hasPermission('users.manage') ? '?teacher_id=' . (int) $teacher['id'] : '');
+        Response::redirect($back);
+    }
+
+    /** POST /portal/teacher/observations/{id}/follow-up */
+    public function followUpObservation(Request $request): void
+    {
+        $teacher = $this->currentTeacher($request);
+        $observationId = $request->paramInt('id');
+        if ($teacher === null || $observationId === null) {
+            Response::redirect('/portal/teacher');
+
+            return;
+        }
+
+        try {
+            (new TeacherInsightService())->updateFollowUp(
+                $observationId,
+                (int) $teacher['id'],
+                (string) $request->post('outcome', ''),
+                (string) $request->post('status', 'monitoring'),
+                (string) $request->post('follow_up_on', '')
+            );
+            Flash::success(__('teacher.follow_up_saved'));
+        } catch (RuntimeException $e) {
+            Flash::error($e->getMessage() === 'not_authorised'
+                ? __('teacher.not_authorised')
+                : __('teacher.observation_invalid'));
+        }
+
+        Response::redirect('/portal/teacher' . (hasPermission('users.manage') ? '?teacher_id=' . (int) $teacher['id'] : ''));
+    }
+
+    /**
+     * The signed-in teacher, or the administrator's explicitly selected one.
+     * Never "the first teacher" for an ordinary account.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function currentTeacher(Request $request): ?array
+    {
+        $repo = new TeacherRepository();
+        if (hasPermission('users.manage')) {
+            $requested = (int) ($request->query('teacher_id') ?? 0);
+            $teacher = $requested > 0
+                ? $repo->find($requested)
+                : ($repo->all()[0] ?? null);
+
+            return $teacher !== null && (string) $teacher['status'] === 'active' ? $teacher : null;
+        }
+
+        return $repo->findForUser((int) ($_SESSION['user_id'] ?? 0));
     }
 
     /**

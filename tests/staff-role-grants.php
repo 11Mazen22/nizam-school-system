@@ -127,8 +127,8 @@ foreach ([
 
 $adminBefore = roleGrantCount($db, 'admin');
 $ownerBefore = roleGrantCount($db, 'owner');
-check($adminBefore === 132, 'The administrator holds 132 rights', 'got ' . $adminBefore);
-check($ownerBefore === 111, 'The board owner holds 111 rights', 'got ' . $ownerBefore);
+check($adminBefore === 134, 'The administrator holds 134 school rights', 'got ' . $adminBefore);
+check($ownerBefore === 113, 'The board owner holds 113 school rights', 'got ' . $ownerBefore);
 
 // Re-execution: the migration is written to be safe on every installation,
 // including one where a later deploy runs it again by hand. Nothing may

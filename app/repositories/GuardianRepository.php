@@ -9,21 +9,30 @@ use PDO;
 
 final class GuardianRepository
 {
+    private function schoolId(): int
+    {
+        return \App\Services\TenantContext::schoolId() ?? 1;
+    }
+
     public function all(): array
     {
-        $stmt = Database::connection()->query(
+        $stmt = Database::connection()->prepare(
             'SELECT g.*, 
                     (SELECT COUNT(*) FROM student_guardians sg WHERE sg.guardian_id = g.id) AS student_count
              FROM guardians g
+             WHERE g.school_id = :school
              ORDER BY g.full_name ASC'
         );
+        $stmt->execute(['school' => $this->schoolId()]);
         return $stmt->fetchAll() ?: [];
     }
 
     public function find(int $id): ?array
     {
-        $stmt = Database::connection()->prepare('SELECT * FROM guardians WHERE id = :id LIMIT 1');
-        $stmt->execute(['id' => $id]);
+        $stmt = Database::connection()->prepare(
+            'SELECT * FROM guardians WHERE id = :id AND school_id = :school LIMIT 1'
+        );
+        $stmt->execute(['id' => $id, 'school' => $this->schoolId()]);
         $row = $stmt->fetch();
         return $row ?: null;
     }
@@ -56,7 +65,12 @@ final class GuardianRepository
             return $this->forUserLegacy($userId);
         }
 
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        // Named placeholders throughout: PDO refuses to mix positional and
+        // named parameters in one statement.
+        $placeholders = implode(',', array_map(
+            static fn (int $i): string => ':gid' . $i,
+            array_keys($ids)
+        ));
         // A login may only act as a guardian when at least one relationship has
         // been verified and not revoked. An unverified link is a data-entry
         // draft, not portal access.
@@ -66,6 +80,7 @@ final class GuardianRepository
                       WHERE sg.guardian_id = g.id AND sg.verified_at IS NOT NULL AND sg.revoked_at IS NULL) AS student_count
              FROM guardians g
              WHERE g.id IN (' . $placeholders . ')
+               AND g.school_id = :school
                AND EXISTS (
                    SELECT 1 FROM student_guardians sg
                     WHERE sg.guardian_id = g.id
@@ -74,7 +89,11 @@ final class GuardianRepository
                )
              ORDER BY g.full_name ASC'
         );
-        $stmt->execute($ids);
+        $params = ['school' => $this->schoolId()];
+        foreach ($ids as $i => $id) {
+            $params['gid' . $i] = $id;
+        }
+        $stmt->execute($params);
 
         return $stmt->fetchAll() ?: [];
     }
@@ -87,7 +106,7 @@ final class GuardianRepository
                     (SELECT COUNT(*) FROM student_guardians sg
                       WHERE sg.guardian_id = g.id AND sg.verified_at IS NOT NULL AND sg.revoked_at IS NULL) AS student_count
              FROM guardians g
-             WHERE g.user_id = :user
+             WHERE g.user_id = :user AND g.school_id = :school
                AND EXISTS (
                    SELECT 1 FROM student_guardians sg
                     WHERE sg.guardian_id = g.id
@@ -96,7 +115,7 @@ final class GuardianRepository
                )
              ORDER BY g.full_name ASC'
         );
-        $stmt->execute(['user' => $userId]);
+        $stmt->execute(['user' => $userId, 'school' => $this->schoolId()]);
         return $stmt->fetchAll() ?: [];
     }
 
@@ -105,14 +124,15 @@ final class GuardianRepository
         $pdo = Database::connection();
         $stmt = $pdo->prepare(
             'INSERT INTO guardians (
-                full_name, phone, email, national_id, relationship_type,
+                school_id, full_name, phone, email, national_id, relationship_type,
                 occupation, address, notes, created_at, updated_at
              ) VALUES (
-                :full_name, :phone, :email, :national_id, :relationship_type,
+                :school, :full_name, :phone, :email, :national_id, :relationship_type,
                 :occupation, :address, :notes, NOW(), NOW()
              )'
         );
         $stmt->execute([
+            'school'            => $this->schoolId(),
             'full_name'         => $data['full_name'],
             'phone'             => $data['phone'],
             'email'             => $data['email'] ?? null,

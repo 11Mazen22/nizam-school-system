@@ -14,6 +14,7 @@ final class UserRepository
      * never has to issue a second query.
      */
     private const SECURITY_COLUMNS = 'u.id, u.username, u.password_hash, u.full_name, u.role_id, u.is_active,
+                    u.school_id, u.is_platform_admin,
                     u.failed_attempts, u.locked_until, u.mfa_secret, u.mfa_enabled_at,
                     u.session_epoch, u.must_change_password';
 
@@ -75,11 +76,19 @@ final class UserRepository
     /** §Q "Users | List" -- newest first isn't meaningful for a handful of staff accounts; alphabetical by name is what a short admin-facing list actually wants. */
     public function all(): array
     {
-        $stmt = Database::connection()->query(
-            'SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.is_active, u.last_login_at, r.code AS role_code, r.name_en AS role_name_en, r.name_ar AS role_name_ar
-             FROM users u JOIN roles r ON r.id = u.role_id
-             ORDER BY u.full_name ASC'
-        );
+        $schoolId = \App\Services\TenantContext::schoolId();
+        $sql = 'SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.is_active, u.last_login_at,
+                       u.school_id, u.is_platform_admin,
+                       r.code AS role_code, r.name_en AS role_name_en, r.name_ar AS role_name_ar
+                FROM users u JOIN roles r ON r.id = u.role_id';
+        $params = [];
+        if ($schoolId !== null) {
+            $sql .= ' WHERE u.school_id = :school';
+            $params['school'] = $schoolId;
+        }
+        $sql .= ' ORDER BY u.full_name ASC';
+        $stmt = Database::connection()->prepare($sql);
+        $stmt->execute($params);
         return $stmt->fetchAll();
     }
 
@@ -87,6 +96,7 @@ final class UserRepository
     {
         $stmt = Database::connection()->prepare(
             'SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.is_active,
+                    u.school_id, u.is_platform_admin,
                     u.mfa_secret, u.mfa_enabled_at, u.session_epoch, u.must_change_password,
                     r.code AS role_code
              FROM users u JOIN roles r ON r.id = u.role_id
@@ -178,25 +188,41 @@ final class UserRepository
 
     public function create(string $username, string $passwordHash, string $fullName, int $roleId, ?string $email = null): int
     {
+        $schoolId = \App\Services\TenantContext::schoolId();
         $stmt = Database::connection()->prepare(
-            'INSERT INTO users (username, password_hash, full_name, email, role_id, is_active) VALUES (:username, :hash, :name, :email, :role, 1)'
+            'INSERT INTO users (username, password_hash, full_name, email, role_id, is_active, school_id)
+             VALUES (:username, :hash, :name, :email, :role, 1, :school)'
         );
-        $stmt->execute(['username' => $username, 'hash' => $passwordHash, 'name' => $fullName, 'email' => $email, 'role' => $roleId]);
+        $stmt->execute([
+            'username' => $username, 'hash' => $passwordHash, 'name' => $fullName,
+            'email' => $email, 'role' => $roleId, 'school' => $schoolId,
+        ]);
         return (int) Database::connection()->lastInsertId();
     }
 
     public function update(int $id, string $username, string $fullName, int $roleId, ?string $email = null): void
     {
+        // Scoped to the caller's school: an id in a form is not permission to
+        // edit another tenant's account.
         $stmt = Database::connection()->prepare(
-            'UPDATE users SET username = :username, full_name = :name, email = :email, role_id = :role WHERE id = :id'
+            'UPDATE users SET username = :username, full_name = :name, email = :email, role_id = :role
+              WHERE id = :id AND school_id = :school'
         );
-        $stmt->execute(['username' => $username, 'name' => $fullName, 'email' => $email, 'role' => $roleId, 'id' => $id]);
+        $stmt->execute([
+            'username' => $username, 'name' => $fullName, 'email' => $email,
+            'role' => $roleId, 'id' => $id, 'school' => \App\Services\TenantContext::schoolId() ?? 1,
+        ]);
     }
 
     public function setActive(int $id, bool $active): void
     {
-        $stmt = Database::connection()->prepare('UPDATE users SET is_active = :active WHERE id = :id');
-        $stmt->execute(['active' => $active ? 1 : 0, 'id' => $id]);
+        $stmt = Database::connection()->prepare(
+            'UPDATE users SET is_active = :active WHERE id = :id AND school_id = :school'
+        );
+        $stmt->execute([
+            'active' => $active ? 1 : 0, 'id' => $id,
+            'school' => \App\Services\TenantContext::schoolId() ?? 1,
+        ]);
     }
 
     /** O-5's own restore invariant ("at least one active Administrator") re-used here as the same guard on every Users write that could ever violate it -- archiving, or editing a role away from admin. */
@@ -204,6 +230,10 @@ final class UserRepository
     {
         $sql = "SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id
                 WHERE r.code = 'admin' AND u.is_active = 1";
+        $schoolId = \App\Services\TenantContext::schoolId();
+        if ($schoolId !== null) {
+            $sql .= ' AND u.school_id = ' . $schoolId;
+        }
         $params = [];
         if ($excludingUserId !== null) {
             $sql .= ' AND u.id != :excludeId';
