@@ -420,6 +420,10 @@ try {
     $students = $anon->get('/students');
     same(302, $students['status'], 'Unauthenticated GET /students redirects to /login');
 
+    $portal = $anon->get('/portal');
+    same(302, $portal['status'], 'Unauthenticated GET /portal is not rendered');
+    ok(str_contains((string) $portal['location'], '/login'), 'Unauthenticated GET /portal redirects to /login');
+
     $missing = $anon->get('/no-such-route');
     same(404, $missing['status'], 'Unknown route returns a real 404');
 

@@ -37,6 +37,31 @@ counts are regenerated from the live tree and database by
 > bcrypt fallback); recovery/activation secrets store only a SHA-256 lookup
 > digest plus `password_hash()`.
 
+> **Post-checkpoint audit (2026-12-03, after `ee00d71`; not yet deployed).**
+> The final requirement-to-evidence audit found one software authorization
+> defect: anonymous `GET /portal` returned 200 and rendered the authenticated
+> shell (school name/page title, no personal data) because the route had no
+> `RoleGuardMiddleware::requiresAuth()`. It is fixed on the working branch:
+> `/portal` now requires authentication, the open-route declaration and
+> `docs/institutional-map.md` were regenerated (26 declared-open routes), and
+> `tests/http/run.php` asserts anonymous `GET /portal` → 302 `/login`. Verified:
+> HTTP **2217/2217**, PostgreSQL HTTP 33/33, PostgreSQL parity 85/85,
+> institutional-map 17/17, plus account-recovery, recovery-center,
+> security-sweep, access-governance, privacy-controls, lifecycle-contract,
+> history-preservation, route-integrity and scheduled-auth all green.
+>
+> The audit also reconciled the 192-vs-190 table difference on the live
+> database: `information_schema`/`pg_tables` report 192 base tables, and
+> `BackupService::orderedTables()` reports 190 because it deliberately excludes
+> `migrations` and `admin_recovery_tokens`. No figure was changed, and no
+> active-member delete path exists (no `DELETE FROM users|students|teachers|
+> guardians`; archive only changes state; last active admin is protected).
+>
+> **Production still runs `ee00d71` and therefore still serves the anonymous
+> `/portal` page until this fix is reviewed and deployment is authorized.**
+> Classification remains **B**: the fix does not close any of the five external
+> gates.
+
 > **Final release pass (2026-11-30, later than the boxes below).** Release
 > commit **`e381549`** is green in GitHub Actions run **46511835105** (PHP 8.2,
 > PHP 8.3, PostgreSQL parity, production container build); `HEAD ==

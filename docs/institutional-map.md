@@ -16,8 +16,8 @@ guarded nor declared.
 | GET processes | 257 |
 | POST processes | 422 |
 | Governed by a named permission | 618 |
-| Authenticated, no narrower permission | 30 |
-| Open by design (declared) | 27 |
+| Authenticated, no narrower permission | 31 |
+| Open by design (declared) | 26 |
 
 ## Capability inventory
 
@@ -132,7 +132,6 @@ guarded nor declared.
 | `/login/mfa` | second authentication factor |
 | `/login/mfa/cancel` | abandon a pending second factor |
 | `/logo` | public school logo, no personal data |
-| `/portal` | role hub that redirects the signed-in user to their own workspace |
 | `/recover` | self-service account recovery, rate-limited and token-based |
 | `/recover/reset` | self-service account recovery, rate-limited and token-based |
 | `/recover/username` | self-service account recovery, rate-limited and token-based |
@@ -146,8 +145,8 @@ guarded nor declared.
 | `/setup/admin` | installation wizard, reachable only while the school is not installed |
 | `/setup/complete` | installation wizard, reachable only while the school is not installed |
 | `/setup/database` | installation wizard, reachable only while the school is not installed |
-| `/setup/recover-admin` | administrator recovery, reachable only while the school is not installed |
-| `/setup/recover-admin/reset` | administrator recovery, reachable only while the school is not installed |
+| `/setup/recover-admin` | administrator recovery: creates the first admin only while the users table is empty, otherwise consumes a trusted-CLI-issued one-time token |
+| `/setup/recover-admin/reset` | administrator recovery: redeems a short-lived one-time token issued from the server shell |
 | `/setup/schema` | installation wizard, reachable only while the school is not installed |
 | `/setup/school` | installation wizard, reachable only while the school is not installed |
 | `/setup/year` | installation wizard, reachable only while the school is not installed |
