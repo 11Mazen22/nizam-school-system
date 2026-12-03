@@ -153,3 +153,108 @@ the `/data` volume before the deploy. Existing accounts stayed active because
    audit proves universal enforcement; the feature stays disabled.
 6. Physical iOS/Android device testing and institutional account acceptance
    remain outstanding.
+
+## Post-checkpoint audit addendum — 2026-12-03
+
+This addendum records the final requirement-to-evidence audit performed after
+`ee00d71` was deployed. **Nothing in this section is deployed**: production
+still runs `ee00d71` until the fix below is reviewed and deployment is
+authorized.
+
+### Defect found and fixed: `/portal` was reachable without signing in
+
+Live probe of production returned `200` for an anonymous `GET /portal`, and the
+body was the authenticated application shell with the page title
+"Workspaces — Hadaba Al-Ahram Secondary School". No personal data was exposed —
+the hub renders a card only when the session holds the card's permission, and an
+anonymous session holds none — but an authenticated-only route was reachable
+without authentication, which is a broken access-control boundary.
+
+Root cause: the route carried `$session`, `$csrf` and `$yearContext` but no
+`RoleGuardMiddleware::requiresAuth()`. `tests/institutional-map.php` had declared
+it "open by design" and relied on an in-controller `$_SESSION['user_id']` read
+that the layout never enforced.
+
+Fix:
+
+- `public/index.php` now guards `/portal` with
+  `RoleGuardMiddleware::requiresAuth()`.
+- `/portal` is removed from the declared open routes and from `docs/institutional-map.md`
+  (regenerated: 26 declared-open routes, 31 authenticated routes with no narrower
+  permission).
+- `tests/http/run.php` asserts that anonymous `GET /portal` is a `302` to
+  `/login`.
+
+### Classification of the remaining 26 declared-open routes
+
+| Route group | Classification | Evidence |
+|---|---|---|
+| `/setup`, `/setup/{database,schema,school,year,admin,complete}` | intentionally pre-installation | `SetupGateMiddleware`; each POST re-checks `SetupStatusService::currentStep()` and redirects on an installed school. Live `/setup` → `302 /login`. |
+| `/setup/recover-admin` | protected by a separate mechanism | On an installed school it renders only the one-time-token form; with an empty `users` table it renders the create-first-admin form. |
+| `/setup/recover-admin/reset` | protected by a separate mechanism | POST only; requires a short-lived one-time token issued by `bin/recover-admin.php` from a server shell. |
+| `/login`, `/login/mfa`, `/login/mfa/cancel` | intentionally public | Authentication entry point; `/login/mfa` requires a pending MFA session, caps a pending session at five attempts and records each failure in the account throttle. |
+| `/activate`, `/activate/password`, `/activate/cancel` | protected by a separate mechanism | Single-use, expiring activation code bound to the account; attempt counter, IP throttle, `no-store`; the holder chooses the password. |
+| `/recover`, `/recover/username`, `/recover/reset` | protected by a separate mechanism | Printed Recovery Card key; rate-limited; `no-store`. |
+| `/recovery-console/api` | protected by a separate mechanism | Shared-secret token guard; live `POST` without a token → `401`. |
+| `/backups/scheduled`, `/scheduled/{birthdays,executive-reminders,year-rollover,cleanup,test-notification}` | protected by a separate mechanism | `ScheduledTokenGuard`; every live `POST` without a bearer token → `401`. |
+| `/logo` | intentionally public | School logo only; no personal data. |
+
+No other authorization defect was found: the route inventory derives the open
+set mechanically from the router, so the 26 above are the complete set.
+
+### 192 base tables vs 190 durable tables — reconciled, not altered
+
+A live read-only query on deployment `01e9b8ab-5721-4fb9-a8b5-4bae95d845d5`
+returned:
+
+```
+information_schema base tables (public) : 192
+pg_tables (public)                     : 192
+BackupService::orderedTables           : 190
+excluded from durable                  : admin_recovery_tokens, migrations
+```
+
+`BackupService::orderedTables()` deliberately omits exactly two tables:
+`migrations` (schema bookkeeping, never user data) and `admin_recovery_tokens`
+(short-lived credentials that must never be resurrected by restoring an old
+backup). `192 − 2 = 190`. Neither published figure was changed.
+
+### Active-member deletion protection
+
+- No application code issues `DELETE FROM` against `users`, `students`,
+  `teachers` or `guardians`; `tests/history-preservation.php` asserts this and
+  passed 21/21.
+- `UserService::archive()` sets `is_active = 0`; it never deletes, and it refuses
+  to remove the last active administrator. `StudentService::archive()` moves the
+  record to the `archived` state and closes the enrollment; `restore()` reverses
+  it.
+- There is no bulk-delete route or bulk-delete service. The only full-table
+  `DELETE` is `RestoreService` replaying an explicitly selected backup, and the
+  only retention deletes are the transient `notifications`, `login_attempts` and
+  `request_replays` tables.
+- No crafted `POST /users/{id}` can change `is_active`: `UserService::update()`
+  only changes username, name, role and email.
+
+### Verification after the fix
+
+| Check | Result |
+|---|---|
+| `tests/institutional-map.php` | 17 passed, 0 failed; 26 declared-open routes |
+| `tests/http/run.php` | **2217 passed, 0 failed, 0 skipped** |
+| `tests/postgres-http.php` | 33 passed, 0 failed |
+| `tests/postgres-parity.php` | 85 passed, 0 failed |
+| `tests/account-recovery.php` | PASS |
+| `tests/recovery-center.php` | PASS |
+| `tests/security-sweep.php` | 23 passed |
+| `tests/access-governance.php` | 56 passed |
+| `tests/privacy-controls.php` | 30 passed |
+| `tests/lifecycle-contract.php` | 221 passed |
+| `tests/history-preservation.php` | 21 passed |
+| `tests/route-integrity.php` / `tests/scheduled-auth.php` | PASS |
+
+### Classification after this audit
+
+**Still B.** The fix removes a software access-control defect; it does not
+satisfy any of the five external gates (clean-host disconnected installer, real
+role credentials, SMTP delivery, written institutional approvals, proven
+multi-school isolation), so A is still not claimed.

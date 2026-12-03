@@ -988,7 +988,7 @@ $router->post('/library/reservations/{id}/fulfil', [LibraryController::class, 'f
 // One door to every workspace the account can open. Each card is filtered by
 // the same permission its route enforces, so the hub cannot advertise a door
 // the account would then be refused.
-$router->get('/portal', [PortalController::class, 'hub'], [$session, $csrf, $yearContext]);
+$router->get('/portal', [PortalController::class, 'hub'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresAuth()]);
 $router->get('/portal/teacher', [PortalController::class, 'teacher'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('portal.teacher')]);
 $router->get('/portal/teacher/student/{id}', [PortalController::class, 'teacherStudent'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('teacher.insights.view')]);
 $router->post('/portal/teacher/student/{id}/observations', [PortalController::class, 'storeObservation'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('teacher.observations.manage')]);

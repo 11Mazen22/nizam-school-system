@@ -62,8 +62,8 @@ const OPEN_ROUTES = [
     '/setup/year' => 'installation wizard, reachable only while the school is not installed',
     '/setup/admin' => 'installation wizard, reachable only while the school is not installed',
     '/setup/complete' => 'installation wizard, reachable only while the school is not installed',
-    '/setup/recover-admin' => 'administrator recovery, reachable only while the school is not installed',
-    '/setup/recover-admin/reset' => 'administrator recovery, reachable only while the school is not installed',
+    '/setup/recover-admin' => 'administrator recovery: creates the first admin only while the users table is empty, otherwise consumes a trusted-CLI-issued one-time token',
+    '/setup/recover-admin/reset' => 'administrator recovery: redeems a short-lived one-time token issued from the server shell',
     '/login' => 'authentication entry point',
     '/login/mfa' => 'second authentication factor',
     '/login/mfa/cancel' => 'abandon a pending second factor',
@@ -81,7 +81,6 @@ const OPEN_ROUTES = [
     '/scheduled/cleanup' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
     '/scheduled/test-notification' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
     '/logo' => 'public school logo, no personal data',
-    '/portal' => 'role hub that redirects the signed-in user to their own workspace',
 ];
 
 fwrite(STDOUT, "Institutional map and process inventory (REQ-A.1)\n");
@@ -190,7 +189,6 @@ $openGuards = [
     '/backups/scheduled' => ['BackupController', 'ScheduledTokenGuard'],
     '/scheduled/birthdays' => ['ScheduledController', 'ScheduledTokenGuard'],
     '/logo' => ['SettingsController', 'logo'],
-    '/portal' => ['PortalController', 'user_id'],
 ];
 foreach ($openGuards as $path => [$controller, $needle]) {
     $source = (string) file_get_contents($root . '/app/controllers/' . $controller . '.php');
