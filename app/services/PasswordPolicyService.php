@@ -56,7 +56,7 @@ final class PasswordPolicyService
         if ($confirm !== '' && !hash_equals($password, $confirm)) {
             return self::ERR_MISMATCH;
         }
-        if ($currentHash !== null && $currentHash !== '' && password_verify($password, $currentHash)) {
+        if ($currentHash !== null && $currentHash !== '' && PasswordHasher::verify($password, $currentHash)) {
             return self::ERR_REUSED;
         }
         if (self::isCommon($password)) {

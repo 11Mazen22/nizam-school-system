@@ -82,10 +82,9 @@ $value = static fn (string $key): string => (string) ($old[$key] ?? '');
                    value="<?= e($value('admin_email')) ?>" dir="ltr">
           </div>
           <div class="col-12">
-            <label class="form-label" for="admin_password"><?= e(__('platform.password')) ?></label>
-            <input class="form-control" type="password" id="admin_password" name="admin_password"
-                   required minlength="10" autocomplete="new-password">
-            <div class="form-text"><?= e(__('platform.password_hint')) ?></div>
+            <div class="alert alert-info small mb-0">
+              <?= e(__('platform.admin_activation_note')) ?>
+            </div>
           </div>
         </div>
       </div>

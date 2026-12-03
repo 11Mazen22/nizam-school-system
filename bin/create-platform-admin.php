@@ -7,7 +7,6 @@ declare(strict_types=1);
  *
  *   php bin/create-platform-admin.php --list
  *   php bin/create-platform-admin.php --username operator --name "Platform Operator"
- *   NIZAM_PLATFORM_ADMIN_PASSWORD='...' php bin/create-platform-admin.php ...
  *
  * A platform operator is deliberately not a school administrator: the account
  * is created with school_id NULL and the `platform_admin` role, which holds
@@ -15,9 +14,9 @@ declare(strict_types=1);
  * a result or an invoice. Creating one from the shell (rather than the web)
  * keeps the power to appoint platform operators behind server access.
  *
- * The password is never accepted as a command-line argument, so it does not
- * end up in shell history or process listings. Supply it through
- * NIZAM_PLATFORM_ADMIN_PASSWORD for automation, or let the script prompt.
+ * The account starts pending. The shell prints a single-use activation code
+ * once; the operator redeems it at /activate and chooses their own password.
+ * This script never accepts, prints or stores a password of its own choosing.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -28,6 +27,8 @@ if (PHP_SAPI !== 'cli') {
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 use App\Database;
+use App\Services\AccountActivationService;
+use App\Services\PasswordHasher;
 use App\Services\TenantContext;
 
 if (!TenantContext::multiSchoolEnabled()) {
@@ -53,35 +54,19 @@ function platformCliHelp(): void
     fwrite(STDOUT, "  --name <full name>  Display name\n");
     fwrite(STDOUT, "  --email <address>   Optional e-mail\n");
     fwrite(STDOUT, "  --help              Show this help\n\n");
-    fwrite(STDOUT, "The password is read from NIZAM_PLATFORM_ADMIN_PASSWORD or prompted.\n");
-    fwrite(STDOUT, "It must be at least 12 characters and is never printed back.\n");
+    fwrite(STDOUT, "The account starts pending. The script prints a one-time activation code,\n");
+    fwrite(STDOUT, "which the operator redeems at /activate to choose their own password.\n");
 }
 
 /** @return list<array<string,mixed>> */
 function platformOperators(): array
 {
     return Database::connection()->query(
-        "SELECT u.id, u.username, u.full_name, u.email, u.is_active, u.last_login_at
+        "SELECT u.id, u.username, u.full_name, u.email, u.is_active, u.activated_at, u.last_login_at
          FROM users u JOIN roles r ON r.id = u.role_id
          WHERE r.code = 'platform_admin' AND u.is_platform_admin = 1
          ORDER BY u.id ASC"
     )->fetchAll() ?: [];
-}
-
-function readHiddenPassword(string $prompt): string
-{
-    fwrite(STDOUT, $prompt);
-    $canHide = DIRECTORY_SEPARATOR === '/' && function_exists('shell_exec');
-    if ($canHide) {
-        @shell_exec('stty -echo 2>/dev/null');
-    }
-    $value = fgets(STDIN);
-    if ($canHide) {
-        @shell_exec('stty echo 2>/dev/null');
-        fwrite(STDOUT, "\n");
-    }
-
-    return $value === false ? '' : rtrim($value, "\r\n");
 }
 
 try {
@@ -114,12 +99,15 @@ try {
         }
         fwrite(STDOUT, "Platform operators:\n");
         foreach ($operators as $operator) {
+            $state = (int) $operator['is_active'] !== 1
+                ? 'disabled'
+                : ($operator['activated_at'] === null ? 'pending activation' : 'active');
             fwrite(STDOUT, sprintf(
                 "  #%d  %s  (%s)  %s\n",
                 (int) $operator['id'],
                 platformCliText((string) $operator['full_name']),
                 platformCliText((string) $operator['username']),
-                (int) $operator['is_active'] === 1 ? 'active' : 'disabled'
+                $state
             ));
         }
         exit(0);
@@ -161,17 +149,10 @@ try {
         exit(1);
     }
 
-    $password = (string) (getenv('NIZAM_PLATFORM_ADMIN_PASSWORD') ?: '');
-    if ($password === '') {
-        $password = readHiddenPassword('Password (at least 12 characters): ');
-        $confirm = readHiddenPassword('Confirm password: ');
-        if (!hash_equals($password, $confirm)) {
-            fwrite(STDERR, "The passwords did not match. Nothing was changed.\n");
-            exit(1);
-        }
-    }
-    if (strlen($password) < 12) {
-        fwrite(STDERR, "The password must be at least 12 characters. Nothing was changed.\n");
+    // Migration 117 must exist or the operator would be created with no way
+    // to choose a password. Refuse before writing anything.
+    if (!AccountActivationService::available()) {
+        fwrite(STDERR, "The activation table is missing. Apply migration 117 first. Nothing was changed.\n");
         exit(1);
     }
 
@@ -179,12 +160,12 @@ try {
     try {
         $stmt = $pdo->prepare(
             'INSERT INTO users (school_id, username, password_hash, full_name, email, role_id,
-                                is_active, is_platform_admin, must_change_password)
-             VALUES (NULL, :username, :hash, :name, :email, :role, 1, 1, 1)'
+                                is_active, is_platform_admin, must_change_password, activated_at)
+             VALUES (NULL, :username, :hash, :name, :email, :role, 1, 1, 0, NULL)'
         );
         $stmt->execute([
             'username' => $username,
-            'hash' => password_hash($password, PASSWORD_DEFAULT),
+            'hash' => PasswordHasher::hash(bin2hex(random_bytes(32))),
             'name' => $fullName,
             'email' => $email === '' ? null : $email,
             'role' => (int) $roleId,
@@ -196,7 +177,7 @@ try {
              VALUES (NULL, :action, NULL, :detail, :now)'
         )->execute([
             'action' => 'platform.operator.created',
-            'detail' => 'Created platform operator ' . $username,
+            'detail' => 'Created pending platform operator ' . $username,
             'now' => date('Y-m-d H:i:s'),
         ]);
 
@@ -208,10 +189,19 @@ try {
         throw $e;
     }
 
-    fwrite(STDOUT, "\nPlatform operator created.\n");
+    $code = (new AccountActivationService())->issue($id, null, AccountActivationService::PURPOSE_ACTIVATION);
+    if ($code['status'] !== 'ok') {
+        fwrite(STDERR, "The operator was created but its activation code could not be issued.\n");
+        fwrite(STDERR, "Issue [Account recovery code] from an existing operator before signing in.\n");
+        exit(1);
+    }
+
+    fwrite(STDOUT, "\nPlatform operator created (pending activation).\n");
     fwrite(STDOUT, 'Account ID: ' . $id . "\n");
     fwrite(STDOUT, 'Username:   ' . platformCliText($username) . "\n");
-    fwrite(STDOUT, "The account must change its password at first sign-in.\n");
+    fwrite(STDOUT, 'Code:       ' . $code['code'] . "\n");
+    fwrite(STDOUT, 'Expires:    ' . $code['expires_at'] . "\n");
+    fwrite(STDOUT, "This code is shown once. Give it to the operator; they choose their own password at /activate.\n");
     fwrite(STDOUT, "Open /platform after signing in.\n");
     exit(0);
 } catch (Throwable $e) {

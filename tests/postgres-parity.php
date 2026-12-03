@@ -198,7 +198,6 @@ try {
         'admin_full_name' => 'PG Admin',
         'admin_username' => 'pg_admin',
         'admin_email' => 'pg-admin@example.test',
-        'admin_password' => 'PgSecondSchool!2026',
         ], null);
     } catch (Throwable $e) {
         check(false, 'Platform provisioning completes on PostgreSQL: '
@@ -213,6 +212,15 @@ try {
     check($secondModules > 0, 'The provisioned school receives its own module registry');
     check((int) $pdo->query("SELECT COUNT(*) FROM users WHERE username = 'pg_admin' AND school_id = {$secondId}")->fetchColumn() === 1,
         'The first school administrator belongs to the new school only');
+    $pgAdmin = $pdo->query("SELECT id, activated_at FROM users WHERE username = 'pg_admin'")->fetch();
+    check($pgAdmin !== false && $pgAdmin['activated_at'] === null,
+        'The first administrator starts pending activation on PostgreSQL');
+    check(($provisioned['code'] ?? '') !== '' && str_starts_with((string) $provisioned['code'], 'NZA-'),
+        'Provisioning returns a one-time activation code on PostgreSQL');
+    $pgAdminId = $pgAdmin === false ? 0 : (int) $pgAdmin['id'];
+    check((int) $pdo->query(
+        'SELECT COUNT(*) FROM account_activation_tokens WHERE user_id = ' . $pgAdminId . ' AND purpose = \'activation\' AND active_slot = 1'
+    )->fetchColumn() === 1, 'Exactly one active activation token is stored on PostgreSQL');
 
     App\Services\TenantContext::set($secondId);
     check((int) $pdo->query('SELECT COUNT(*) FROM students WHERE school_id = ' . $secondId)->fetchColumn() === 0,
@@ -222,7 +230,6 @@ try {
         $platform->provision([
             'name' => 'PG Duplicate', 'name_ar' => 'مكرر', 'slug' => 'pg-second-school',
             'default_locale' => 'en', 'admin_full_name' => 'Other', 'admin_username' => 'pg_admin2',
-            'admin_password' => 'PgSecondSchool!2026',
         ], null);
     } catch (Throwable $e) {
         $duplicateRefused = true;

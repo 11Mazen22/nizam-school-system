@@ -63,7 +63,7 @@ function navDestinations(): array
 
     $out = [];
     foreach ($matches as $match) {
-        preg_match_all("/'([a-z_]+\\.[a-z_]+)'/", (string) $match[4], $permissions);
+        preg_match_all("/'([a-z_]+(?:\\.[a-z_]+)+)'/", (string) $match[4], $permissions);
         $out[(string) $match[2]] = [
             'key' => (string) $match[1],
             'label' => (string) $match[3],

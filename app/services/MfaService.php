@@ -66,7 +66,7 @@ final class MfaService
             for ($i = 0; $i < self::RECOVERY_COUNT; $i++) {
                 $plain = $this->newRecoveryCode();
                 $codes[] = $plain;
-                $insert->execute(['id' => $userId, 'hash' => password_hash($this->normalizeRecoveryCode($plain), PASSWORD_DEFAULT)]);
+                $insert->execute(['id' => $userId, 'hash' => PasswordHasher::hash($this->normalizeRecoveryCode($plain))]);
             }
 
             $pdo->commit();
@@ -91,7 +91,7 @@ final class MfaService
         );
         $stmt->execute(['id' => $userId]);
         $user = $stmt->fetch();
-        if ($user === false || !password_verify($password, (string) $user['password_hash'])) {
+        if ($user === false || !PasswordHasher::verify($password, (string) $user['password_hash'])) {
             return false;
         }
         if (!$this->verify($user, $code)) {
@@ -133,7 +133,7 @@ final class MfaService
         );
         $stmt->execute(['id' => $userId]);
         foreach ($stmt->fetchAll() as $row) {
-            if (password_verify($normalized, (string) $row['code_hash'])) {
+            if (PasswordHasher::verify($normalized, (string) $row['code_hash'])) {
                 $mark = Database::connection()->prepare(
                     'UPDATE mfa_recovery_codes SET used_at = CURRENT_TIMESTAMP WHERE id = :id AND used_at IS NULL'
                 );

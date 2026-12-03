@@ -9,36 +9,36 @@ use App\Repositories\UserRepository;
 use Throwable;
 
 /**
- * The assisted path: an administrator who is already signed in gives a
- * colleague a one-time temporary password.
+ * The assisted path: an administrator who is already signed in gives the
+ * account holder a one-time code.
  *
- * The temporary password is deliberately readable and typeable (no
- * ambiguous characters) because it will be spoken over the phone or written
- * on a slip of paper. It is shown exactly once; the account must replace it
- * before it can reach any other screen, and every existing session for that
- * account is signed out at the same moment.
+ * The administrator never chooses, sees or resets a password. The system
+ * mints a code for an existing account; the holder redeems it at /activate
+ * and chooses their own password. The code is shown exactly once, for offline
+ * hand-over, and only a SHA-256 lookup digest plus password_hash() are stored.
  *
- * This is not a recovery *secret*: it is a credential, so it is never stored
- * in plaintext, never logged, and never placed in a URL.
+ * The printed Recovery Card remains a separate credential for the case where
+ * no administrator is available.
  */
 final class AssistedRecoveryService
 {
-    /** No I, L, O, U; grouped for reading aloud. */
-    private const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-    private const GROUPS = 4;
-    private const GROUP_LENGTH = 4;
-
     public function __construct(
         private readonly UserRepository $users = new UserRepository(),
     ) {
     }
 
     /**
-     * @return array{status:'ok', password:string, username:string, full_name:string, user_id:int}
-     *     |array{status:'not_found'|'inactive'}
+     * Issue a single-use activation or recovery code for an existing account.
+     *
+     * @return array{status:'ok', code:string, code_prefix:string, purpose:string,
+     *               expires_at:string, user_id:int, username:string, full_name:string}
+     *     |array{status:'unavailable'|'not_found'|'inactive'|'invalid_purpose'}
      */
-    public function issueTemporaryPassword(int $userId, ?int $actorId = null): array
-    {
+    public function issueCode(
+        int $userId,
+        ?int $actorId = null,
+        string $purpose = AccountActivationService::PURPOSE_RECOVERY
+    ): array {
         $user = $this->users->find($userId);
         if ($user === null) {
             return ['status' => 'not_found'];
@@ -47,20 +47,20 @@ final class AssistedRecoveryService
             return ['status' => 'inactive'];
         }
 
-        $password = self::temporaryPassword();
-        $this->users->replacePassword($userId, password_hash($password, PASSWORD_BCRYPT), true);
-        $this->users->unlock($userId);
+        $result = (new AccountActivationService())->issue($userId, $actorId, $purpose);
+        if ($result['status'] !== 'ok') {
+            return $result;
+        }
 
-        $this->audit('recovery.admin_reset', $userId, $actorId, [
+        $this->audit('recovery.code_issued', $userId, $actorId, [
             'username' => (string) $user['username'],
+            'purpose' => $purpose,
+            'code_prefix' => $result['code_prefix'],
         ]);
 
-        return [
-            'status' => 'ok',
-            'password' => $password,
+        return $result + [
             'username' => (string) $user['username'],
             'full_name' => (string) $user['full_name'],
-            'user_id' => $userId,
         ];
     }
 
@@ -91,21 +91,6 @@ final class AssistedRecoveryService
         return (new RecoveryKeyService())->revokeForUser($userId, $actorId);
     }
 
-    /**
-     * A temporary password with ~80 bits of entropy, in five readable groups.
-     * Example: NZT-7K2P-9QRS-4M6X-8V3B
-     */
-    public static function temporaryPassword(): string
-    {
-        $bytes = '';
-        $max = strlen(self::ALPHABET) - 1;
-        for ($i = 0; $i < self::GROUPS * self::GROUP_LENGTH; $i++) {
-            $bytes .= self::ALPHABET[random_int(0, $max)];
-        }
-
-        return 'NZT-' . implode('-', str_split($bytes, self::GROUP_LENGTH));
-    }
-
     /** @param array<string,mixed> $metadata */
     private function audit(string $action, int $userId, ?int $actorId, array $metadata): void
     {
@@ -120,8 +105,8 @@ final class AssistedRecoveryService
                 (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0')
             );
         } catch (Throwable) {
-            // The credential change is already committed; a failed audit row
-            // must not turn a successful reset into an error page.
+            // The code is already committed; a failed audit row must not turn
+            // a successful issue into an error page.
         }
     }
 }

@@ -67,24 +67,40 @@ final class PlatformController extends Controller
             'admin_full_name' => (string) $request->post('admin_full_name', ''),
             'admin_username' => (string) $request->post('admin_username', ''),
             'admin_email' => (string) $request->post('admin_email', ''),
-            'admin_password' => (string) $request->post('admin_password', ''),
         ];
 
         try {
             $result = $this->platform->provision($input, (int) ($_SESSION['user_id'] ?? 0) ?: null);
-            Flash::success(__('platform.created', ['name' => $input['name']]));
-            Response::redirect('/platform/schools/' . $result['school_id']);
         } catch (InvalidArgumentException $e) {
             $this->view('platform/create', [
                 'old' => $input,
                 'error' => $e->getMessage(),
             ]);
+            return;
         } catch (RuntimeException $e) {
             $this->view('platform/create', [
                 'old' => $input,
                 'error' => 'provision_failed',
             ]);
+            return;
         }
+
+        if (($result['code'] ?? '') === '') {
+            Flash::success(__('platform.created', ['name' => $input['name']]));
+            Response::redirect('/platform/schools/' . $result['school_id']);
+            return;
+        }
+
+        $this->view('users/activation-code', [
+            'code' => $result['code'],
+            'code_prefix' => $result['code_prefix'],
+            'purpose' => \App\Services\AccountActivationService::PURPOSE_ACTIVATION,
+            'username' => $result['admin_username'],
+            'full_name' => $result['admin_full_name'],
+            'expires_at' => $result['expires_at'],
+            'backUrl' => '/platform/schools/' . $result['school_id'],
+            'backLabel' => __('platform.back_to_school'),
+        ]);
     }
 
     /** GET /platform/schools/{id} */

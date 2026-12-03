@@ -7,36 +7,29 @@ namespace App\Services;
 use App\Repositories\UserRepository;
 
 /**
- * Nizam -- authentication (§C: "password_hash() (bcrypt); session ID
- * regenerated on login"; §O-16's dual throttle via LoginThrottleService).
+ * Nizam -- authentication.
+ *
+ * Passwords are written as Argon2id where the runtime supports it (bcrypt on
+ * an older build), and a successful sign-in transparently rehashes an older
+ * stored value without asking the holder to change anything. The session ID
+ * is regenerated at the moment privilege changes, and LoginThrottleService
+ * provides the dual per-account / per-IP throttle.
  *
  * Deliberately returns a generic "invalid" result for both a wrong password
  * AND a username that doesn't exist at all -- the two are indistinguishable
  * to the caller, which is what stops this endpoint being used to enumerate
- * valid usernames.
+ * valid usernames. A pending account only reveals itself after the correct
+ * password, which nobody but its holder can supply.
  */
 final class AuthService
 {
-    /**
-     * A precomputed bcrypt hash of a value nobody will ever type, used to
-     * keep password_verify()'s cost constant when there is no real user row
-     * to check against. Without this, "unknown username" returns almost
-     * instantly while "known username, wrong password" takes the ~100ms
-     * bcrypt costs -- a measurable timing side-channel that would let an
-     * attacker enumerate valid usernames even though both cases return the
-     * identical generic message. Found during the Phase 4 audit; the
-     * docblock below already claimed this indistinguishability as the
-     * design intent, but the implementation didn't fully deliver it.
-     */
-    private const DUMMY_HASH = '$2y$10$B.SHslrJtargRrLPpLjStOMLxoCa7Dc26ccDsiamW14pCj4L2pBZ.';
-
     public function __construct(
         private readonly UserRepository $users = new UserRepository(),
         private readonly LoginThrottleService $throttle = new LoginThrottleService(),
     ) {
     }
 
-    /** @return array{status: 'ok'|'mfa_required'|'invalid'|'locked'|'throttled', lockedUntil?: string} */
+    /** @return array{status: 'ok'|'mfa_required'|'pending'|'invalid'|'locked'|'throttled', lockedUntil?: string} */
     public function attempt(string $username, string $password, string $ip): array
     {
         if ($this->throttle->isIpThrottled($ip)) {
@@ -46,10 +39,10 @@ final class AuthService
         $user = $this->users->findByUsername($username);
 
         if ($user === null || (int) $user['is_active'] !== 1) {
-            // Burn the same bcrypt cost an existing user's check would take,
+            // Burn the same hashing cost an existing user's check would take,
             // so this branch and the "wrong password" branch below are not
-            // distinguishable by response time -- see DUMMY_HASH's docblock.
-            password_verify($password, self::DUMMY_HASH);
+            // distinguishable by response time.
+            PasswordHasher::burnDummyVerification($password);
             $this->throttle->recordUnknownUsername($username, $ip);
             return ['status' => 'invalid'];
         }
@@ -58,9 +51,26 @@ final class AuthService
             return ['status' => 'locked', 'lockedUntil' => $this->throttle->accountLockedUntil($user)];
         }
 
-        if (!password_verify($password, $user['password_hash'])) {
+        if (!PasswordHasher::verify($password, (string) $user['password_hash'])) {
             $this->throttle->recordFailure($user, $ip);
             return ['status' => 'invalid'];
+        }
+
+        // A provisioned account has no chosen password until its activation
+        // code is redeemed. Reaching this branch requires the correct (random,
+        // never-displayed) placeholder, so it is safe to name the state.
+        if (empty($user['activated_at'])) {
+            $this->throttle->recordFailure($user, $ip);
+            return ['status' => 'pending'];
+        }
+
+        // Upgrade an older hash at the only moment the plaintext password is
+        // available. This does not change the credential, so the session
+        // epoch is untouched.
+        if (PasswordHasher::needsRehash((string) $user['password_hash'])) {
+            $newHash = PasswordHasher::hash($password);
+            $this->users->rehashPassword((int) $user['id'], $newHash);
+            $user['password_hash'] = $newHash;
         }
 
         if ((new MfaService())->enabled($user)) {

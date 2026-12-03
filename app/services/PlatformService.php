@@ -85,7 +85,6 @@ final class PlatformService
         $adminName = trim((string) ($input['admin_full_name'] ?? ''));
         $adminUsername = trim((string) ($input['admin_username'] ?? ''));
         $adminEmail = trim((string) ($input['admin_email'] ?? ''));
-        $password = (string) ($input['admin_password'] ?? '');
         $locale = (string) ($input['default_locale'] ?? 'ar');
 
         if ($name === '' || mb_strlen($name) > 150) {
@@ -105,9 +104,6 @@ final class PlatformService
         }
         if ($adminEmail !== '' && filter_var($adminEmail, FILTER_VALIDATE_EMAIL) === false) {
             throw new InvalidArgumentException('admin_email');
-        }
-        if (strlen($password) < 10) {
-            throw new InvalidArgumentException('password');
         }
         if (!in_array($locale, ['ar', 'en'], true)) {
             throw new InvalidArgumentException('locale');
@@ -150,17 +146,18 @@ final class PlatformService
 
             (new \App\Repositories\ModuleRepository())->seedDefaultsForSchool($schoolId, $actorId);
 
-            // must_change_password is BOOLEAN on PostgreSQL and SMALLINT on
-            // MySQL; the other two flags are SMALLINT on both engines.
-            $mustChange = $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'TRUE' : '1';
+            // The first administrator chooses their own password when they
+            // redeem a one-time activation code. The platform operator never
+            // supplies or sees one, and the account starts pending.
+            $placeholder = PasswordHasher::hash(bin2hex(random_bytes(32)));
             $adminId = Database::insert(
                 $pdo,
-                'INSERT INTO users (school_id, username, password_hash, full_name, email, role_id, is_active, is_platform_admin, must_change_password)
-                 VALUES (:school, :username, :hash, :name, :email, :role, 1, 0, ' . $mustChange . ')',
+                'INSERT INTO users (school_id, username, password_hash, full_name, email, role_id, is_active, is_platform_admin, activated_at)
+                 VALUES (:school, :username, :hash, :name, :email, :role, 1, 0, NULL)',
                 [
                     'school' => $schoolId,
                     'username' => $adminUsername,
-                    'hash' => password_hash($password, PASSWORD_DEFAULT),
+                    'hash' => $placeholder,
                     'name' => $adminName,
                     'email' => $adminEmail === '' ? null : $adminEmail,
                     'role' => $adminRoleId,
@@ -180,8 +177,6 @@ final class PlatformService
             );
 
             $pdo->commit();
-
-            return ['school_id' => $schoolId, 'admin_id' => $adminId];
         } catch (PDOException $e) {
             $pdo->rollBack();
             throw new RuntimeException('provision_failed', 0, $e);
@@ -189,6 +184,24 @@ final class PlatformService
             $pdo->rollBack();
             throw $e;
         }
+
+        // The school and its pending administrator are committed. Mint the
+        // one-time code the platform operator will hand to that administrator.
+        $code = (new AccountActivationService())->issue(
+            $adminId,
+            $actorId,
+            AccountActivationService::PURPOSE_ACTIVATION
+        );
+
+        return [
+            'school_id' => $schoolId,
+            'admin_id' => $adminId,
+            'admin_username' => $adminUsername,
+            'admin_full_name' => $adminName,
+            'code' => $code['status'] === 'ok' ? $code['code'] : '',
+            'code_prefix' => $code['status'] === 'ok' ? $code['code_prefix'] : '',
+            'expires_at' => $code['status'] === 'ok' ? $code['expires_at'] : '',
+        ];
     }
 
     /**

@@ -30,15 +30,17 @@ try {
         throw new LogicException('Reordered bilingual headers mapped incorrectly');
     }
     $checks++;
-    try {
-        (new App\Services\UserService())->update(0, 'unused', 'unused', 'admin', 'short');
-        throw new LogicException('Invalid password accepted');
-    } catch (RuntimeException $expected) {
-        if ($expected->getMessage() !== 'password_too_short') {
-            throw $expected;
-        }
-        $checks++;
+    // Import never carries a password: the person chooses their own at
+    // activation. The only pre-write password rule left is the shared policy
+    // the activation screen uses, so prove it still rejects a weak choice.
+    if (App\Services\PasswordPolicyService::validate('short', 'short', 'unused', 'Unused') !== App\Services\PasswordPolicyService::ERR_TOO_SHORT) {
+        throw new LogicException('Short password accepted');
     }
+    $checks++;
+    if (App\Services\PasswordPolicyService::validate('Quiet-Harbor-7788!', 'Quiet-Harbor-7788!', 'unused', 'Unused') !== null) {
+        throw new LogicException('Strong password rejected');
+    }
+    $checks++;
     echo "PASS: {$checks} import and pre-write validation checks\n";
 } finally {
     unlink($path);

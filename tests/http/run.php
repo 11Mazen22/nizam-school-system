@@ -1711,14 +1711,109 @@ try {
     same(302, $admin->post('/hr/departments', ['code' => 'HTTPD', 'name_en' => 'HTTP Dept', 'name_ar' => 'قسم اختبار', '_csrf_token' => $formToken])['status'], 'POST /hr/departments redirects');
     same($departmentsBefore + 1, $count('staff_departments'), 'POST /hr/departments persisted one department');
 
-    // Users (create + duplicate rejection)
+    // Users: provisioned only from an authoritative person record, with a
+    // one-time activation code instead of an administrator-chosen password.
     $before = $count('users');
-    same(302, $admin->post('/users', ['username' => 'http_created', 'password' => 'Str0ng!Pass2026', 'full_name' => 'HTTP Created User', 'role_code' => 'staff', 'email' => 'http.created@example.com', '_csrf_token' => $formToken])['status'], 'POST /users redirects');
-    same($before + 1, $count('users'), 'POST /users persisted one user');
-    same(302, $admin->post('/users', ['username' => 'http_created', 'password' => 'Str0ng!Pass2026', 'full_name' => 'Duplicate User', 'role_code' => 'staff', '_csrf_token' => $formToken])['status'], 'Duplicate username is rejected');
+    $provision = $admin->post('/users', [
+        'person' => 'teacher:' . $teacherId,
+        'role_code' => 'teacher',
+        'username' => 'http_created',
+        'email' => 'http.created@example.com',
+        '_csrf_token' => $formToken,
+    ]);
+    same(200, $provision['status'], 'Provisioning a person renders the one-time code');
+    ok(strpos($provision['body'], 'NZA-') !== false, 'The activation code is shown exactly once');
+    same($before + 1, $count('users'), 'POST /users persisted one pending account');
+    same('1', $scalar("SELECT activated_at IS NULL FROM users WHERE username = 'http_created'"), 'A provisioned account starts pending');
+    same(1, (int) $scalar("SELECT COUNT(*) FROM person_account_links WHERE person_type = 'teacher' AND person_id = {$teacherId} AND unlinked_at IS NULL"), 'Provisioning creates the explicit identity link');
+
+    same(302, $admin->post('/users', [
+        'person' => 'teacher:' . $teacherId,
+        'role_code' => 'teacher',
+        'username' => 'http_second',
+        '_csrf_token' => $formToken,
+    ])['status'], 'The same person cannot be provisioned twice');
+    same($before + 1, $count('users'), 'Duplicate person created no row');
+
+    same(302, $admin->post('/users', [
+        'person' => 'student:' . $studentId,
+        'role_code' => 'student',
+        'username' => 'http_created',
+        '_csrf_token' => $formToken,
+    ])['status'], 'A duplicate username is rejected');
     same($before + 1, $count('users'), 'Duplicate username created no row');
-    same(302, $admin->post('/users', ['username' => 'ab', 'password' => 'Str0ng!Pass2026', 'full_name' => 'Bad Username', 'role_code' => 'staff', '_csrf_token' => $formToken])['status'], 'Invalid username is rejected');
-    same($before + 1, $count('users'), 'Invalid username created no row');
+
+    same(302, $admin->post('/users', [
+        'person' => 'teacher:999999',
+        'role_code' => 'teacher',
+        'username' => 'http_missing',
+        '_csrf_token' => $formToken,
+    ])['status'], 'A missing person record is rejected');
+    same($before + 1, $count('users'), 'Missing person created no row');
+
+    same(302, $admin->post('/users', [
+        'person' => 'student:' . $studentId,
+        'role_code' => 'teacher',
+        'username' => 'http_wrong_role',
+        '_csrf_token' => $formToken,
+    ])['status'], 'A role that does not match the person is rejected');
+    same($before + 1, $count('users'), 'Role/person mismatch created no row');
+
+    same(302, $admin->post('/users', [
+        'person' => '',
+        'role_code' => 'staff',
+        'username' => 'http_no_person',
+        '_csrf_token' => $formToken,
+    ])['status'], 'An account without a person record is rejected');
+    same($before + 1, $count('users'), 'No person record created no row');
+
+    ok(!str_contains($admin->get('/users')['body'], 'name="password"'), 'The account form has no password field an administrator could fill');
+
+    // End-to-end activation: the one-time code shown once to the administrator
+    // is redeemed by the account holder, who chooses the password. No e-mail is
+    // involved, so this is also the offline hand-over path.
+    preg_match('/(NZA(?:-[0-9A-HJKMNP-TV-Z]{4}){5})/', $provision['body'], $codeMatch);
+    $activationCode = $codeMatch[1] ?? '';
+    ok($activationCode !== '', 'The provisioning page shows the full one-time code once');
+
+    $activate = new Browser($base, 'activate');
+    $activatePage = $activate->get('/activate');
+    same(200, $activatePage['status'], 'GET /activate renders for an anonymous visitor');
+    $activateToken = $activate->csrf($activatePage['body']);
+    ok($activateToken !== null, 'The activation form carries a CSRF token');
+
+    $codeStep = $activate->post('/activate', ['code' => $activationCode, '_csrf_token' => (string) $activateToken]);
+    same(200, $codeStep['status'], 'A valid activation code advances to the password step');
+    ok(str_contains($codeStep['body'], 'http_created'), 'The password step names the account being activated');
+    ok(!str_contains($codeStep['body'], 'activation_pending_code'), 'The raw code is never echoed back into the page');
+
+    $chosen = 'Quiet-Harbor-7788!';
+    $completed = $activate->post('/activate/password', [
+        'password' => $chosen,
+        'password_confirm' => $chosen,
+        '_csrf_token' => (string) $activate->csrf($codeStep['body']),
+    ]);
+    same(200, $completed['status'], 'Choosing a password completes activation');
+    ok(!str_contains($completed['body'], 'alert-danger'), 'No error is shown after a valid activation');
+    same('0', $scalar("SELECT activated_at IS NULL FROM users WHERE username = 'http_created'"), 'The account is activated in the database');
+    ok(password_verify($chosen, $scalar("SELECT password_hash FROM users WHERE username = 'http_created'")), 'The stored hash matches the password the person chose');
+    same('0', $scalar("SELECT must_change_password FROM users WHERE username = 'http_created'"), 'The account is not forced to change the password it just chose');
+
+    $replay = new Browser($base, 'activate-replay');
+    $replayPage = $replay->get('/activate');
+    $replayStep = $replay->post('/activate', ['code' => $activationCode, '_csrf_token' => (string) $replay->csrf($replayPage['body'])]);
+    same(200, $replayStep['status'], 'A used code returns to the code step');
+    ok(str_contains($replayStep['body'], 'name="code"') && !str_contains($replayStep['body'], 'name="password_confirm"'), 'A spent code cannot reach the password step again');
+
+    $activatedLogin = new Browser($base, 'activated-login');
+    $activatedForm = $activatedLogin->get('/login');
+    $activatedSignIn = $activatedLogin->post('/login', [
+        'username' => 'http_created',
+        'password' => $chosen,
+        '_csrf_token' => (string) $activatedLogin->csrf($activatedForm['body']),
+    ]);
+    same(302, $activatedSignIn['status'], 'The person can sign in with the password they chose');
+    same(200, $activatedLogin->get('/dashboard')['status'], 'The activated account reaches the dashboard');
 
     // Render the conditional unread-notification action. This path previously
     // referenced CsrfMiddleware before importing it and only crashed when an

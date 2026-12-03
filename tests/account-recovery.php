@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/bootstrap.php';
 
+use App\Services\AccountActivationService;
 use App\Services\AssistedRecoveryService;
 use App\Services\PasswordPolicyService;
 use App\Services\RecoveryConsoleKitService;
@@ -167,23 +168,38 @@ recCheck(
     'A long Arabic passphrase is accepted'
 );
 
-// ------------------------------------------------------- temporary passwords
-$temporary = AssistedRecoveryService::temporaryPassword();
+// ------------------------------------------------------- one-time codes
+$code = AccountActivationService::generateCode();
 recCheck(
-    (bool) preg_match('/^NZT(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $temporary),
-    'Temporary password has the readable NZT-XXXX-... shape',
-    $temporary
+    (bool) preg_match('/^NZA(-[0-9A-HJKMNP-TV-Z]{4}){5}$/', $code),
+    'An activation code has the readable NZA-XXXX-... shape',
+    $code
 );
 recCheck(
-    strcspn($temporary, 'ILOU') === strlen($temporary),
-    'Temporary password avoids ambiguous characters (I, L, O, U)'
+    strcspn($code, 'ILOU') === strlen($code),
+    'Activation codes avoid ambiguous characters (I, L, O, U)'
+);
+recCheck(
+    AccountActivationService::isWellFormed(AccountActivationService::normalize($code)),
+    'A generated activation code passes its own routing check'
+);
+$recovery = AccountActivationService::generateCode(AccountActivationService::PURPOSE_RECOVERY);
+recCheck(
+    (bool) preg_match('/^NZR(-[0-9A-HJKMNP-TV-Z]{4}){5}$/', $recovery),
+    'A recovery code is distinguishable from an activation code'
 );
 
 $batch = [];
 for ($i = 0; $i < 200; $i++) {
-    $batch[] = AssistedRecoveryService::temporaryPassword();
+    $batch[] = AccountActivationService::generateCode();
 }
-recCheck(count(array_unique($batch)) === 200, 'Temporary passwords do not repeat');
+recCheck(count(array_unique($batch)) === 200, 'One-time codes do not repeat');
+
+recCheck(
+    method_exists(AccountActivationService::class, 'redeem')
+        && !method_exists(AssistedRecoveryService::class, 'temporaryPassword'),
+    'The administrator path issues a code, not a temporary password'
+);
 
 // ------------------------------------------------------ common-password list
 $list = dirname(__DIR__) . '/resources/security/common-passwords.txt';

@@ -85,19 +85,21 @@ $t = [
         'inactive' => 'موقوف',
         'locked' => 'مقفل',
         'unlocked' => 'غير مقفل',
-        'must_change' => 'كلمة مرور مؤقتة',
-        'reset' => 'إصدار كلمة مرور مؤقتة',
+        'must_change' => 'يجب تغيير كلمة المرور',
+        'reset' => 'إصدار رمز استرداد',
         'unlock' => 'إلغاء القفل',
-        'confirm_reset' => 'إصدار كلمة مرور مؤقتة لهذا الحساب؟ ستُنهى جلساته الحالية، وسيُطلب منه تغييرها عند أول دخول.',
-        'temp_title' => 'كلمة المرور المؤقتة',
-        'temp_once' => 'تظهر مرة واحدة. سلّمها لصاحب الحساب، ثم أغلق هذه الصفحة.',
+        'confirm_reset' => 'إصدار رمز استرداد لمرة واحدة لهذا الحساب؟ سيختار صاحبه كلمة مرور جديدة في شاشة التفعيل.',
+        'temp_title' => 'رمز الاسترداد',
+        'temp_once' => 'يظهر مرة واحدة. سلّمه لصاحب الحساب ليستخدمه في شاشة التفعيل، ثم أغلق هذه الصفحة.',
+        'temp_expires' => 'تنتهي الصلاحية',
         'temp_for' => 'الحساب',
         'done_unlock' => 'أُلغي قفل الحساب.',
         'error' => 'تعذّر تنفيذ العملية',
         'error_db' => 'تعذّر الاتصال بقاعدة البيانات. راجع config.php وتأكد من تشغيل الخادم.',
         'error_api' => 'تعذّر الاتصال بالموقع. تحقّق من العنوان والرمز في config.php.',
         'error_api_auth' => 'رمز وحدة الاستعادة غير صالح أو منتهي. أنشئ رمزًا جديدًا من شاشة الأمان في الموقع.',
-        'error_inactive' => 'هذا الحساب موقوف؛ لا يمكن إصدار كلمة مرور له.',
+        'error_inactive' => 'هذا الحساب موقوف؛ لا يمكن إصدار رمز له.',
+        'error_unavailable' => 'قاعدة البيانات لم تُحدَّث بعد لتدعم رموز الاسترداد. طبّق الترحيلات أولاً.',
         'error_not_found' => 'لم يعد هذا الحساب موجودًا.',
         'error_csrf' => 'انتهت صلاحية الصفحة. أعد المحاولة.',
         'no_js' => 'تعمل هذه الأداة بدون جافاسكربت.',
@@ -122,19 +124,21 @@ $t = [
         'inactive' => 'Disabled',
         'locked' => 'Locked',
         'unlocked' => 'Not locked',
-        'must_change' => 'Temporary password',
-        'reset' => 'Issue a temporary password',
+        'must_change' => 'Must change password',
+        'reset' => 'Issue a recovery code',
         'unlock' => 'Unlock',
-        'confirm_reset' => 'Issue a temporary password for this account? Its current sessions end and it must change the password at first sign-in.',
-        'temp_title' => 'Temporary password',
-        'temp_once' => 'Shown once. Hand it to the account holder, then close this page.',
+        'confirm_reset' => 'Issue a one-time recovery code for this account? Its holder will choose a new password at the activation screen.',
+        'temp_title' => 'Recovery code',
+        'temp_once' => 'Shown once. Hand it to the account holder for the activation screen, then close this page.',
+        'temp_expires' => 'Expires',
         'temp_for' => 'Account',
         'done_unlock' => 'The account was unlocked.',
         'error' => 'The action could not be completed',
         'error_db' => 'Could not reach the database. Check config.php and make sure the server is running.',
         'error_api' => 'Could not reach the site. Check the address and code in config.php.',
         'error_api_auth' => 'The console code is invalid or expired. Issue a new one from the site’s Security screen.',
-        'error_inactive' => 'This account is disabled; a password cannot be issued for it.',
+        'error_inactive' => 'This account is disabled; a code cannot be issued for it.',
+        'error_unavailable' => 'The database has not been upgraded to support recovery codes yet. Apply the migrations first.',
         'error_not_found' => 'That account no longer exists.',
         'error_csrf' => 'The page expired. Try again.',
         'no_js' => 'This tool works without JavaScript.',
@@ -156,28 +160,6 @@ function console_csrf(): string
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
     }
     return $_SESSION['csrf'];
-}
-
-function console_temp_password(): string
-{
-    $alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-    $max = strlen($alphabet) - 1;
-    $raw = '';
-    for ($i = 0; $i < 16; $i++) {
-        $raw .= $alphabet[random_int(0, $max)];
-    }
-    return 'NZT-' . implode('-', str_split($raw, 4));
-}
-
-/** True when the column exists and this DB user may read it. */
-function console_has_column(PDO $pdo, string $column): bool
-{
-    try {
-        $pdo->query('SELECT ' . $column . ' FROM users LIMIT 1');
-        return true;
-    } catch (Throwable) {
-        return false;
-    }
 }
 
 /** @return array{0:?PDO,1:?string} */
@@ -271,7 +253,37 @@ function console_lookup(array $config, string $query): array
     return ['ok' => true, 'users' => $stmt->fetchAll()];
 }
 
-/** @return array{ok:bool,error?:string,password?:string,user?:array<string,mixed>} */
+/** A one-time code in the same shape the application expects. */
+function console_activation_code(): string
+{
+    $alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    $max = strlen($alphabet) - 1;
+    $payload = '';
+    for ($i = 0; $i < 20; $i++) {
+        $payload .= $alphabet[random_int(0, $max)];
+    }
+    return 'NZR-' . implode('-', str_split($payload, 4));
+}
+
+function console_normalize_code(string $code): string
+{
+    $value = strtoupper(trim($code));
+    $value = (string) preg_replace('/[^A-Z0-9]+/', '', $value);
+    return strtr($value, ['O' => '0', 'I' => '1', 'L' => '1', 'U' => 'V']);
+}
+
+/** True when migration 117 has been applied on this database. */
+function console_has_activation_table(PDO $pdo): bool
+{
+    try {
+        $pdo->query('SELECT 1 FROM account_activation_tokens LIMIT 1');
+        return true;
+    } catch (Throwable) {
+        return false;
+    }
+}
+
+/** @return array{ok:bool,error?:string,code?:string,expires_at?:string,user?:array<string,mixed>} */
 function console_reset(array $config, int $userId): array
 {
     if (($config['mode'] ?? 'db') === 'api') {
@@ -279,10 +291,15 @@ function console_reset(array $config, int $userId): array
         if (!($result['ok'] ?? false)) {
             return ['ok' => false, 'error' => $result['error'] ?? 'network'];
         }
-        return ['ok' => true, 'password' => (string) $result['password'], 'user' => $result['user'] ?? []];
+        return [
+            'ok' => true,
+            'code' => (string) ($result['code'] ?? ''),
+            'expires_at' => (string) ($result['expires_at'] ?? ''),
+            'user' => $result['user'] ?? [],
+        ];
     }
 
-    [$pdo, $driver] = console_db($config);
+    [$pdo] = console_db($config);
     if ($pdo === null) {
         return ['ok' => false, 'error' => 'db'];
     }
@@ -295,29 +312,48 @@ function console_reset(array $config, int $userId): array
     if ((int) $user['is_active'] !== 1) {
         return ['ok' => false, 'error' => 'inactive'];
     }
-
-    $password = console_temp_password();
-    $true = $driver === 'pgsql' ? 'TRUE' : '1';
-
-    // An older installation may not have these columns yet (migration 065
-    // introduced them). The console still has to recover an account there, so
-    // it only writes the columns that exist instead of failing outright.
-    $sets = ['password_hash = :hash', 'failed_attempts = 0', 'locked_until = NULL'];
-    if (console_has_column($pdo, 'must_change_password')) {
-        $sets[] = 'must_change_password = ' . $true;
-    }
-    if (console_has_column($pdo, 'session_epoch')) {
-        $sets[] = 'session_epoch = session_epoch + 1';
+    if (!console_has_activation_table($pdo)) {
+        return ['ok' => false, 'error' => 'unavailable'];
     }
 
-    $update = $pdo->prepare(
-        'UPDATE users
-         SET ' . implode(', ', $sets) . '
-         WHERE id = :id AND is_active = ' . $true
-    );
-    $update->execute(['hash' => password_hash($password, PASSWORD_DEFAULT), 'id' => $userId]);
-    if ($update->rowCount() !== 1) {
-        return ['ok' => false, 'error' => 'not_found'];
+    $code = console_activation_code();
+    $normalized = console_normalize_code($code);
+    $digest = hash('sha256', $normalized);
+    $algorithm = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
+    $hash = password_hash($normalized, $algorithm);
+    $now = date('Y-m-d H:i:s');
+    $expires = date('Y-m-d H:i:s', time() + 24 * 3600);
+
+    // One active recovery code per account. A spent code stays as history.
+    $pdo->beginTransaction();
+    try {
+        $revoke = $pdo->prepare(
+            "UPDATE account_activation_tokens
+                SET active_slot = NULL, revoked_at = :now, revoked_by = NULL
+              WHERE user_id = :user AND purpose = 'recovery' AND active_slot = 1"
+        );
+        $revoke->execute(['now' => $now, 'user' => $userId]);
+
+        $insert = $pdo->prepare(
+            "INSERT INTO account_activation_tokens
+                (user_id, purpose, code_prefix, code_digest, code_hash, active_slot, issued_at, expires_at)
+             VALUES (:user, 'recovery', :prefix, :digest, :hash, 1, :issued, :expires)"
+        );
+        $insert->execute([
+            'user' => $userId,
+            'prefix' => substr($normalized, 0, 3) . '-' . substr($normalized, 3, 4),
+            'digest' => $digest,
+            'hash' => $hash,
+            'issued' => $now,
+            'expires' => $expires,
+        ]);
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['ok' => false, 'error' => 'unavailable'];
     }
 
     try {
@@ -326,17 +362,17 @@ function console_reset(array $config, int $userId): array
              VALUES (NULL, :action, :type, :id, :description, :ip)'
         );
         $log->execute([
-            'action' => 'recovery.console_reset',
+            'action' => 'recovery.console_code_issued',
             'type' => 'users',
             'id' => $userId,
-            'description' => 'Temporary password issued by the Recovery Console',
+            'description' => 'One-time recovery code issued by the Recovery Console',
             'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'),
         ]);
     } catch (Throwable) {
-        // The reset is committed; audit is best-effort in the offline kit.
+        // The code is committed; audit is best-effort in the offline kit.
     }
 
-    return ['ok' => true, 'password' => $password, 'user' => $user];
+    return ['ok' => true, 'code' => $code, 'expires_at' => $expires, 'user' => $user];
 }
 
 /** @return array{ok:bool,error?:string} */
@@ -370,7 +406,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'reset' && $userId > 0) {
         $result = console_reset($config, $userId);
         $_SESSION['flash'] = $result['ok']
-            ? ['type' => 'temp', 'password' => $result['password'], 'user' => $result['user']]
+            ? ['type' => 'temp', 'code' => $result['code'], 'expires_at' => $result['expires_at'] ?? '', 'user' => $result['user']]
             : ['type' => 'error', 'message' => $tr('error_' . ($result['error'] ?? 'error'))];
     } elseif ($action === 'unlock' && $userId > 0) {
         $result = console_unlock($config, $userId);
@@ -472,7 +508,10 @@ $siteCode = (string) ($config['site_code'] ?? '');
     <?php if (($flash['type'] ?? '') === 'temp'): ?>
       <div class="card temp">
         <div class="note"><?= $e($tr('temp_title')) ?> — <?= $e((string) ($flash['user']['username'] ?? '')) ?></div>
-        <p><code><?= $e((string) ($flash['password'] ?? '')) ?></code></p>
+        <p><code><?= $e((string) ($flash['code'] ?? '')) ?></code></p>
+        <?php if (($flash['expires_at'] ?? '') !== ''): ?>
+          <div class="note"><?= $e($tr('temp_expires')) ?>: <span dir="ltr"><?= $e((string) $flash['expires_at']) ?></span></div>
+        <?php endif; ?>
         <div class="note"><?= $e($tr('temp_once')) ?></div>
       </div>
     <?php elseif (($flash['type'] ?? '') === 'success'): ?>

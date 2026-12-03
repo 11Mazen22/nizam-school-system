@@ -68,7 +68,7 @@ final class RecoveryConsoleTokenService
             );
             $stmt->execute([
                 'digest' => hash('sha256', $normalized),
-                'hash' => password_hash($normalized, PASSWORD_DEFAULT),
+                'hash' => PasswordHasher::hash($normalized),
                 'issued' => self::timestamp(time()),
                 'expires' => self::timestamp($expiresAt),
             ]);
@@ -117,7 +117,7 @@ final class RecoveryConsoleTokenService
 
         return $row !== false
             && strtotime((string) $row['expires_at']) > time()
-            && password_verify($normalized, (string) $row['token_hash']);
+            && PasswordHasher::verify($normalized, (string) $row['token_hash']);
     }
 
     public static function revoke(): void

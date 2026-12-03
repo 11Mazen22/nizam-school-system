@@ -70,9 +70,10 @@ final class ModuleRepository
      */
     public function allForSchool(int $schoolId): array
     {
-        $stmt = Database::connection()->prepare(
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
             'SELECT m.id, m.module_key, m.name_en, m.name_ar, m.description_en, m.description_ar,
-                    m.category, COALESCE(sm.is_enabled, m.is_enabled) AS is_enabled,
+                    m.category, ' . self::enabledExpression($pdo) . ' AS is_enabled,
                     m.is_core, m.settings, m.installed_at, m.updated_at
              FROM installed_modules m
              LEFT JOIN school_modules sm
@@ -87,8 +88,9 @@ final class ModuleRepository
     /** @return array<string,bool> */
     public function enabledMapForSchool(int $schoolId): array
     {
-        $stmt = Database::connection()->prepare(
-            'SELECT m.module_key, COALESCE(sm.is_enabled, m.is_enabled) AS is_enabled
+        $pdo = Database::connection();
+        $stmt = $pdo->prepare(
+            'SELECT m.module_key, ' . self::enabledExpression($pdo) . ' AS is_enabled
              FROM installed_modules m
              LEFT JOIN school_modules sm
                     ON sm.module_key = m.module_key AND sm.school_id = :school'
@@ -101,6 +103,23 @@ final class ModuleRepository
         }
 
         return $map;
+    }
+
+    /**
+     * One school's override, falling back to the catalog default.
+     *
+     * PostgreSQL stores the catalog flag as BOOLEAN but an earlier release
+     * created school_modules.is_enabled as SMALLINT (a mechanical translation
+     * of MySQL's TINYINT). COALESCE refuses to mix those two types, which broke
+     * every authenticated page on PostgreSQL. Migration 118 converts the
+     * column, and this expression stays correct whether or not that conversion
+     * has run yet: both SMALLINT and BOOLEAN cast cleanly to INTEGER.
+     */
+    private static function enabledExpression(PDO $pdo): string
+    {
+        return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
+            ? 'COALESCE((sm.is_enabled::int <> 0), m.is_enabled)'
+            : 'COALESCE(sm.is_enabled, m.is_enabled)';
     }
 
     /**
@@ -136,7 +155,7 @@ final class ModuleRepository
         $pdo = Database::connection();
         $sql = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
             ? 'INSERT INTO school_modules (school_id, module_key, is_enabled, updated_by, updated_at)
-               SELECT :school, m.module_key, CASE WHEN m.is_enabled THEN 1 ELSE 0 END, :actor, :now
+               SELECT :school, m.module_key, m.is_enabled, :actor, :now
                FROM installed_modules m
                ON CONFLICT (school_id, module_key) DO NOTHING'
             : 'INSERT IGNORE INTO school_modules (school_id, module_key, is_enabled, updated_by, updated_at)

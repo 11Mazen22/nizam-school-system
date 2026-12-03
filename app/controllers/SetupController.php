@@ -15,6 +15,7 @@ use App\Response;
 use App\Services\AuthService;
 use App\Services\EnvironmentCheckService;
 use App\Services\MigrationService;
+use App\Services\PasswordHasher;
 use App\Services\SeedService;
 use App\Services\SettingsService;
 use App\Services\SetupStatusService;
@@ -253,13 +254,15 @@ final class SetupController extends Controller
 
         $roleId = (int) $pdo->query("SELECT id FROM roles WHERE code = 'admin'")->fetchColumn();
         $stmt = $pdo->prepare(
-            'INSERT INTO users (username, password_hash, full_name, role_id, is_active) VALUES (:u, :h, :f, :r, 1)'
+            'INSERT INTO users (username, password_hash, full_name, role_id, is_active, activated_at)
+             VALUES (:u, :h, :f, :r, 1, :a)'
         );
         $stmt->execute([
             'u' => $username,
-            'h' => password_hash($password, PASSWORD_DEFAULT),
+            'h' => PasswordHasher::hash($password),
             'f' => $fullName,
             'r' => $roleId,
+            'a' => date('Y-m-d H:i:s'),
         ]);
         $newUserId = (int) $pdo->lastInsertId();
 
@@ -494,13 +497,15 @@ final class SetupController extends Controller
 
         $roleId = (int) $pdo->query("SELECT id FROM roles WHERE code = 'admin'")->fetchColumn();
         $stmt = $pdo->prepare(
-            'INSERT INTO users (username, password_hash, full_name, role_id, is_active) VALUES (:u, :h, :f, :r, 1)'
+            'INSERT INTO users (username, password_hash, full_name, role_id, is_active, activated_at)
+             VALUES (:u, :h, :f, :r, 1, :a)'
         );
         $stmt->execute([
             'u' => $username,
-            'h' => password_hash($password, PASSWORD_DEFAULT),
+            'h' => PasswordHasher::hash($password),
             'f' => $fullName,
             'r' => $roleId,
+            'a' => date('Y-m-d H:i:s'),
         ]);
 
         $newUserId = (int) $pdo->lastInsertId();

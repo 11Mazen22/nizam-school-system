@@ -265,7 +265,6 @@ try {
         'admin_full_name' => 'QA Platform Admin',
         'admin_username' => $username,
         'admin_email' => '',
-        'admin_password' => 'Qa-Evolution-2026!',
     ], null);
     $schoolId = (int) $result['school_id'];
     $schoolIds[] = $schoolId;
@@ -274,9 +273,12 @@ try {
     $school = $platform->find($schoolId);
     $check($school !== null && $school['status'] === 'active' && $school['provisioned_at'] !== null,
         'A provisioned school must be active and stamped');
-    $admin = $pdo->query("SELECT school_id, is_platform_admin, is_active FROM users WHERE id = {$adminId}")->fetch();
+    $admin = $pdo->query("SELECT school_id, is_platform_admin, is_active, activated_at FROM users WHERE id = {$adminId}")->fetch();
     $check((int) $admin['school_id'] === $schoolId && (int) $admin['is_platform_admin'] === 0,
         'The first administrator must belong to the new school, not to the platform');
+    $check($admin['activated_at'] === null, 'The first administrator starts pending activation');
+    $check(($result['code'] ?? '') !== '' && str_starts_with((string) $result['code'], 'NZA-'),
+        'Provisioning returns a one-time activation code, not a password');
     $moduleCount = (int) $pdo->query("SELECT COUNT(*) FROM school_modules WHERE school_id = {$schoolId}")->fetchColumn();
     $catalogCount = (int) $pdo->query('SELECT COUNT(*) FROM installed_modules')->fetchColumn();
     $check($moduleCount === $catalogCount, 'Every catalog module must be seeded for the new school');
@@ -290,7 +292,6 @@ try {
         static fn () => $platform->provision([
             'name' => 'Duplicate', 'name_ar' => 'مكرر', 'slug' => $slug,
             'admin_full_name' => 'Dup', 'admin_username' => 'dup_' . $run,
-            'admin_password' => 'Qa-Evolution-2026!',
         ], null),
         InvalidArgumentException::class,
         'A duplicate slug must be refused'
@@ -301,7 +302,6 @@ try {
         static fn () => $platform->provision([
             'name' => 'Duplicate admin', 'name_ar' => 'مكرر', 'slug' => 'qa-evo-dup-' . $run,
             'admin_full_name' => 'Dup', 'admin_username' => $username,
-            'admin_password' => 'Qa-Evolution-2026!',
         ], null),
         InvalidArgumentException::class,
         'A duplicate administrator username must be refused'

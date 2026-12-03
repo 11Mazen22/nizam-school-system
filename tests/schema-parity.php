@@ -109,6 +109,11 @@ $pgPlatformOnly = [
     // PostgreSQL twin (023) did not. 061 backfills the same bands, including
     // on databases where 023 was already applied.
     'grading_scale_bands',
+    // MySQL stores school_modules.is_enabled as TINYINT(1), which behaves as a
+    // boolean. The PostgreSQL twin (116) translated it to SMALLINT, which
+    // cannot be COALESCEd with installed_modules.is_enabled BOOLEAN; 118
+    // converts the column and is therefore PostgreSQL-only by nature.
+    'school_module_boolean_flag',
 ];
 
 // MySQL migrations whose work is either PostgreSQL-irrelevant or folded into
@@ -187,6 +192,13 @@ foreach (glob($root . '/database/migrations-pg/*.sql') ?: [] as $pgFile) {
 $expectedGaps = array_merge([37, 38, 39, 40], $explainedPgOnly);
 sort($expectedGaps);
 $expectedGaps = array_values(array_unique($expectedGaps));
+// A PostgreSQL-only correction numbered after the MySQL head (for example 118
+// above MySQL's 117) is not a gap in the MySQL sequence; it is still documented
+// in $pgPlatformOnly and checked by the two assertions above.
+$expectedGaps = array_values(array_filter(
+    $expectedGaps,
+    static fn (int $number): bool => $number <= max(array_keys($mysqlNumbers))
+));
 $gaps = [];
 for ($n = 1; $n <= max(array_keys($mysqlNumbers)); $n++) {
     if (!isset($mysqlNumbers[$n])) {
@@ -416,6 +428,18 @@ try {
     )->fetchColumn();
     check($palIndexes === 2, 'PostgreSQL enforces one active person link with two partial unique indexes');
 
+    $activationIndex = $pg->query(
+        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'
+         AND tablename = 'account_activation_tokens' AND indexname = 'uq_activation_active'"
+    )->fetchColumn();
+    check(
+        is_string($activationIndex)
+            && stripos($activationIndex, 'unique') !== false
+            && stripos($activationIndex, 'where') !== false
+            && stripos($activationIndex, 'active_slot') !== false,
+        'PostgreSQL enforces one active activation code per purpose with a partial unique index'
+    );
+
     $pkProblems = [];
     $uniqueProblems = [];
     $indexProblems = [];
@@ -440,6 +464,14 @@ try {
             // columns. Drop both spellings here and prove the PG indexes below.
             $mUnique = array_values(array_filter($mUnique, static fn (string $k): bool => !in_array($k, ['active_user_key', 'active_person_key'], true)));
             $pUnique = array_values(array_filter($pUnique, static fn (string $k): bool => !in_array($k, ['user_id,person_type', 'person_type,person_id'], true)));
+        }
+        if ($table === 'account_activation_tokens') {
+            // MySQL has no partial index, so its unique key includes the
+            // active_slot sentinel (used/revoked rows carry NULL). PostgreSQL
+            // expresses "one live code per purpose" as a partial unique index
+            // on the real columns; prove its predicate below.
+            $mUnique = array_values(array_filter($mUnique, static fn (string $k): bool => $k !== 'user_id,purpose,active_slot'));
+            $pUnique = array_values(array_filter($pUnique, static fn (string $k): bool => $k !== 'user_id,purpose'));
         }
         foreach (array_diff($mUnique, $pUnique) as $key) {
             $uniqueProblems[] = "missing on PostgreSQL: {$table} ({$key})";
@@ -519,7 +551,7 @@ try {
             if (normaliseDeleteRule($mFk['on_delete']) !== normaliseDeleteRule($pFk['on_delete'])) {
                 $fkProblems[] = "delete rule {$table} {$key}: mysql={$mFk['on_delete']} pg={$pFk['on_delete']}";
             }
-            if (strtoupper($mFk['on_update']) !== strtoupper($pFk['on_update'])) {
+            if (normaliseDeleteRule($mFk['on_update']) !== normaliseDeleteRule($pFk['on_update'])) {
                 // Old PostgreSQL twins used NO ACTION where MySQL uses
                 // CASCADE. Primary keys are GENERATED ALWAYS AS IDENTITY and
                 // are never updated, so this is unreachable in both
@@ -1061,6 +1093,9 @@ function fkKey(array $fk): string
 function normaliseDeleteRule(string $rule): string
 {
     $rule = strtoupper($rule);
+    // MySQL reports the SQL-standard default (NO ACTION) as RESTRICT;
+    // PostgreSQL keeps NO ACTION. Neither engine defers these constraints, so
+    // the two spellings describe the same rule on both sides of the parity.
     return $rule === 'NO ACTION' ? 'RESTRICT' : $rule;
 }
 
@@ -1201,6 +1236,28 @@ function normaliseCheckClause(string $clause): string
     while (str_starts_with($code, '(') && str_ends_with($code, ')') && balancedOuterParens($code)) {
         $code = substr($code, 1, -1);
     }
+    // PostgreSQL parenthesises each operand of a boolean operator; MySQL keeps
+    // the clause as written. `(x is null) or (x = 1)` and `x is null or x = 1`
+    // are the same predicate, so drop parentheses wrapping exactly one
+    // comparison that contains no boolean operator of its own.
+    do {
+        $before = $code;
+        $code = preg_replace_callback(
+            '/\(([^()]+)\)/',
+            static function (array $m): string {
+                $inner = $m[1];
+                if (preg_match('/\band\b|\bor\b|\bnot\b/', $inner) === 1) {
+                    return $m[0];
+                }
+                if (preg_match('/=|<>|!=|<=|>=|<|>|isnull|isnotnull/', $inner) !== 1) {
+                    return $m[0];
+                }
+
+                return $inner;
+            },
+            $code
+        ) ?? $code;
+    } while ($code !== $before);
     return $code;
 }
 

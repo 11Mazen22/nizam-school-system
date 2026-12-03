@@ -63,18 +63,17 @@ Migration 116 creates the `platform_admin` role with exactly two permissions:
 It holds no student, guardian, finance or examination permission. Create the first operator from the server shell:
 
 ```bash
-NIZAM_PLATFORM_ADMIN_PASSWORD='a-long-password' \
-  php bin/create-platform-admin.php --username operator --name "Platform Operator"
+php bin/create-platform-admin.php --username operator --name "Platform Operator"
 php bin/create-platform-admin.php --list
 ```
 
-The password is read from the environment or prompted, never from `argv`, and is never printed. The account must change its password at first sign-in. Every operator creation is written to `platform_audit_events`.
+The account starts pending. The script prints a single-use activation code exactly once; give it to the operator, who redeems it at `/activate` and chooses a password only they know. The script never accepts, prints or stores a password of its own choosing. Every operator creation is written to `platform_audit_events`.
 
 ### 2.4 Provisioning
 
 `PlatformService::provision()` registers the school, copies the installation's settings as the new school's defaults, seeds the module catalog state, creates the first school administrator with the ordinary `admin` role, marks the school active and writes an audit event — **in one transaction**.
 
-Validation covers name, Arabic name, slug format and uniqueness, administrator name, username format and uniqueness, optional e-mail, password length and locale. A refused request leaves no school, no user and no settings rows. This is tested in §8.
+Validation covers name, Arabic name, slug format and uniqueness, administrator name, username format and uniqueness, optional e-mail, and locale. A refused request leaves no school, no user and no settings rows. The first administrator is created pending and receives a one-time activation code; they choose their own password. This is tested in §8.
 
 ### 2.5 School status and identity
 

@@ -139,14 +139,24 @@ final class ImportController extends Controller
                 "redirect" => "/guardians"
             ],
             "users" => [
-                "headers" => ["Username", "Password", "Full Name", "Role"],
+                "headers" => ["Person Type", "Person ID", "Role", "Username"],
                 "process" => function (array $row) {
-                    $username = trim((string) ($row["Username"] ?? ""));
-                    $password = (string) ($row["Password"] ?? "");
-                    $fullName = trim((string) ($row["Full Name"] ?? ""));
+                    $personType = strtolower(trim((string) ($row["Person Type"] ?? "")));
+                    $personId = (int) ($row["Person ID"] ?? 0);
                     $role = trim((string) ($row["Role"] ?? ""));
-                    if ($username === "" || $fullName === "" || $role === "") throw new RuntimeException("Missing data");
-                    (new UserService())->create($username, $password, $fullName, $role);
+                    $username = trim((string) ($row["Username"] ?? ""));
+                    if (!in_array($personType, ['teacher', 'student', 'guardian'], true) || $personId <= 0 || $role === '') {
+                        throw new RuntimeException("Missing data");
+                    }
+                    (new \App\Services\AccountProvisioningService())->provision(
+                        $personType,
+                        $personId,
+                        $role,
+                        $username !== '' ? $username : null,
+                        null,
+                        (int) ($_SESSION['user_id'] ?? 0),
+                        false
+                    );
                 },
                 "permission" => "users.manage",
                 "redirect" => "/users"

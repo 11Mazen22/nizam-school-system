@@ -4,7 +4,7 @@
  *
  * This page used to open with a terminal command. It now leads with the two
  * paths a school manager can actually use (a printed Recovery Card, or an
- * administrator issuing a temporary password) and keeps the server-issued
+ * administrator issuing a one-time recovery code) and keeps the server-issued
  * one-time code as the lowest tier for technical support.
  *
  * @var string|null $error

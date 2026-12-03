@@ -265,6 +265,13 @@ $router->post('/login/mfa', [AuthController::class, 'verifyMfa'], [$session, $cs
 $router->post('/login/mfa/cancel', [AuthController::class, 'cancelMfa'], [$session, $csrf]);
 $router->post('/logout', [AuthController::class, 'logout'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 
+// First-time activation. Public by design: the account holder is not signed
+// in yet. The single-use code is checked and redeemed here; no e-mail is sent.
+$router->get('/activate', [AuthController::class, 'showActivate'], [$session, $csrf]);
+$router->post('/activate', [AuthController::class, 'verifyActivation'], [$session, $csrf]);
+$router->post('/activate/password', [AuthController::class, 'completeActivation'], [$session, $csrf]);
+$router->post('/activate/cancel', [AuthController::class, 'cancelActivation'], [$session, $csrf]);
+
 // ------------------------------------------------------- Account recovery
 // Self-service recovery with a printed Recovery Card. Public by design (the
 // person cannot sign in), but every action is CSRF-checked, rate-limited and

@@ -4,7 +4,7 @@ A small tool that runs **on the school machine, offline, without administrator
 rights**. Use it only when a school manager cannot sign in at all.
 
 > **Try these first:** the `/recover` page with a printed Recovery Card, or a
-> colleague with the *Users* permission issuing a temporary password.
+> colleague with the *Users* permission issuing a one-time recovery code.
 > This console is the **last resort**.
 
 ---
@@ -36,8 +36,8 @@ access. Only this folder, PHP, and the database connection details.
 3. **Use**
    - Open `http://127.0.0.1:8791/console.php`.
    - Type a username or part of a name, then choose the account.
-   - *Issue a temporary password* or *Unlock*.
-   - Hand the password to the account holder, then **close the window**.
+   - *Issue a recovery code* or *Unlock*.
+   - Hand the code to the account holder (they choose a new password at `/activate`), then **close the window**.
 
 ---
 
@@ -102,8 +102,8 @@ any time from the same screen. Never send it in a group message.
 - Run it on the **school machine only**, and close it when finished.
 - Do not copy this folder to a shared or portable machine.
 - Never send `config.php` over chat or email: it holds a database password.
-- A temporary password is shown **once**. If it is lost, issue another.
-- Every action is written to the activity log as `recovery.console_reset`.
+- A recovery code is shown **once**. If it is lost, issue another.
+- Every action is written to the activity log as `recovery.console_code_issued`.
 - If you suspect exposure, rotate the recovery database account’s password.
 - The console listens on `127.0.0.1` only and rejects requests from other machines.
 
@@ -137,7 +137,7 @@ not use the modified one.
 
 ## 8. After recovery
 
-1. Sign in with the temporary password.
-2. The system immediately shows **Change your password**; set a new, long password.
+1. Open `/activate` and enter the recovery code.
+2. Choose a new, long password that only you know.
 3. Print a fresh **Recovery Card** from **Users → Security actions**.
 4. Store the card safely, and report a lost old card to the administration.

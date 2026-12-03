@@ -111,7 +111,7 @@ final class RecoveryKeyService
                         'user' => $userId,
                         'prefix' => self::displayPrefix($normalized),
                         'digest' => hash('sha256', $normalized),
-                        'hash' => password_hash($normalized, PASSWORD_DEFAULT),
+                        'hash' => PasswordHasher::hash($normalized),
                         'by' => $createdBy,
                         'expires' => $expiresAt === null ? null : self::timestamp($expiresAt),
                     ]
@@ -140,9 +140,6 @@ final class RecoveryKeyService
 
         throw new \RuntimeException('Could not allocate a recovery key');
     }
-
-    /** Constant work whether or not the digest matched a row. */
-    private const DUMMY_HASH = '$2y$10$B.SHslrJtargRrLPpLjStOMLxoCa7Dc26ccDsiamW14pCj4L2pBZ.';
 
     /**
      * Check a pasted key without consuming it.
@@ -191,13 +188,13 @@ final class RecoveryKeyService
             && (int) $row['active_slot'] === 1
             && $row['revoked_at'] === null
             && ($row['expires_at'] === null || strtotime((string) $row['expires_at']) > time())
-            && password_verify($normalized, (string) $row['key_hash']);
+            && PasswordHasher::verify($normalized, (string) $row['key_hash']);
 
         if ($row === false) {
             // Burn the same bcrypt cost a real row would take, so a wrong key
             // and a nonexistent digest are not distinguishable by response
             // time (the digest itself is 140-bit, but defence in depth).
-            password_verify($normalized, self::DUMMY_HASH);
+            PasswordHasher::burnDummyVerification($normalized);
         }
 
         if (!$valid) {
@@ -261,7 +258,7 @@ final class RecoveryKeyService
                 || (int) $row['active_slot'] !== 1
                 || $row['revoked_at'] !== null
                 || ($row['expires_at'] !== null && strtotime((string) $row['expires_at']) <= time())
-                || !password_verify($normalized, (string) $row['key_hash'])) {
+                || !PasswordHasher::verify($normalized, (string) $row['key_hash'])) {
                 $pdo->rollBack();
                 return ['status' => 'invalid'];
             }
@@ -281,7 +278,7 @@ final class RecoveryKeyService
                  WHERE id = :id AND is_active = 1'
             );
             $update->execute([
-                'hash' => password_hash($password, PASSWORD_DEFAULT),
+                'hash' => PasswordHasher::hash($password),
                 'id' => $userId,
             ]);
             if ($update->rowCount() !== 1) {
@@ -318,7 +315,7 @@ final class RecoveryKeyService
                     'user' => $userId,
                     'prefix' => self::displayPrefix($replacementNormalized),
                     'digest' => hash('sha256', $replacementNormalized),
-                    'hash' => password_hash($replacementNormalized, PASSWORD_DEFAULT),
+                    'hash' => PasswordHasher::hash($replacementNormalized),
                     'by' => null,
                 ]
             );

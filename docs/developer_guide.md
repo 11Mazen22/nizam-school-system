@@ -169,20 +169,20 @@ php tests/postgres-workflows.php
 | --- | --- |
 | Controllers | 97 |
 | Repositories | 91 |
-| Services | 143 |
-| View templates | 267 |
+| Services | 146 |
+| View templates | 269 |
 | Test suites | 132 |
-| GET routes | 256 |
-| POST routes | 419 |
-| Registered routes | 675 |
+| GET routes | 257 |
+| POST routes | 422 |
+| Registered routes | 679 |
 | Sidebar destinations | 72 |
 | Roles | 20 |
 | Permissions | 137 |
 | Permission modules | 41 |
-| MySQL migration files | 112 (highest 116; intentional gaps 037, 038, 039, 040, 060, 061) |
-| PostgreSQL migration files | 118 (001-116) |
-| Base tables | 191 |
-| Language keys (per locale) | 7092 |
+| MySQL migration files | 113 (highest 117; intentional gaps 037, 038, 039, 040, 060, 061) |
+| PostgreSQL migration files | 120 (001-118) |
+| Base tables | 192 |
+| Language keys (per locale) | 7144 |
 <!-- inventory:end -->
 
 Last reviewed: 2026-11-28.
