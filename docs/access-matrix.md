@@ -305,11 +305,11 @@ Each role lists the permission codes it actually holds, grouped by module. The c
 
 ### auditor -- Read-only Auditor / مدقق / مراجع خارجي
 
-**50 of 137 permissions.**
+**51 of 137 permissions.**
 
 - **academic_years** (1): `academic_years.view`
 
-- **academics** (2): `collaboration.view`, `curriculum.view`
+- **academics** (3): `collaboration.view`, `curriculum.view`, `teacher.insights.view`
 
 - **activity_log** (1): `activity_log.view`
 
