@@ -50,10 +50,16 @@ final class StudentRepository
     public function findForPortalUser(int $userId): ?array
     {
         $stmt = Database::connection()->prepare(
+            // Legacy accounts created before multi-school carry no school_id;
+            // TenantContext treats a non-operator without one as school 1, so
+            // identity resolution must read the same rule. A platform operator
+            // never resolves to a learner.
             "SELECT s.*
              FROM users u
              JOIN students s ON s.student_code = u.username
-             WHERE u.id = :user AND s.status = 'active' AND s.school_id = u.school_id
+             WHERE u.id = :user AND s.status = 'active'
+               AND s.school_id = COALESCE(u.school_id, 1)
+               AND COALESCE(u.is_platform_admin, 0) = 0
              LIMIT 1"
         );
         $stmt->execute(['user' => $userId]);

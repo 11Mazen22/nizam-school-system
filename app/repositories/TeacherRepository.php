@@ -84,11 +84,17 @@ final class TeacherRepository
     public function findForPortalUser(int $userId): ?array
     {
         $stmt = Database::connection()->prepare(
+            // Legacy accounts created before multi-school carry no school_id;
+            // TenantContext treats a non-operator without one as school 1, so
+            // identity resolution must read the same rule. A platform operator
+            // never resolves to a teacher.
             "SELECT t.*
              FROM users u
              JOIN teachers t ON t.teacher_code = u.username
                 OR (u.email IS NOT NULL AND u.email <> '' AND t.email IS NOT NULL AND LOWER(t.email) = LOWER(u.email))
-             WHERE u.id = :user AND t.status = 'active' AND t.school_id = u.school_id
+             WHERE u.id = :user AND t.status = 'active'
+               AND t.school_id = COALESCE(u.school_id, 1)
+               AND COALESCE(u.is_platform_admin, 0) = 0
              ORDER BY CASE WHEN t.teacher_code = u.username THEN 0 ELSE 1 END, t.id ASC
              LIMIT 1"
         );
