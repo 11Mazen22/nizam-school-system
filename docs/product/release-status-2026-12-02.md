@@ -1,5 +1,11 @@
 # Release status — measured 2026-12-02
 
+> **Superseded snapshot.** This page records the 2026-12-02 measurement. The
+> current release state is `docs/release/final-checkpoint-2026-12-03.md`;
+> production has since moved to `01e9b8ab` from `ee00d71`, and the 1.1.1
+> installer has been rebuilt from that commit (SHA-256
+> `cc1064d58eb7f9bb204edf2b426424711051f7c6a0b92729aaf833b27896d24a`).
+
 This page records only what was executed and observed on this machine. It does
 not upgrade any earlier claim. The release classification in `HANDOFF.md` stays
 **D** until the two open gates below are actually closed.

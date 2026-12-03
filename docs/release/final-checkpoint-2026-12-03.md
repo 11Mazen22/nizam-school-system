@@ -40,11 +40,13 @@ enforcement across every legacy child-table query is still unproven.
 602f3be0e794784d5fda9e3a4de5e5368a7c370bdc78ed3a7724fa2f8c6db241  database/migrations/116_multi_school_platform.sql
 c0a71ca2d5300842ac5c5a862421cbdf45b1af8e8723d587db06123038be64e5  database/migrations-pg/116_multi_school_platform.sql
 e78d80f31d2d51891fc6d9ec78cad7f89f07a40df91586952c8052531dee9747  database/backups/pre-116-multi-school-20261203-011420.sql
-a16033656aad9e8dd3a9bd1f81030ae4e06c621d4c0064a94be19bf654150aef  dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe
+a16033656aad9e8dd3a9bd1f81030ae4e06c621d4c0064a94be19bf654150aef  database/backups/pre-116-multi-school-20261203-011420.sql
+cc1064d58eb7f9bb204edf2b426424711051f7c6a0b92729aaf833b27896d24a  dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe
 ```
 
-The installer above predates this commit and must be rebuilt before offline
-distribution.
+The installer was rebuilt from `ee00d71` on 2026-12-03 (116.4 MB). It has not
+yet been executed on a clean, disconnected Windows host, which is why A is not
+claimed.
 
 ## Verification run on this source
 
@@ -135,9 +137,9 @@ the `/data` volume before the deploy. Existing accounts stayed active because
 ## Outstanding external gates
 
 1. Run `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` on a clean Windows host
-   with the network disconnected. No usable VM is available here; running it
-   on the live host would disturb the installed `HadabaApache` and
-   `HadabaMariaDB`. The installer must be rebuilt from `ee00d71` first.
+   with the network disconnected. It has been rebuilt from `ee00d71`, but no
+   usable VM is available here; running it on the live host would disturb the
+   installed `HadabaApache` and `HadabaMariaDB`.
 2. Exercise an authenticated production page with an authorised real student,
    teacher, guardian or administrator credential. Synthetic production
    accounts are forbidden, so proxy evidence is used instead: the PostgreSQL

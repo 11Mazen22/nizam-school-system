@@ -24,10 +24,10 @@ counts are regenerated from the live tree and database by
 > `docs/release/final-checkpoint-2026-12-03.md`. It is not A because the
 > clean-host disconnected installer run, real role credentials, SMTP delivery
 > and written institutional approvals are still external gates. The offline
-> package `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` (122,004,697 bytes,
-> SHA-256 `a16033656aad9e8dd3a9bd1f81030ae4e06c621d4c0064a94be19bf654150aef`)
-> predates the lifecycle work and must be rebuilt from `ee00d71` before
-> offline distribution.
+> package `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` (122,047,580 bytes,
+> SHA-256 `cc1064d58eb7f9bb204edf2b426424711051f7c6a0b92729aaf833b27896d24a`)
+> was rebuilt from `ee00d71` on 2026-12-03; it still has to be executed on a
+> clean, disconnected Windows host before offline acceptance.
 >
 > The school-only identity lifecycle is live: provisioned accounts cannot sign
 > in until they redeem a single-use activation code at `/activate` and choose
