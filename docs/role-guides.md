@@ -223,9 +223,9 @@ request guard would refuse.
 - [nav.metrics](/metrics) — `/metrics`
 - [nav.activity_log](/activity-log) — `/activity-log`
 
-**Rights your role holds (50).**
+**Rights your role holds (51).**
 
-`academic_years.view`, `access.review`, `activity_log.view`, `admissions.view`, `affairs.view`, `announcements.view`, `assets.view`, `assignments.view`, `attendance.view`, `calendar.view`, `classes.view`, `collaboration.view`, `committees.view`, `curriculum.view`, `emergency.view`, `exams.view`, `executive.correspondence.view`, `executive.decisions.view`, `executive.delegations.view`, `executive.documents.view`, `executive.meetings.view`, `executive.reports.view`, `executive.view`, `facilities.view`, `finance.view`, `front_office.view`, `gate.view`, `grades.view`, `guardians.view`, `health.view`, `homework.view`, `hr.view`, `improvement.view`, `library.view`, `maintenance.view`, `offboarding.manage`, `privacy.view`, `projects.view`, `reflections.view`, `reports.view`, `rubrics.view`, `safety.view`, `sources.view`, `students.view`, `subjects.view`, `teachers.view`, `timetable.view`, `transport.view`, `trips.view`, `welfare.view`
+`academic_years.view`, `access.review`, `activity_log.view`, `admissions.view`, `affairs.view`, `announcements.view`, `assets.view`, `assignments.view`, `attendance.view`, `calendar.view`, `classes.view`, `collaboration.view`, `committees.view`, `curriculum.view`, `emergency.view`, `exams.view`, `executive.correspondence.view`, `executive.decisions.view`, `executive.delegations.view`, `executive.documents.view`, `executive.meetings.view`, `executive.reports.view`, `executive.view`, `facilities.view`, `finance.view`, `front_office.view`, `gate.view`, `grades.view`, `guardians.view`, `health.view`, `homework.view`, `hr.view`, `improvement.view`, `library.view`, `maintenance.view`, `offboarding.manage`, `privacy.view`, `projects.view`, `reflections.view`, `reports.view`, `rubrics.view`, `safety.view`, `sources.view`, `students.view`, `subjects.view`, `teacher.insights.view`, `teachers.view`, `timetable.view`, `transport.view`, `trips.view`, `welfare.view`
 
 ### Class Teacher / رائد الفصل (`class_teacher`)
 
