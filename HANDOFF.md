@@ -4,20 +4,38 @@ Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
 
-> **Current release state (2026-12-02, supersedes every box below).**
-> Production runs deployment **`662804c7`** from commit **`336bb48`**; CI run
-> **`46967639262`** is green on that exact commit (the push bypassed the branch
-> protection, which is recorded as a process defect). Live measurements: **117
-> migrations**, 28 classes, 1318 students and 1318 enrollments, `C12` absent,
-> 16 learners pending a school-confirmed section; `/healthz` `/readyz` `/login`
-> 200, `/setup` 302 → `/login`. The top bar was rebuilt as a three-zone command
-> bar and its served CSS was verified directly.
+> **Current release state (2026-12-03, supersedes every box below).**
+> Production runs deployment **`01e9b8ab`** from commit **`ee00d71`** (the merge
+> of PR #12); CI run **`47049492557`** is green 4/4 on that exact commit.
+> Startup contract: **120 migrations / 70 required tables / 8 seeds / 190
+> durable tables**, official data v7, smoke passed. Live migrations are
+> 116–118 (latest `118_school_module_boolean_flag.sql`); `school_modules.is_enabled`
+> is BOOLEAN, `account_activation_tokens` exists, and `users` carries
+> `school_id`, `is_platform_admin` and `activated_at`. Live data: 1 school, 1
+> active account, 0 pending, 28 classes, 1318 students and 1318 enrollments,
+> `C12` absent, 16 learners awaiting a school-confirmed section. Module map
+> 16/16 enabled. The platform-operator tenant list returns 0 accounts while
+> school 1 returns 1, so tenant reads fail closed; `NIZAM_MULTI_SCHOOL` is off.
+> `/healthz` `/readyz` `/login` `/activate` `/recover` 200, `/setup` 302 →
+> `/login`, `/` 302 → `/login`.
 >
-> Classification remains **D**: the 1.1.1 installer has still not run on a clean
-> host, and no real role credentials or SMTP details were supplied. Full
-> evidence is in `docs/product/release-status-2026-12-02.md`; the offline
-> package is `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe`, 122,004,697 bytes,
-> SHA-256 `a16033656aad9e8dd3a9bd1f81030ae4e06c621d4c0064a94be19bf654150aef`.
+> Classification is **B**: the software is complete and production-verified
+> for isolated single-school deployments. Full evidence is in
+> `docs/release/final-checkpoint-2026-12-03.md`. It is not A because the
+> clean-host disconnected installer run, real role credentials, SMTP delivery
+> and written institutional approvals are still external gates. The offline
+> package `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` (122,004,697 bytes,
+> SHA-256 `a16033656aad9e8dd3a9bd1f81030ae4e06c621d4c0064a94be19bf654150aef`)
+> predates the lifecycle work and must be rebuilt from `ee00d71` before
+> offline distribution.
+>
+> The school-only identity lifecycle is live: provisioned accounts cannot sign
+> in until they redeem a single-use activation code at `/activate` and choose
+> their own password; administrators never see or choose a password. Recovery
+> uses one-time codes, printed Recovery Cards and school-assisted verification,
+> with no SMTP dependency. Passwords use `PasswordHasher` (Argon2id with
+> bcrypt fallback); recovery/activation secrets store only a SHA-256 lookup
+> digest plus `password_hash()`.
 
 > **Final release pass (2026-11-30, later than the boxes below).** Release
 > commit **`e381549`** is green in GitHub Actions run **46511835105** (PHP 8.2,
@@ -718,10 +736,10 @@ register. `REQ-6.5` is no longer on this list: the school's 2026/2027 registers
 are in the release and reconciled (§12). No real identity has been created, and
 no staging fixture has entered production.
 
-**Classification: D — staging verified, institutional onboarding pending.**
-Production is live on the older accepted release and healthy; it is not running
-this staging candidate, and the gate for that cut-over is institutional rather
-than engineering.
+**Historical classification at that checkpoint (superseded by the current-release
+box at the top of this file): D — staging verified, institutional onboarding
+pending.** Production was then live on the older accepted release and healthy;
+it was not running that staging candidate.
 
 ## 12. Final release state and classification (2026-12-02)
 
@@ -775,7 +793,7 @@ balances; and the written cutover authorisation for this release. No real
 person's account was created: the source proves no guardian link or contact, and
 inventing one is forbidden.
 
-**Classification: B — TECHNICALLY READY, INSTITUTIONAL GATE OPEN.** Software-sideacceptance is complete (253 VC / 0 IU / 0 NS, every remaining `BL` an externaldecision or fact); production is live and healthy on the previous acceptedrelease and is not promoted because those gates are unanswered.
+**Historical classification at that checkpoint (superseded by the current-release box above): B — technically ready, institutional gate open.** Software-sideacceptance is complete (253 VC / 0 IU / 0 NS, every remaining `BL` an externaldecision or fact); production is live and healthy on the previous acceptedrelease and is not promoted because those gates are unanswered.
 
 ## 13. Class-structure correction and release 1.1.1 (2026-12-02)
 
