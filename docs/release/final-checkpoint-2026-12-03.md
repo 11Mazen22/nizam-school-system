@@ -235,6 +235,24 @@ backup). `192 − 2 = 190`. Neither published figure was changed.
 - No crafted `POST /users/{id}` can change `is_active`: `UserService::update()`
   only changes username, name, role and email.
 
+### Recovery-path audit
+
+| Path | Mechanism | Exhaustion / abuse control |
+|---|---|---|
+| `/activate`, `/activate/password`, `/activate/cancel` | Single-use, expiring activation code issued to a `users.manage` holder and handed over offline; the holder chooses the password | One active code per account+purpose, attempt counter, IP throttle, `no-store`; redemption raises `session_epoch` so other sessions end |
+| `/recover`, `/recover/username`, `/recover/reset` | Printed Recovery Card key; "show username" does not consume it, "set password" consumes it and returns a replacement card | Rate-limited, `no-store`; only a SHA-256 lookup digest plus `password_hash()` are stored |
+| `/setup/recover-admin`, `/setup/recover-admin/reset` | A short-lived one-time token issued from the server shell by `bin/recover-admin.php`; the web page can consume a token but never issue one | 60-minute TTL, one slot, atomic password update + unlock + token consumption; on an installed school the create-first-admin POST is refused |
+| `/login/mfa` recovery codes | TOTP first, then one of eight single-use recovery codes | Each code is marked `used_at` atomically before success; a pending MFA session is capped at five attempts and every failure is recorded in the account/IP throttle; re-enrolment generates a fresh set only after a valid TOTP code |
+
+No recovery path requires SMTP. **Documented gap (institutional, not a code
+defect):** there is no self-service "recovery request" queue with a second,
+independent approver. The school-assisted path is a direct issue by an account
+holding `users.manage`, recorded in the activity log. Whether a second approver
+is required, and how a guardian or learner proves identity before the school
+issues a code, are policy decisions that belong to the unsigned recovery policy
+(gate 4); the code does not invent them. There is no separate guardian-initiated
+recovery channel.
+
 ### Verification after the fix
 
 | Check | Result |
