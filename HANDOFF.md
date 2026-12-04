@@ -4,6 +4,23 @@ Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
 
+> **Identity acceptance and batch onboarding (2026-12-04).** The report that
+> ordinary sign-in was failing was reproduced first, not assumed: the login
+> endpoint answers wrong credentials with the generic message and no error, and
+> a provisioned learner and teacher both sign in, activate and reach their
+> workspaces. The real defect was that **only one account existed** in
+> production — 1,318 learners and 37 teachers had none, and accounts could only
+> be created one dialog at a time. `GET/POST /users/onboarding`
+> (`BulkAccountProvisioningService`, `users.manage`) now provisions eligible
+> roster records in batches of up to 100, issues one single-use activation code
+> per person, shows them once for printing, and never sets a password.
+> `tests/bulk-provisioning.php` **25/25**; browser journeys for administrator →
+> learner/teacher activation → sign-in → 403 on administration screens all pass.
+> Screenshots in `screenshots/identity-2026-12-04/`. Full record:
+> `docs/release/identity-onboarding-2026-12-04.md`. Classification remains **B**:
+> production sign-in with a school credential, clean-host install, SMTP,
+> signed policies and multi-school isolation are still external.
+>
 > **Recovery release (2026-12-04, MERGED AND DEPLOYED).** The audit's last
 > software gap is live: a school-assisted recovery *request* workflow. Migration
 > **119** (`account_recovery_requests`, MySQL + PostgreSQL) adds the public form
