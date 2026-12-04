@@ -1,5 +1,11 @@
 # Final checkpoint — 2026-12-03
 
+> **Superseded for deployment/runtime status by
+> [`release-2026-12-04.md`](release-2026-12-04.md).** The audit, gate table and
+> classifications below are retained as the historical record for `ee00d71`;
+> the `/portal` fix was merged as `0bb7e77` and deployed as `bdfb1c9d` on
+> 2026-12-04, and the classification remains **B**.
+
 **Classification: B — software complete and production-verified for isolated
 single-school deployments; shared multi-school feature disabled by default.**
 

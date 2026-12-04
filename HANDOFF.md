@@ -4,30 +4,34 @@ Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
 
-> **Current release state (2026-12-03, supersedes every box below).**
-> Production runs deployment **`01e9b8ab`** from commit **`ee00d71`** (the merge
-> of PR #12); CI run **`47049492557`** is green 4/4 on that exact commit.
-> Startup contract: **120 migrations / 70 required tables / 8 seeds / 190
-> durable tables**, official data v7, smoke passed. Live migrations are
-> 116–118 (latest `118_school_module_boolean_flag.sql`); `school_modules.is_enabled`
-> is BOOLEAN, `account_activation_tokens` exists, and `users` carries
-> `school_id`, `is_platform_admin` and `activated_at`. Live data: 1 school, 1
-> active account, 0 pending, 28 classes, 1318 students and 1318 enrollments,
-> `C12` absent, 16 learners awaiting a school-confirmed section. Module map
-> 16/16 enabled. The platform-operator tenant list returns 0 accounts while
-> school 1 returns 1, so tenant reads fail closed; `NIZAM_MULTI_SCHOOL` is off.
-> `/healthz` `/readyz` `/login` `/activate` `/recover` 200, `/setup` 302 →
-> `/login`, `/` 302 → `/login`.
+> **Current release state (2026-12-04, supersedes every box below).**
+> Production runs deployment **`bdfb1c9d-e8c5-4873-ba79-63b607066678`** from
+> the merge of PR #14 into `master`, commit **`0bb7e77`**; CI run
+> **`47231848885`** is green 4/4 on that exact push. The deploy uploaded the
+> `0bb7e77` tree and startup re-verified **120 migrations / 70 required tables /
+> 8 seeds / 190 durable tables**, official data v7, smoke passed. Live
+> migrations remain 116–118 (latest `118_school_module_boolean_flag.sql`);
+> `school_modules.is_enabled` is BOOLEAN, `account_activation_tokens` exists,
+> and `users` carries `school_id`, `is_platform_admin` and `activated_at`.
+> Live data: 1 school, 1 active account, 0 pending, 28 classes, 1318 students
+> and 1318 enrollments, `C12` absent, 16 learners awaiting a school-confirmed
+> section. Module map 16/16 enabled. No `NIZAM_MULTI_SCHOOL` variable is set,
+> so the shared multi-school feature stays off. `/healthz` `/readyz` `/login`
+> `/activate` `/recover` 200, `/setup` 302 → `/login`, `/` 302 → `/login`, and
+> **anonymous `GET /portal` now returns 302 → `/login`** (the deployed
+> `public/index.php` line 991 carries `RoleGuardMiddleware::requiresAuth()`).
 >
 > Classification is **B**: the software is complete and production-verified
 > for isolated single-school deployments. Full evidence is in
 > `docs/release/final-checkpoint-2026-12-03.md`. It is not A because the
 > clean-host disconnected installer run, real role credentials, SMTP delivery
 > and written institutional approvals are still external gates. The offline
-> package `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` (122,047,580 bytes,
-> SHA-256 `cc1064d58eb7f9bb204edf2b426424711051f7c6a0b92729aaf833b27896d24a`)
-> was rebuilt from `ee00d71` on 2026-12-03; it still has to be executed on a
-> clean, disconnected Windows host before offline acceptance.
+> package `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` (121,928,528 bytes,
+> SHA-256 `f25882910396f40bdf574cfe7e2ea8a65b7d923c2847b05141863fe81d3e83ba`)
+> was rebuilt from `0bb7e77` on 2026-12-04 and includes the `/portal` guard;
+> the earlier `ee00d71` build is preserved as `…-SUPERSEDED-DO-NOT-DISTRIBUTE-ee00d71.exe`.
+> It still has to be executed on a clean, disconnected Windows host before
+> offline acceptance.
 >
 > The school-only identity lifecycle is live: provisioned accounts cannot sign
 > in until they redeem a single-use activation code at `/activate` and choose
@@ -37,7 +41,7 @@ counts are regenerated from the live tree and database by
 > bcrypt fallback); recovery/activation secrets store only a SHA-256 lookup
 > digest plus `password_hash()`.
 
-> **Post-checkpoint audit (2026-12-03, after `ee00d71`; not yet deployed).**
+> **Post-checkpoint audit (2026-12-03; merged and deployed 2026-12-04).**
 > The final requirement-to-evidence audit found one software authorization
 > defect: anonymous `GET /portal` returned 200 and rendered the authenticated
 > shell (school name/page title, no personal data) because the route had no
@@ -57,10 +61,14 @@ counts are regenerated from the live tree and database by
 > active-member delete path exists (no `DELETE FROM users|students|teachers|
 > guardians`; archive only changes state; last active admin is protected).
 >
-> **Production still runs `ee00d71` and therefore still serves the anonymous
-> `/portal` page until this fix is reviewed and deployment is authorized.**
-> Classification remains **B**: the fix does not close any of the five external
-> gates.
+> The fix was merged as **`0bb7e77`** (merge commit
+> `0bb7e77e36990101403f0e1dd1e28466372e39ec`) and deployed to production as
+> **`bdfb1c9d-e8c5-4873-ba79-63b607066678`**. Live probes after cutover:
+> `/healthz` 200, `/readyz` 200, `/login` 200, `/activate` 200, anonymous
+> `/portal` **302 → `/login`**; runtime logs show the schema contract and the
+> 190-durable-table smoke passing with zero migration attempts. The previous
+> deployment `01e9b8ab` is retained for rollback. Classification remains **B**:
+> the fix does not close any of the five external gates.
 
 > **Final release pass (2026-11-30, later than the boxes below).** Release
 > commit **`e381549`** is green in GitHub Actions run **46511835105** (PHP 8.2,
@@ -865,6 +873,15 @@ no product behaviour was relaxed.
 The only new institutional input this creates is the official section name for
 the 16 learners the spreadsheet numbers 12; they stay visibly unassigned until
 the school supplies it.
+
+> **Historical classification at that checkpoint — superseded by the
+> current-release box at the top of this file.** It was written before the
+> production cutover (which it correctly describes as not yet authorised) and
+> used a stricter internal definition in which B also required the offline
+> edition to be fully executed. Under the mandate's gate-based definition used
+> from 2026-12-04, A requires all five external gates; with the software
+> production-verified and those gates still open, the classification is **B**.
+> The text below is retained unchanged as history.
 
 **Classification under the final mandate's definitions: D — NOT COMPLETE.**
 This supersedes the `B` recorded in §12. `B` requires the offline edition to be
