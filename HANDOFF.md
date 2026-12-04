@@ -4,29 +4,33 @@ Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
 
-> **Post-deployment increment (2026-12-04, committed, NOT deployed).** The
-> audit's one remaining software gap is closed in the working tree: a
-> school-assisted recovery *request* workflow. Migration **119**
-> (`account_recovery_requests`, MySQL + PostgreSQL) adds the public form
+> **Recovery release (2026-12-04, MERGED AND DEPLOYED).** The audit's last
+> software gap is live: a school-assisted recovery *request* workflow. Migration
+> **119** (`account_recovery_requests`, MySQL + PostgreSQL) adds the public form
 > `/recover/request` (no credential accepted, no account-existence disclosure,
-> IP-throttled), the restricted officer queue `/recovery-queue`
-> (`users.manage`), mandatory identity verification before approval, a refusal
-> of approval by the verifying officer, single-use code issuance through the
-> existing `AccountActivationService`, and four audit events. Evidence:
-> `tests/recovery-requests.php` **38/38**, PostgreSQL parity **85/85** with
-> migration 119 on a real server, HTTP pipeline **2228/2228**,
-> `docs/institutional-map.md` regenerated (27 open routes). The development
-> database is at migration 119 with 1318 students intact; production remains
-> the `0bb7e77` deployment below until this increment is reviewed and
-> authorized. Classification is unchanged: **B**.
+> IP-throttled, visually hidden honeypot), the restricted officer queue
+> `/recovery-queue` (`users.manage`), mandatory identity verification before
+> approval, a refusal of approval by the verifying officer, single-use code
+> issuance through the existing `AccountActivationService`, and four audit
+> events. Released through PR **#15** (merge **`32261da`**), CI
+> **`47273333864` success 4/4**, staging **`49534096`**, production
+> **`7a09125b-a8bc-4a6c-bdbe-86200aa2e81f`**; startup applied migration 119 once
+> and verified **121 migrations / 70 required tables / 8 seeds / 191 durable
+> tables**. A verified production backup (`POST /backups/scheduled` → 200) was
+> taken first. Browser acceptance drove the whole journey on a disposable MySQL
+> database and produced 42 screenshots; it caught an RTL overflow on the public
+> form, fixed before release. Full record: `docs/release/release-2026-12-04-recovery.md`.
+> Version **1.1.2** of the offline installer is built from `32261da`;
+> classification is unchanged at **B** because the five institutional gates
+> remain.
 
 > **Current release state (2026-12-04, supersedes every box below).**
-> Production runs deployment **`bdfb1c9d-e8c5-4873-ba79-63b607066678`** from
-> the merge of PR #14 into `master`, commit **`0bb7e77`**; CI run
-> **`47231848885`** is green 4/4 on that exact push. The deploy uploaded the
-> `0bb7e77` tree and startup re-verified **120 migrations / 70 required tables /
-> 8 seeds / 190 durable tables**, official data v7, smoke passed. Live
-> migrations remain 116–118 (latest `118_school_module_boolean_flag.sql`);
+> Production runs deployment **`7a09125b-a8bc-4a6c-bdbe-86200aa2e81f`** from
+> merged `master` at **`32261da`**; the earlier `bdfb1c9d` / `0bb7e77`
+> deployment is retained for rollback. Startup re-verified **121 migrations / 70
+> required tables / 8 seeds / 191 durable tables**, official data v7, smoke
+> passed, and applied `119_account_recovery_requests.sql` exactly once. Live
+> migrations now include 119 (latest `119_account_recovery_requests.sql`);
 > `school_modules.is_enabled` is BOOLEAN, `account_activation_tokens` exists,
 > and `users` carries `school_id`, `is_platform_admin` and `activated_at`.
 > Live data: 1 school, 1 active account, 0 pending, 28 classes, 1318 students
@@ -42,12 +46,13 @@ counts are regenerated from the live tree and database by
 > `docs/release/final-checkpoint-2026-12-03.md`. It is not A because the
 > clean-host disconnected installer run, real role credentials, SMTP delivery
 > and written institutional approvals are still external gates. The offline
-> package `dist/Hadaba-Al-Ahram-School-Setup-1.1.1.exe` (121,928,528 bytes,
-> SHA-256 `f25882910396f40bdf574cfe7e2ea8a65b7d923c2847b05141863fe81d3e83ba`)
-> was rebuilt from `0bb7e77` on 2026-12-04 and includes the `/portal` guard;
-> the earlier `ee00d71` build is preserved as `…-SUPERSEDED-DO-NOT-DISTRIBUTE-ee00d71.exe`.
-> It still has to be executed on a clean, disconnected Windows host before
-> offline acceptance.
+> package `dist/Hadaba-Al-Ahram-School-Setup-1.1.2.exe` was rebuilt from merged
+> `master` (`32261da`) and carries the recovery workflow; measurements are in
+> `docs/release/offline-1.1.2.md`. Earlier builds are preserved as
+> `…-1.1.1-SUPERSEDED-DO-NOT-DISTRIBUTE-0bb7e77.exe` and
+> `…-1.1.1-SUPERSEDED-DO-NOT-DISTRIBUTE-ee00d71.exe`. The new package still has
+> to be executed on a clean, disconnected Windows host before offline
+> acceptance; no such host was available to this session.
 >
 > The school-only identity lifecycle is live: provisioned accounts cannot sign
 > in until they redeem a single-use activation code at `/activate` and choose
