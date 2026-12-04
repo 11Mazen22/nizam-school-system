@@ -56,6 +56,7 @@ request guard would refuse.
 - [nav.guardians](/guardians) — `/guardians`
 - [nav.teachers](/teachers) — `/teachers`
 - [nav.users](/users) — `/users`
+- [nav.recovery_queue](/recovery-queue) — `/recovery-queue`
 - [nav.committees](/committees) — `/committees`
 - [nav.admissions](/admissions) — `/admissions`
 - [nav.front_office](/front-office) — `/front-office`
