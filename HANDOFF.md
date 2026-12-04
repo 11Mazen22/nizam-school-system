@@ -45,31 +45,61 @@ counts are regenerated from the live tree and database by
 > classification is unchanged at **B** because the five institutional gates
 > remain.
 
+> **Member recovery codes (2026-12-04, MERGED AND DEPLOYED).** The last
+> self-service credential gap is live: a member holds ten single-use `NZC-…`
+> codes, stored only as a SHA-256 digest, with a one-year expiry, atomic
+> redemption, per-IP throttling and prior-set revocation. `/security` lets a
+> signed-in member generate, print and copy a set after confirming the current
+> password; `/recover/code` binds the account in the same session before the
+> password step, and `/recover/code/reset` refuses a direct request. Activation
+> now ends with the first set, and a password replacement revokes outstanding
+> activation/recovery codes and advances `session_epoch` so older sessions are
+> refused. Released through PR **#17** (merge **`acac807`**), CI
+> **`47363126695` success 5/5**, staging **`d13e58ee`**, production
+> **`e7465283-4116-4cec-8498-27651d1953a6`**. Startup applied migration **120**
+> once and verified **122 migrations / 71 required tables / 8 seeds / 192 durable
+> tables**; production now reports **194 base tables** (it was 193 without the
+> new table). A verified backup (id **23**, schema 121) was taken first. Browser
+> acceptance exercised activation, Security center, print/copy, recovery,
+> replacement set, post-recovery sign-in and replay refusal in AR RTL and EN LTR
+> at 1440/1024/390. Full record:
+> `docs/release/identity-recovery-2026-12-04.md`. Classification remains **B**
+> because the five external gates still stand.
+
 > **Current release state (2026-12-04, supersedes every box below).**
-> Production runs deployment **`7a09125b-a8bc-4a6c-bdbe-86200aa2e81f`** from
-> merged `master` at **`32261da`**; the earlier `bdfb1c9d` / `0bb7e77`
-> deployment is retained for rollback. Startup re-verified **121 migrations / 70
-> required tables / 8 seeds / 191 durable tables**, official data v7, smoke
-> passed, and applied `119_account_recovery_requests.sql` exactly once. Live
-> migrations now include 119 (latest `119_account_recovery_requests.sql`);
-> `school_modules.is_enabled` is BOOLEAN, `account_activation_tokens` exists,
-> and `users` carries `school_id`, `is_platform_admin` and `activated_at`.
+> Production runs deployment **`e7465283-4116-4cec-8498-27651d1953a6`** from
+> merged `master` at **`acac807`**; the earlier
+> `7283696e-bd22-4174-a81b-054951938288` deployment is retained for rollback.
+> Startup re-verified **122 migrations / 71 required tables / 8 seeds / 192
+> durable tables**, official data v7, smoke passed, and applied
+> `120_account_recovery_codes.sql` exactly once. Live migrations now include 120
+> (latest `120_account_recovery_codes.sql`); `account_recovery_codes` has a
+> digest-only schema, a unique digest index, a usable index, an expiry index, RLS
+> and the `nizam_app_full_access` policy. `school_modules.is_enabled` is BOOLEAN,
+> `account_activation_tokens` exists, and `users` carries `school_id`,
+> `is_platform_admin` and `activated_at`.
 > Live data: 1 school, 1 active account, 0 pending, 28 classes, 1318 students
 > and 1318 enrollments, `C12` absent, 16 learners awaiting a school-confirmed
 > section. Module map 16/16 enabled. No `NIZAM_MULTI_SCHOOL` variable is set,
 > so the shared multi-school feature stays off. `/healthz` `/readyz` `/login`
-> `/activate` `/recover` 200, `/setup` 302 → `/login`, `/` 302 → `/login`, and
-> **anonymous `GET /portal` now returns 302 → `/login`** (the deployed
-> `public/index.php` line 991 carries `RoleGuardMiddleware::requiresAuth()`).
+> `/activate` `/recover` `/recover/code` `/recover/request` 200, `/setup` 302
+> → `/login`, `/` 302 → `/login`, and **anonymous `GET /security` and
+> `GET /portal` return 302 → `/login`**. A direct `POST /recover/code/reset`
+> without the verified pending step is refused (origin 419; Railway's edge
+> surfaces the non-standard 419 as 500, as it does for an anonymous
+> `POST /login`).
 >
 > Classification is **B**: the software is complete and production-verified
 > for isolated single-school deployments. Full evidence is in
+> `docs/release/identity-recovery-2026-12-04.md` and
 > `docs/release/final-checkpoint-2026-12-03.md`. It is not A because the
 > clean-host disconnected installer run, real role credentials, SMTP delivery
 > and written institutional approvals are still external gates. The offline
 > package `dist/Hadaba-Al-Ahram-School-Setup-1.1.2.exe` was rebuilt from merged
-> `master` (`32261da`) and carries the recovery workflow; measurements are in
-> `docs/release/offline-1.1.2.md`. Earlier builds are preserved as
+> `master` (`32261da`) and carries the recovery request workflow, but it
+> predates migration 120 and does not contain member-held recovery codes;
+> it must be rebuilt from `acac807` before any offline acceptance. Measurements
+> are in `docs/release/offline-1.1.2.md`. Earlier builds are preserved as
 > `…-1.1.1-SUPERSEDED-DO-NOT-DISTRIBUTE-0bb7e77.exe` and
 > `…-1.1.1-SUPERSEDED-DO-NOT-DISTRIBUTE-ee00d71.exe`. The new package still has
 > to be executed on a clean, disconnected Windows host before offline
