@@ -65,12 +65,15 @@ $logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png
   .n-req-title { font-size: 1.6rem; font-weight: 800; margin: .25rem 0 .5rem; }
   .n-req-intro { color: #475569; margin-bottom: 1.25rem; }
   .n-req-site { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem .9rem; border-radius: 12px; background: #f1f5f9; border: 1px dashed #cbd5e1; margin-bottom: 1.25rem; font-size: .9rem; }
-  .n-req-site code { font-weight: 700; letter-spacing: .06em; }
+  .n-req-site code { font-weight: 700; letter-spacing: .06em; color: var(--n-ink, #172033); }
   .n-req-ref { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.3rem; font-weight: 800; letter-spacing: .08em; }
   .n-req-foot { text-align: center; margin-top: 1.25rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
   .n-req-foot a { color: #64748b; text-decoration: none; }
   .n-req-help { font-size: .85rem; color: #64748b; }
-  .n-req-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  /* Visually hidden without an off-canvas offset: a negative left in an RTL
+     document widens the scroll area by ~10,000px, which the browser QA probe
+     caught as a horizontal-overflow defect on this page. */
+  .n-req-hp { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   @media (max-width: 575.98px) { .n-req-card { padding: 1.1rem; border-radius: 16px; } .n-req-title { font-size: 1.35rem; } }
 </style>
 </head>
@@ -80,7 +83,7 @@ $logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png
     <img src="<?= e($logoUrl) ?>" alt="">
     <div>
       <div class="n-req-brand-name"><?= e($schoolName) ?></div>
-      <div class="n-req-brand-sub"><?= e(__('app.name')) ?></div>
+      <div class="n-req-brand-sub"><?= e(__('auth.login.system_subtitle')) ?></div>
     </div>
   </div>
 

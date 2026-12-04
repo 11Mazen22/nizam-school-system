@@ -48,6 +48,11 @@ ob_start(); ?>
 <?php $pageActions = (string) ob_get_clean();
 require dirname(__DIR__) . '/layout/start.php';
 ?>
+<style>
+  /* Bootstrap paints every <code> pink; a reference and an issued recovery
+     code are ink, not accent, so they read as data rather than a link. */
+  .n-recovery-code { color: var(--n-ink, #172033); }
+</style>
 
 <?php if ($issuedCode !== null): ?>
   <div class="card mb-4 border-success">
@@ -55,7 +60,7 @@ require dirname(__DIR__) . '/layout/start.php';
       <h2 class="h5 mb-2"><?= e(__('recovery_request.issued_title')) ?></h2>
       <p class="mb-2"><?= e(__('recovery_request.issued_for', ['person' => (string) $issuedUser])) ?></p>
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-        <code class="fs-5 fw-bold" dir="ltr" style="letter-spacing:.08em"><?= e((string) $issuedCode) ?></code>
+        <code class="fs-5 fw-bold n-recovery-code" dir="ltr" style="letter-spacing:.08em"><?= e((string) $issuedCode) ?></code>
         <span class="badge text-bg-light" dir="ltr"><?= e((string) $issuedPrefix) ?></span>
       </div>
       <p class="mb-1 small text-muted"><?= e(__('recovery_request.issued_help', ['expires' => (string) $issuedExpires])) ?></p>
@@ -110,7 +115,7 @@ require dirname(__DIR__) . '/layout/start.php';
               $canApprove = (string) $row['status'] === 'verified' && !$isVerifier && $row['user_id'] !== null;
             ?>
             <tr>
-              <td><code dir="ltr"><?= e((string) $row['reference']) ?></code></td>
+              <td><code class="n-recovery-code" dir="ltr"><?= e((string) $row['reference']) ?></code></td>
               <td>
                 <div class="fw-semibold"><?= e((string) ($row['requester_name'] ?? '')) ?></div>
                 <div class="small text-muted" dir="ltr"><?= e((string) $row['claimed_identifier']) ?></div>
