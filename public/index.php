@@ -158,6 +158,7 @@ use App\Controllers\TimetableRoomController;
 use App\Controllers\LessonCoverController;
 use App\Controllers\TransportController;
 use App\Controllers\UserController;
+use App\Controllers\BulkOnboardingController;
 use App\Controllers\UpgradeController;
 use App\Controllers\StudentAffairsController;
 use App\Controllers\WelfareController;
@@ -761,6 +762,10 @@ $router->get('/documents/{key}/export/{format}', [DocumentController::class, 'ex
 // Users -- users.manage (Administrator only, §J: no separate view code)
 $router->get('/users', [UserController::class, 'index'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
 $router->post('/users', [UserController::class, 'store'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
+// Batch onboarding from the roster the school already holds. The codes it
+// returns are printed and handed over in person; no password is ever set here.
+$router->get('/users/onboarding', [BulkOnboardingController::class, 'index'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
+$router->post('/users/onboarding', [BulkOnboardingController::class, 'run'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
 $router->post('/users/{id}', [UserController::class, 'update'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
 $router->post('/users/{id}/archive', [UserController::class, 'archive'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
 $router->post('/users/{id}/restore', [UserController::class, 'restore'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);

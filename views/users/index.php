@@ -20,6 +20,10 @@ ob_start(); ?>
           <span class="n-stat-mini-label"><?= e(__('users.stat_active')) ?></span>
         </div>
       </div>
+      <a href="/users/onboarding" class="btn btn-outline-primary d-flex align-items-center gap-2">
+        <?= icon("users") ?>
+        <span><?= e(__("users.onboarding.button")) ?></span>
+      </a>
       <button type="button" class="btn btn-outline-secondary d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#importModal">
         <?= icon("upload") ?>
         <span><?= e(__("app.import")) ?></span>

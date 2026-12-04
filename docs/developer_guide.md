@@ -167,14 +167,14 @@ php tests/postgres-workflows.php
 <!-- inventory:start -->
 | Measure | Value |
 | --- | --- |
-| Controllers | 98 |
+| Controllers | 99 |
 | Repositories | 92 |
-| Services | 147 |
-| View templates | 271 |
-| Test suites | 133 |
-| GET routes | 259 |
-| POST routes | 426 |
-| Registered routes | 685 |
+| Services | 148 |
+| View templates | 272 |
+| Test suites | 134 |
+| GET routes | 260 |
+| POST routes | 427 |
+| Registered routes | 687 |
 | Sidebar destinations | 73 |
 | Roles | 20 |
 | Permissions | 137 |
@@ -182,7 +182,7 @@ php tests/postgres-workflows.php
 | MySQL migration files | 114 (highest 119; intentional gaps 037, 038, 039, 040, 060, 061, 118) |
 | PostgreSQL migration files | 121 (001-119) |
 | Base tables | 193 |
-| Language keys (per locale) | 7211 |
+| Language keys (per locale) | 7234 |
 <!-- inventory:end -->
 
 Last reviewed: 2026-11-28.

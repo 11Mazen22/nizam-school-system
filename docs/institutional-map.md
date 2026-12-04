@@ -11,11 +11,11 @@ guarded nor declared.
 
 | Measure | Value |
 | --- | --- |
-| Capabilities (routed controllers) | 97 |
-| Processes (registered routes) | 685 |
-| GET processes | 259 |
-| POST processes | 426 |
-| Governed by a named permission | 622 |
+| Capabilities (routed controllers) | 98 |
+| Processes (registered routes) | 687 |
+| GET processes | 260 |
+| POST processes | 427 |
+| Governed by a named permission | 624 |
 | Authenticated, no narrower permission | 31 |
 | Open by design (declared) | 27 |
 
@@ -41,6 +41,7 @@ guarded nor declared.
 | Baccalaureate | `BaccalaureateController` | 2 | `exams.view` | `exams` |
 | Baccalaureate Exception | `BaccalaureateExceptionController` | 5 | `students.edit`, `students.view` | — |
 | Backup | `BackupController` | 6 | `backups.restore`, `backups.run` | — |
+| Bulk Onboarding | `BulkOnboardingController` | 2 | `users.manage` | — |
 | Calendar | `CalendarController` | 10 | `calendar.manage`, `calendar.view` | `academics` |
 | Class | `ClassController` | 6 | `classes.manage`, `classes.view` | — |
 | Collaboration | `CollaborationController` | 10 | `collaboration.manage`, `collaboration.post`, `collaboration.view` | — |
