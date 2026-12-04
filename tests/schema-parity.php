@@ -440,6 +440,18 @@ try {
         'PostgreSQL enforces one active activation code per purpose with a partial unique index'
     );
 
+    $requestIndex = $pg->query(
+        "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'
+         AND tablename = 'account_recovery_requests' AND indexname = 'uq_recovery_request_open'"
+    )->fetchColumn();
+    check(
+        is_string($requestIndex)
+            && stripos($requestIndex, 'unique') !== false
+            && stripos($requestIndex, 'where') !== false
+            && stripos($requestIndex, '(user_id)') !== false,
+        'PostgreSQL enforces one open recovery request per account with a partial unique index'
+    );
+
     $pkProblems = [];
     $uniqueProblems = [];
     $indexProblems = [];
@@ -472,6 +484,13 @@ try {
             // on the real columns; prove its predicate below.
             $mUnique = array_values(array_filter($mUnique, static fn (string $k): bool => $k !== 'user_id,purpose,active_slot'));
             $pUnique = array_values(array_filter($pUnique, static fn (string $k): bool => $k !== 'user_id,purpose'));
+        }
+        if ($table === 'account_recovery_requests') {
+            // Same documented difference as activation: MySQL's NULL-slot
+            // unique key versus PostgreSQL's partial unique index. The PG
+            // predicate is asserted against pg_indexes below.
+            $mUnique = array_values(array_filter($mUnique, static fn (string $k): bool => $k !== 'user_id,open_slot'));
+            $pUnique = array_values(array_filter($pUnique, static fn (string $k): bool => $k !== 'user_id'));
         }
         foreach (array_diff($mUnique, $pUnique) as $key) {
             $uniqueProblems[] = "missing on PostgreSQL: {$table} ({$key})";

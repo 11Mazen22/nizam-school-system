@@ -88,6 +88,47 @@ final class ActivityLogRepository
     }
 
     /**
+     * The member's own recent security events, newest first.
+     *
+     * The Security & Recovery center shows a short, personal history. Scoping
+     * is always by user_id here: this is never a cross-member query.
+     *
+     * @param list<string> $actions
+     * @return array<int, array{action:string, description:?string, created_at:string}>
+     */
+    public function recentForUser(int $userId, array $actions, int $limit = 10): array
+    {
+        if ($actions === []) {
+            return [];
+        }
+        $limit = max(1, min($limit, self::MAX_PER_PAGE));
+
+        $placeholders = [];
+        $params = ['user' => $userId];
+        foreach (array_values($actions) as $index => $action) {
+            $key = 'action' . $index;
+            $placeholders[] = ':' . $key;
+            $params[$key] = $action;
+        }
+
+        $stmt = Database::connection()->prepare(
+            'SELECT action, description, created_at
+               FROM activity_logs
+              WHERE user_id = :user
+                AND action IN (' . implode(', ', $placeholders) . ')
+              ORDER BY created_at DESC, id DESC
+              LIMIT :limit'
+        );
+        foreach ($params as $key => $value) {
+            $stmt->bindValue(':' . $key, $value);
+        }
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    /**
      * user_id is a nullable FK to users.id -- normally always valid (it's
      * read straight from the current session), except right after a Phase 8
      * restore that didn't include the acting session's own user row. A

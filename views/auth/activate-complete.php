@@ -5,6 +5,7 @@
  *
  * @var string $username
  * @var string $fullName
+ * @var list<string>|null $codes
  */
 use App\Repositories\SchoolRepository;
 
@@ -55,11 +56,19 @@ $logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png
       <div class="n-act-icon"><?= icon('check', 'n-icon-lg') ?></div>
       <h1 class="n-act-title"><?= e(__('auth.activate.complete_title')) ?></h1>
       <p class="n-act-intro"><?= e(__('auth.activate.complete_intro', ['name' => $fullName])) ?></p>
+
+      <?php if (!empty($codes)): ?>
+        <div class="mt-4 text-start">
+          <?php $generatedAt = date('Y-m-d H:i'); require dirname(__DIR__) . '/partials/recovery-codes.php'; ?>
+        </div>
+      <?php endif; ?>
       <a href="/login" class="btn btn-primary w-100">
         <?= icon('check', 'n-icon-sm') ?>
         <span><?= e(__('auth.activate.go_to_login')) ?></span>
       </a>
     </main>
   </div>
+  <script src="<?= e(assetUrl('/assets/js/app.js')) ?>"></script>
+  <script src="<?= e(assetUrl('/assets/js/recovery-card.js')) ?>"></script>
 </body>
 </html>

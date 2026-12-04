@@ -993,6 +993,103 @@ try {
     same(302, $adminRelogin['status'], 'Administrator can sign in again after a recovery reset');
     $formToken = (string) $admin->csrf($admin->get('/grades')['body']);
 
+    // Member-held recovery codes: the self-service path added in migration 120.
+    $rcPassword = 'Member-RC-2026!';
+    $rcRole = (int) $scalar("SELECT id FROM roles WHERE code = 'student' LIMIT 1");
+    $pdo->prepare(
+        'INSERT INTO users (school_id, username, password_hash, full_name, role_id, is_active, activated_at)
+         VALUES (1, ?, ?, ?, ?, 1, NOW())'
+    )->execute(['http_rc_member', password_hash($rcPassword, PASSWORD_BCRYPT), 'HTTP RC Member', $rcRole]);
+    $rcUserId = (int) $scalar("SELECT id FROM users WHERE username = 'http_rc_member'");
+    $rcIssueScript = $tempPath . DIRECTORY_SEPARATOR . 'issue-member-codes.php';
+    file_put_contents($rcIssueScript, <<<'PHP'
+<?php
+require $argv[1] . '/app/bootstrap.php';
+restore_exception_handler();
+$id = (int) $argv[2];
+$set = (new App\Services\RecoveryCodeService())->issue($id, $id);
+echo $set['status'] === 'ok' ? implode("\n", $set['codes']) : '';
+PHP);
+    $rcProcess = proc_open(
+        [PHP_BINARY, $rcIssueScript, $root, (string) $rcUserId],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $rcPipes,
+        $root,
+        $env
+    );
+    $rcOutput = is_resource($rcProcess) ? (string) stream_get_contents($rcPipes[1]) : '';
+    if (is_resource($rcProcess)) {
+        fclose($rcPipes[1]);
+        fclose($rcPipes[2]);
+        proc_close($rcProcess);
+    }
+    $rcSet = ['status' => 'ok', 'codes' => array_values(array_filter(array_map('trim', explode("\n", $rcOutput))))];
+    ok($rcSet['status'] === 'ok' && count($rcSet['codes']) === 10, 'A member can be issued ten recovery codes');
+
+    $memberSession = new Browser($base, 'rc-member-session');
+    $memberLoginPage = $memberSession->get('/login');
+    same(302, $memberSession->post('/login', [
+        'username' => 'http_rc_member',
+        'password' => $rcPassword,
+        '_csrf_token' => (string) $memberSession->csrf($memberLoginPage['body']),
+    ])['status'], 'The recovery-code member can sign in before a reset');
+    same(200, $memberSession->get('/security')['status'], 'The member can open the Security & Recovery center');
+
+    $rcClient = new Browser($base, 'rc-recover');
+    $rcPage = $rcClient->get('/recover/code');
+    same(200, $rcPage['status'], 'GET /recover/code renders for an anonymous visitor');
+    $rcCsrf = (string) $rcClient->csrf($rcPage['body']);
+
+    // A direct reset with no verified code in this session must change nothing.
+    $direct = $rcClient->post('/recover/code/reset', [
+        'password' => 'Hijack-Pass-2026!',
+        'password_confirm' => 'Hijack-Pass-2026!',
+        '_csrf_token' => $rcCsrf,
+    ]);
+    same(200, $direct['status'], 'Direct /recover/code/reset without a verified code is refused');
+    ok(
+        password_verify($rcPassword, $scalar("SELECT password_hash FROM users WHERE id = {$rcUserId}")),
+        'Direct reset leaves the member password unchanged'
+    );
+
+    $rcVerify = $rcClient->post('/recover/code', [
+        'code' => $rcSet['codes'][0],
+        '_csrf_token' => $rcCsrf,
+    ]);
+    same(200, $rcVerify['status'], 'A valid recovery code is accepted');
+    ok(str_contains($rcVerify['body'], 'name="password"'), 'A valid code reveals the new-password step');
+
+    $rcNewPassword = 'Q7v!Lk2#Pz9@Wm';
+    $rcReset = $rcClient->post('/recover/code/reset', [
+        'password' => $rcNewPassword,
+        'password_confirm' => $rcNewPassword,
+        '_csrf_token' => (string) $rcClient->csrf($rcVerify['body']),
+    ]);
+    same(200, $rcReset['status'], 'The verified member chooses a new password');
+    preg_match_all('/NZC(?:-[0-9A-Z]{4}){4}/', $rcReset['body'], $rcCodes);
+    same(10, count(array_unique($rcCodes[0])), 'The reset returns a fresh set of ten recovery codes');
+
+    same(302, $memberSession->get('/dashboard')['status'], 'The old session is refused after a recovery reset');
+
+    $rcLoginNew = new Browser($base, 'rc-member-new-password');
+    $rcLoginPage = $rcLoginNew->get('/login');
+    $rcSignIn = $rcLoginNew->post('/login', [
+        'username' => 'http_rc_member',
+        'password' => $rcNewPassword,
+        '_csrf_token' => (string) $rcLoginNew->csrf($rcLoginPage['body']),
+    ]);
+    same(302, $rcSignIn['status'], 'The recovered member signs in with the new password');
+    ok(str_contains((string) $rcSignIn['location'], '/dashboard'), 'The recovered member reaches the dashboard');
+
+    $rcReplay = new Browser($base, 'rc-replay');
+    $rcReplayPage = $rcReplay->get('/recover/code');
+    $rcReplayStep = $rcReplay->post('/recover/code', [
+        'code' => $rcSet['codes'][0],
+        '_csrf_token' => (string) $rcReplay->csrf($rcReplayPage['body']),
+    ]);
+    same(200, $rcReplayStep['status'], 'A spent recovery code is refused');
+    ok(!str_contains($rcReplayStep['body'], 'name="password"'), 'A spent code never reaches the password step');
+
     // Subjects (create + duplicate rejection)
     $before = $count('subjects');
     same(302, $admin->post('/subjects', ['code' => 'HTTP-S1', 'name_en' => 'HTTP Subject', 'name_ar' => 'مادة اختبار', '_csrf_token' => $formToken])['status'], 'POST /subjects redirects');

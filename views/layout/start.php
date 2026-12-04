@@ -415,6 +415,7 @@ $renderNavGroups = static function (array $groups, array $labels, string $active
               <span><strong><?= e($_SESSION['full_name'] ?? '') ?></strong><small><?= e($roleLabel((string) ($_SESSION['role_code'] ?? ''))) ?></small></span>
             </div>
             <div class="dropdown-divider"></div>
+            <a class="dropdown-item" href="/security"><?= icon('shield-check') ?><span><?= e(__('security.title')) ?></span></a>
             <?php if (hasPermission('settings.manage')): ?>
               <a class="dropdown-item" href="/mfa"><?= icon('shield-check') ?><span><?= e(__('mfa.title')) ?></span></a>
               <a class="dropdown-item" href="/settings/profile"><?= icon('settings') ?><span><?= e(__('nav.settings')) ?></span></a>
