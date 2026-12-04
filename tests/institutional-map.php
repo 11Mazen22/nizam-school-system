@@ -73,6 +73,7 @@ const OPEN_ROUTES = [
     '/recover' => 'self-service account recovery, rate-limited and token-based',
     '/recover/username' => 'self-service account recovery, rate-limited and token-based',
     '/recover/reset' => 'self-service account recovery, rate-limited and token-based',
+    '/recover/request' => 'school-assisted recovery request, rate-limited and CSRF-checked; files a request only, accepts no credential and discloses no account existence',
     '/recovery-console/api' => 'local recovery console, shared-secret guarded in the controller',
     '/backups/scheduled' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',
     '/scheduled/birthdays' => 'scheduled token endpoint, guarded by ScheduledTokenGuard',

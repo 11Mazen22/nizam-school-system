@@ -11,13 +11,13 @@ guarded nor declared.
 
 | Measure | Value |
 | --- | --- |
-| Capabilities (routed controllers) | 96 |
-| Processes (registered routes) | 679 |
-| GET processes | 257 |
-| POST processes | 422 |
-| Governed by a named permission | 618 |
+| Capabilities (routed controllers) | 97 |
+| Processes (registered routes) | 685 |
+| GET processes | 259 |
+| POST processes | 426 |
+| Governed by a named permission | 622 |
 | Authenticated, no narrower permission | 31 |
-| Open by design (declared) | 26 |
+| Open by design (declared) | 27 |
 
 ## Capability inventory
 
@@ -93,6 +93,7 @@ guarded nor declared.
 | Promotion | `PromotionController` | 3 | `students.promote` | — |
 | Recovery Console Api | `RecoveryConsoleApiController` | 1 | authenticated role | — |
 | Recovery | `RecoveryController` | 3 | authenticated role | — |
+| Recovery Request | `RecoveryRequestController` | 6 | `users.manage` | — |
 | Reflection | `ReflectionController` | 3 | `reflections.view`, `reflections.write` | — |
 | Report | `ReportController` | 3 | `reports.export`, `reports.view` | — |
 | Retention | `RetentionController` | 8 | `records.approve`, `records.manage` | — |
@@ -133,6 +134,7 @@ guarded nor declared.
 | `/login/mfa/cancel` | abandon a pending second factor |
 | `/logo` | public school logo, no personal data |
 | `/recover` | self-service account recovery, rate-limited and token-based |
+| `/recover/request` | school-assisted recovery request, rate-limited and CSRF-checked; files a request only, accepts no credential and discloses no account existence |
 | `/recover/reset` | self-service account recovery, rate-limited and token-based |
 | `/recover/username` | self-service account recovery, rate-limited and token-based |
 | `/recovery-console/api` | local recovery console, shared-secret guarded in the controller |
