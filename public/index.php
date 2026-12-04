@@ -138,6 +138,7 @@ use App\Controllers\PortalController;
 use App\Controllers\ProjectController;
 use App\Controllers\PromotionController;
 use App\Controllers\RecoveryController;
+use App\Controllers\RecoveryRequestController;
 use App\Controllers\RecoveryConsoleApiController;
 use App\Controllers\ReportController;
 use App\Controllers\RoleController;
@@ -279,6 +280,12 @@ $router->post('/activate/cancel', [AuthController::class, 'cancelActivation'], [
 $router->get('/recover', [RecoveryController::class, 'show'], [$session, $csrf]);
 $router->post('/recover/username', [RecoveryController::class, 'revealUsername'], [$session, $csrf]);
 $router->post('/recover/reset', [RecoveryController::class, 'resetPassword'], [$session, $csrf]);
+
+// School-assisted recovery request (Route C). Public by design -- the person
+// cannot sign in -- but it files a request only: no credential is accepted or
+// issued here, and the page cannot confirm whether an account exists.
+$router->get('/recover/request', [RecoveryRequestController::class, 'showRequest'], [$session, $csrf]);
+$router->post('/recover/request', [RecoveryRequestController::class, 'submit'], [$session, $csrf]);
 
 // Optional API mode for the portable Recovery Console (token-authenticated,
 // stateless). Exempt from the setup gate; see RecoveryConsoleApiController.
@@ -760,6 +767,13 @@ $router->post('/users/{id}/restore', [UserController::class, 'restore'], [$sessi
 $router->post('/users/{id}/reset-password', [UserController::class, 'resetPassword'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
 $router->post('/users/{id}/recovery-card', [UserController::class, 'issueRecoveryCard'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
 $router->post('/users/{id}/recovery-card/revoke', [UserController::class, 'revokeRecoveryCard'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
+
+// Recovery officer queue -- the same restricted account-management authority
+// as /users. Verification and approval are deliberately two different people.
+$router->get('/recovery-queue', [RecoveryRequestController::class, 'queue'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
+$router->post('/recovery-queue/{id}/verify', [RecoveryRequestController::class, 'verify'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
+$router->post('/recovery-queue/{id}/approve', [RecoveryRequestController::class, 'approve'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
+$router->post('/recovery-queue/{id}/reject', [RecoveryRequestController::class, 'reject'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('users.manage')]);
 
 // Settings -- settings.manage, grouped screens per §O-21
 $router->get('/settings/profile', [SettingsController::class, 'profile'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('settings.manage')]);

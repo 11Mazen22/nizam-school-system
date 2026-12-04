@@ -295,6 +295,7 @@ function navItems(): array
         ['key' => 'guardians', 'href' => '/guardians', 'label' => 'nav.guardians', 'permission' => 'guardians.view', 'icon' => 'users-group', 'group' => 'people', 'module' => 'people'],
         ['key' => 'teachers', 'href' => '/teachers', 'label' => 'nav.teachers', 'permission' => 'teachers.view', 'icon' => 'graduation-cap', 'group' => 'people', 'module' => 'people'],
         ['key' => 'users', 'href' => '/users', 'label' => 'nav.users', 'permission' => 'users.manage', 'icon' => 'users-cog', 'group' => 'people', 'module' => 'core'],
+        ['key' => 'recovery-queue', 'href' => '/recovery-queue', 'label' => 'nav.recovery_queue', 'permission' => 'users.manage', 'icon' => 'shield-check', 'group' => 'people', 'module' => 'core'],
         ['key' => 'committees', 'href' => '/committees', 'label' => 'nav.committees', 'permission' => 'committees.view', 'icon' => 'users', 'group' => 'people', 'module' => 'core'],
 
         ['key' => 'admissions', 'href' => '/admissions', 'label' => 'nav.admissions', 'permission' => 'admissions.view', 'icon' => 'sparkle', 'group' => 'operations', 'module' => 'admissions'],

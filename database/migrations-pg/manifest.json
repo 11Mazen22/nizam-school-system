@@ -120,7 +120,8 @@
         "115_retire_invented_c12.sql",
         "116_multi_school_platform.sql",
         "117_account_activation.sql",
-        "118_school_module_boolean_flag.sql"
+        "118_school_module_boolean_flag.sql",
+        "119_account_recovery_requests.sql"
     ],
     "seeds": [
         "001_roles.sql",

@@ -424,6 +424,30 @@ try {
     same(302, $portal['status'], 'Unauthenticated GET /portal is not rendered');
     ok(str_contains((string) $portal['location'], '/login'), 'Unauthenticated GET /portal redirects to /login');
 
+    // School-assisted recovery: the request form is reachable without a
+    // session (the person cannot sign in) but the officer queue is not.
+    $requestForm = $anon->get('/recover/request');
+    same(200, $requestForm['status'], 'GET /recover/request renders for an anonymous visitor');
+    ok(str_contains($requestForm['body'], 'action="/recover/request"'), 'The recovery request form posts to the documented route');
+    ok(count(array_filter($requestForm['headers'], static fn (string $header): bool => stripos($header, 'Cache-Control:') === 0 && stripos($header, 'no-store') !== false)) === 1, 'The recovery request page cannot be cached');
+
+    $queueAnon = $anon->get('/recovery-queue');
+    same(302, $queueAnon['status'], 'Unauthenticated GET /recovery-queue is not rendered');
+    ok(str_contains((string) $queueAnon['location'], '/login'), 'Unauthenticated GET /recovery-queue redirects to /login');
+
+    $requestCsrf = $anon->csrf($requestForm['body']);
+    $filed = $anon->post('/recover/request', [
+        'identifier' => 'no-such-account-http',
+        'requester_name' => 'Anonymous HTTP Tester',
+        'contact_note' => 'Office window 1',
+        'reason' => 'Locked out',
+        '_csrf_token' => (string) $requestCsrf,
+    ]);
+    same(200, $filed['status'], 'A recovery request is accepted from an anonymous visitor');
+    ok((bool) preg_match('/RCV-[0-9A-Z]{6}/', $filed['body']), 'The confirmation page shows a public reference');
+    ok(!str_contains($filed['body'], 'no-such-account-http'), 'The confirmation page does not echo the claimed identifier');
+    $recoveryReference = (string) (preg_match('/RCV-[0-9A-Z]{6}/', $filed['body'], $rm) === 1 ? $rm[0] : '');
+
     $missing = $anon->get('/no-such-route');
     same(404, $missing['status'], 'Unknown route returns a real 404');
 
@@ -457,6 +481,13 @@ try {
     same(200, $admin->get('/dashboard')['status'], 'Admin can load /dashboard');
     same(200, $admin->get('/students')['status'], 'Admin can load /students (students.view granted)');
     same(200, $admin->get('/settings/profile')['status'], 'Admin can load /settings/profile');
+
+    // The recovery officer queue: restricted to users.manage and holding the
+    // request an anonymous visitor filed a moment ago.
+    $queuePage = $admin->get('/recovery-queue');
+    same(200, $queuePage['status'], 'Admin can load /recovery-queue (users.manage)');
+    ok(str_contains($queuePage['body'], '/recovery-queue/'), 'The recovery queue renders its own screen with its actions');
+    ok($recoveryReference === '' || str_contains($queuePage['body'], $recoveryReference), 'The anonymous request appears in the officer queue');
 
     // The three academic-configuration screens from the previous slice,
     // reached through the real router and permission chain rather than
