@@ -45,6 +45,22 @@ tables already existed.
 | Defect found by the visual review | activation codes rendered in Bootstrap's pink `<code>` colour; now `var(--n-ink)` |
 | `institutional-map` / `role-guides` / `docs-consistency` / `implementation-status` | 18/18, 167/167, 26/26, 4/4 after regeneration |
 
+## Release and deployment
+
+| Item | Value |
+|---|---|
+| PR | #16, `release/identity-onboarding-20261204`; merge **`c1b7082`** |
+| CI on the PR head | run **`47281802919`**, success 4/4 (PHP 8.2, PHP 8.3, PostgreSQL parity, container build); the first run caught a stale controller count in the architecture contract, fixed in `f84d868` |
+| Staging | deployment **`cadd06da-b3f4-4dc3-8a7f-b8faa1fdc80f`** — `SUCCESS`, 121 migrations / 191 durable tables, all routes probed |
+| Production backup | `POST /backups/scheduled` → `200 ok` immediately before the upload |
+| Production | deployment **`7283696e-bd22-4174-a81b-054951938288`** — `SUCCESS`, schema contract 121 / 191 durable, zero migrations needed |
+| Live probes | `/healthz` 200, `/readyz` 200, `/login` 200, `/activate` 200, `/recover` 200, `/recover/request` 200, `/recovery-queue` 302 → login, **`/users/onboarding` 302 → login**, `/portal` 302 → login |
+| Rollback | `7a09125b` (recovery release) retained |
+| Offline package | rebuilt from `c1b7082` as 1.1.3; previous 1.1.2 preserved as `…-SUPERSEDED-32261da.exe` |
+
+The deploy applied no migration: the feature uses the existing person, account,
+link and activation-token tables.
+
 ## What this does and does not close
 
 It makes provisioning real: an administrator can now onboard the whole roster in

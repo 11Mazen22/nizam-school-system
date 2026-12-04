@@ -16,10 +16,14 @@ counts are regenerated from the live tree and database by
 > per person, shows them once for printing, and never sets a password.
 > `tests/bulk-provisioning.php` **25/25**; browser journeys for administrator →
 > learner/teacher activation → sign-in → 403 on administration screens all pass.
-> Screenshots in `screenshots/identity-2026-12-04/`. Full record:
-> `docs/release/identity-onboarding-2026-12-04.md`. Classification remains **B**:
-> production sign-in with a school credential, clean-host install, SMTP,
-> signed policies and multi-school isolation are still external.
+> Screenshots in `screenshots/identity-2026-12-04/`. Released through PR **#16**
+> (merge **`c1b7082`**), CI **`47281802919` success 4/4**, staging
+> **`cadd06da`**, production **`7283696e-bd22-4174-a81b-054951938288`** after a
+> verified backup; no migration was needed. Full record:
+> `docs/release/identity-onboarding-2026-12-04.md`. Offline package 1.1.3 is
+> built from the same tree. Classification remains **B**: production sign-in
+> with a school credential, clean-host install, SMTP, signed policies and
+> multi-school isolation are still external.
 >
 > **Recovery release (2026-12-04, MERGED AND DEPLOYED).** The audit's last
 > software gap is live: a school-assisted recovery *request* workflow. Migration

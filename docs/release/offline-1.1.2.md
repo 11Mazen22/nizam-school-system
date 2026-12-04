@@ -1,5 +1,9 @@
 # Offline Windows package — 1.1.2 (built 2026-12-04)
 
+> **Superseded by 1.1.3** (`docs/release/offline-1.1.3.md`), built from
+> `c1b7082` after batch onboarding shipped. This build is kept as history and
+> preserved as `…-1.1.2-SUPERSEDED-32261da.exe`.
+
 Built from merged `master` at **`32261da`** — the same tree that runs on
 Railway production (`7a09125b`) — so the offline edition and the online edition
 carry identical application code.
