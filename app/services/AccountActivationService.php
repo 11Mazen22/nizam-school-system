@@ -375,6 +375,20 @@ final class AccountActivationService
         ]);
     }
 
+    /**
+     * Revoke every active one-time code for an account, whatever its purpose.
+     *
+     * A completed password reset must invalidate both an unused activation
+     * slip and any outstanding recovery authorization, so neither can be
+     * replayed against the newly chosen password.
+     */
+    public function revokeAll(int $userId, ?int $actorId = null): void
+    {
+        foreach (self::PURPOSES as $purpose) {
+            $this->revoke($userId, $purpose, $actorId);
+        }
+    }
+
     /** The single active code row for an account, without its secret. */
     public function activeFor(int $userId, string $purpose = self::PURPOSE_ACTIVATION): ?array
     {

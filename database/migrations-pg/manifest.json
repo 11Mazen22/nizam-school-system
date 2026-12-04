@@ -121,7 +121,8 @@
         "116_multi_school_platform.sql",
         "117_account_activation.sql",
         "118_school_module_boolean_flag.sql",
-        "119_account_recovery_requests.sql"
+        "119_account_recovery_requests.sql",
+        "120_account_recovery_codes.sql"
     ],
     "seeds": [
         "001_roles.sql",
@@ -203,7 +204,8 @@
         "rubric_observation_scores",
         "rubric_observations",
         "rubric_templates",
-        "student_exits"
+        "student_exits",
+        "account_recovery_codes"
     ],
     "required_columns": {
         "account_activation_tokens": [

@@ -558,6 +558,36 @@ try {
 
     $profile = $students->find($newId);
     check($profile !== null && $profile['gender'] === 'm' && $profile['religion'] === 'muslim', 'The profile lookup returns the stored row on PostgreSQL');
+
+    // Member-held recovery codes (migration 120): the service must issue,
+    // spend once, refuse replay and expiry, and throttle guesses on PostgreSQL
+    // using the same pgsql-aware login_attempts query as login.
+    $rcRole = (int) $pdo->query("SELECT id FROM roles WHERE code = 'student' LIMIT 1")->fetchColumn();
+    $pdo->prepare(
+        'INSERT INTO users (username, password_hash, full_name, role_id, is_active) VALUES (?, ?, ?, ?, 1)'
+    )->execute(['pg.rc.member', password_hash('x', PASSWORD_DEFAULT), 'PG RC Member', $rcRole]);
+    $rcUserId = (int) $pdo->lastInsertId();
+    $codes = new App\Services\RecoveryCodeService();
+    $set = $codes->issue($rcUserId, $rcUserId);
+    check($set['status'] === 'ok' && count($set['codes']) === 10, 'Ten recovery codes are issued on PostgreSQL');
+    check($codes->activeCount($rcUserId) === 10, 'Ten codes are usable on PostgreSQL');
+    check($codes->consume($set['codes'][0], '10.20.0.1')['status'] === 'ok', 'A recovery code is spent on PostgreSQL');
+    check($codes->consume($set['codes'][0], '10.20.0.1')['status'] === 'invalid', 'The same code cannot be replayed on PostgreSQL');
+    check($codes->activeCount($rcUserId) === 9, 'The usable count drops after a redemption on PostgreSQL');
+    $pdo->exec(
+        "UPDATE account_recovery_codes SET expires_at = TIMESTAMP '2000-01-01 00:00:00'
+          WHERE user_id = {$rcUserId} AND used_at IS NULL AND revoked_at IS NULL"
+    );
+    check($codes->activeCount($rcUserId) === 0, 'An expired set is unusable on PostgreSQL');
+    check($codes->consume($set['codes'][1], '10.20.0.2')['status'] === 'invalid', 'An expired code is refused on PostgreSQL');
+    $fresh = $codes->issue($rcUserId, $rcUserId);
+    $limit = (int) ($pdo->query("SELECT value FROM settings WHERE setting_key = 'security.login_max_attempts'")->fetchColumn() ?: 5);
+    $limit = max(1, $limit);
+    for ($attempt = 0; $attempt < $limit; $attempt++) {
+        $codes->consume('NZC-0000-0000-0000-0000', '10.20.0.3');
+    }
+    check($codes->consume($fresh['codes'][0], '10.20.0.3')['status'] === 'throttled', 'Recovery-code guesses are throttled on PostgreSQL');
+    check($codes->consume($fresh['codes'][0], '10.20.0.4')['status'] === 'ok', 'The throttle is per IP on PostgreSQL');
 } catch (Throwable $e) {
     $failed++;
     $failures[] = 'exception: ' . $e->getMessage();

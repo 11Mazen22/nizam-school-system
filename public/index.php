@@ -158,6 +158,8 @@ use App\Controllers\TimetableRoomController;
 use App\Controllers\LessonCoverController;
 use App\Controllers\TransportController;
 use App\Controllers\UserController;
+use App\Controllers\SecurityController;
+use App\Controllers\RecoveryCodeController;
 use App\Controllers\BulkOnboardingController;
 use App\Controllers\UpgradeController;
 use App\Controllers\StudentAffairsController;
@@ -282,6 +284,12 @@ $router->get('/recover', [RecoveryController::class, 'show'], [$session, $csrf])
 $router->post('/recover/username', [RecoveryController::class, 'revealUsername'], [$session, $csrf]);
 $router->post('/recover/reset', [RecoveryController::class, 'resetPassword'], [$session, $csrf]);
 
+// A member's own recovery-code set: one code identifies the account, then the
+// holder chooses a new password. A wrong code is simply refused.
+$router->get('/recover/code', [RecoveryCodeController::class, 'show'], [$session, $csrf]);
+$router->post('/recover/code', [RecoveryCodeController::class, 'verify'], [$session, $csrf]);
+$router->post('/recover/code/reset', [RecoveryCodeController::class, 'reset'], [$session, $csrf]);
+
 // School-assisted recovery request (Route C). Public by design -- the person
 // cannot sign in -- but it files a request only: no credential is accepted or
 // issued here, and the page cannot confirm whether an account exists.
@@ -295,6 +303,10 @@ $router->post('/recovery-console/api', [RecoveryConsoleApiController::class, 'ha
 // Forced/voluntary password change for a signed-in account.
 $router->get('/password/change', [PasswordController::class, 'show'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 $router->post('/password/change', [PasswordController::class, 'update'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+
+// Security & Recovery center for the signed-in member.
+$router->get('/security', [SecurityController::class, 'index'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->post('/security/recovery-codes', [SecurityController::class, 'generateCodes'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 
 // --------------------------------------------------- Own two-factor setup
 $router->get('/mfa', [MfaController::class, 'index'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresAuth()]);

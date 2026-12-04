@@ -168,9 +168,13 @@ final class AuthController extends Controller
 
         if ($result['status'] === 'ok') {
             $this->clearActivationPending();
+            // A new account leaves this screen with the one thing that makes
+            // self-service recovery possible: its own code set, shown once.
+            $set = (new \App\Services\RecoveryCodeService())->issue((int) $result['user_id'], (int) $result['user_id']);
             $this->view('auth/activate-complete', [
                 'username' => $result['username'],
                 'fullName' => $result['full_name'],
+                'codes' => $set['status'] === 'ok' ? $set['codes'] : [],
             ]);
 
             return;

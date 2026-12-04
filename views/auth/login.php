@@ -178,10 +178,11 @@ $logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png
             <?= icon('shield') ?>
             <span><?= e(__('auth.login.activate_link')) ?></span>
           </a>
-          <a href="/recover" class="btn btn-outline-warning btn-sm d-inline-flex align-items-center gap-2">
-            <?= icon('shield-alert') ?>
-            <span><?= e(__('auth.login.recover_admin')) ?></span>
+          <a href="/recover" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2">
+            <?= icon('shield-check') ?>
+            <span><?= e(__('auth.login.forgot_password')) ?></span>
           </a>
+          <a href="/recover/request" class="btn btn-link btn-sm"><?= e(__('auth.login.access_help')) ?></a>
           <p class="text-muted small mt-2 mb-0"><?= e(__('auth.login.recover_hint')) ?></p>
         </div>
         

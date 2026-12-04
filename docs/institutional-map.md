@@ -11,13 +11,13 @@ guarded nor declared.
 
 | Measure | Value |
 | --- | --- |
-| Capabilities (routed controllers) | 98 |
-| Processes (registered routes) | 687 |
-| GET processes | 260 |
-| POST processes | 427 |
+| Capabilities (routed controllers) | 100 |
+| Processes (registered routes) | 692 |
+| GET processes | 262 |
+| POST processes | 430 |
 | Governed by a named permission | 624 |
-| Authenticated, no narrower permission | 31 |
-| Open by design (declared) | 27 |
+| Authenticated, no narrower permission | 33 |
+| Open by design (declared) | 29 |
 
 ## Capability inventory
 
@@ -92,6 +92,7 @@ guarded nor declared.
 | Privacy | `PrivacyController` | 12 | `privacy.manage`, `privacy.view` | — |
 | Project | `ProjectController` | 21 | `projects.evaluate`, `projects.manage`, `projects.view` | `academics` |
 | Promotion | `PromotionController` | 3 | `students.promote` | — |
+| Recovery Code | `RecoveryCodeController` | 3 | authenticated role | — |
 | Recovery Console Api | `RecoveryConsoleApiController` | 1 | authenticated role | — |
 | Recovery | `RecoveryController` | 3 | authenticated role | — |
 | Recovery Request | `RecoveryRequestController` | 6 | `users.manage` | — |
@@ -104,6 +105,7 @@ guarded nor declared.
 | Rubric | `RubricController` | 9 | `rubrics.manage`, `rubrics.view` | `academics` |
 | Safety | `SafetyController` | 9 | `safety.manage`, `safety.verify`, `safety.view` | — |
 | Scheduled | `ScheduledController` | 5 | authenticated role | — |
+| Security | `SecurityController` | 2 | authenticated role | — |
 | Settings | `SettingsController` | 18 | `settings.manage` | — |
 | Setup | `SetupController` | 10 | authenticated role | — |
 | Source Registry | `SourceRegistryController` | 4 | `sources.manage`, `sources.view` | — |
@@ -135,6 +137,8 @@ guarded nor declared.
 | `/login/mfa/cancel` | abandon a pending second factor |
 | `/logo` | public school logo, no personal data |
 | `/recover` | self-service account recovery, rate-limited and token-based |
+| `/recover/code` | reset with a member-held single-use recovery code, rate-limited and code-bound |
+| `/recover/code/reset` | the verified holder chooses a new password; the pending step expires after fifteen minutes |
 | `/recover/request` | school-assisted recovery request, rate-limited and CSRF-checked; files a request only, accepts no credential and discloses no account existence |
 | `/recover/reset` | self-service account recovery, rate-limited and token-based |
 | `/recover/username` | self-service account recovery, rate-limited and token-based |

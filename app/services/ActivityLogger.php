@@ -22,4 +22,15 @@ final class ActivityLogger
         $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
         (new ActivityLogRepository())->insert($userId, $action, $entityType, $entityId, $description, $metadata, $ip);
     }
+
+    /**
+     * A member's own recent events, for the Security & Recovery center.
+     *
+     * @param list<string> $actions
+     * @return array<int, array{action:string, description:?string, created_at:string}>
+     */
+    public static function recentForUser(int $userId, array $actions, int $limit = 10): array
+    {
+        return (new ActivityLogRepository())->recentForUser($userId, $actions, $limit);
+    }
 }
