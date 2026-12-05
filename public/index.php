@@ -313,6 +313,12 @@ $router->get('/api/v1/sync/pull', [SyncApiController::class, 'pull'], [$deviceAu
 $router->post('/api/v1/sync/push', [SyncApiController::class, 'push'], [$deviceAuth]);
 $router->get('/api/v1/sync/status', [SyncApiController::class, 'status'], [$deviceAuth]);
 $router->post('/api/v1/sync/resolve', [SyncApiController::class, 'resolve'], [$deviceAuth]);
+// Gateway bridge doors (migration 122): full-row replication, reference
+// refresh and per-owner relay. Bearer + gateway platform + settings.manage,
+// enforced inside the controller.
+$router->get('/api/v1/sync/reference', [SyncApiController::class, 'reference'], [$deviceAuth]);
+$router->get('/api/v1/sync/entity', [SyncApiController::class, 'entity'], [$deviceAuth]);
+$router->post('/api/v1/sync/relay', [SyncApiController::class, 'relay'], [$deviceAuth]);
 $router->post('/sync/devices', [SyncApiController::class, 'devices'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 $router->get('/sync/pull', [SyncApiController::class, 'pull'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 $router->post('/sync/push', [SyncApiController::class, 'push'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);

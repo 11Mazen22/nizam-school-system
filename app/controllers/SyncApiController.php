@@ -10,12 +10,15 @@ use App\Repositories\UserRepository;
 use App\Request;
 use App\Response;
 use App\Services\ActivityLogger;
+use App\Services\GatewayBridgeService;
 use App\Services\LoginThrottleService;
 use App\Services\MfaService;
 use App\Services\PasswordHasher;
 use App\Services\SyncDeviceService;
+use App\Services\SyncGatewayService;
 use App\Services\SyncPullService;
 use App\Services\SyncPushService;
+use App\Services\SyncRelayService;
 use App\Services\TenantContext;
 use RuntimeException;
 
@@ -39,6 +42,12 @@ final class SyncApiController extends Controller
     public function login(Request $request): void
     {
         $this->jsonHeaders();
+        if (GatewayBridgeService::enabled()) {
+            // A gateway serves previously provisioned devices; new device
+            // registration happens against the cloud, never the replica.
+            $this->fail('gateway_mode', 403);
+            return;
+        }
         $body = $this->jsonBody();
         $ip = $request->ip();
 
@@ -191,11 +200,26 @@ final class SyncApiController extends Controller
 
         $since = max(0, (int) $request->query('since', '0'));
         $limit = (int) $request->query('limit', '200');
+        if ((string) $request->query('mode', '') === 'full') {
+            $gateway = $this->gatewayContext();
+            if ($gateway === null) {
+                return;
+            }
+            $result = (new SyncGatewayService())->fullPull($gateway['user'], $since, $limit);
+            (new SyncDeviceService())->touch((int) $gateway['device']['id'], $result['sequence']);
+            $this->ok($result);
+            return;
+        }
         $permissions = (new UserRepository())->permissionCodesFor((int) $user['id']);
         $result = (new SyncPullService())->pull($user, $permissions, $since, $limit);
         (new SyncDeviceService())->touch((int) $device['id'], $result['sequence']);
 
-        $this->ok($result + ['lease_expires_at' => $device['lease_expires_at']]);
+        // Cloud and gateway keep separate change-log sequence spaces; clients
+        // must re-baseline (since=0) when the answering installation changes.
+        $this->ok($result + [
+            'lease_expires_at' => $device['lease_expires_at'],
+            'origin' => GatewayBridgeService::enabled() ? 'gateway' : 'cloud',
+        ]);
     }
 
     public function push(Request $request): void
@@ -286,6 +310,83 @@ final class SyncApiController extends Controller
         $this->view('sync/workspace', [
             'canResolve' => in_array('settings.manage', $permissions, true),
         ]);
+    }
+
+    /** Gateway-only: identity/reference tables for the local replica. */
+    public function reference(Request $request): void
+    {
+        $this->jsonHeaders();
+        $gateway = $this->gatewayContext();
+        if ($gateway === null) {
+            return;
+        }
+        $this->ok((new SyncGatewayService())->reference($gateway['user']));
+    }
+
+    /** Gateway-only: one current row, for reconciling a relayed operation. */
+    public function entity(Request $request): void
+    {
+        $this->jsonHeaders();
+        $gateway = $this->gatewayContext();
+        if ($gateway === null) {
+            return;
+        }
+        try {
+            $row = (new SyncGatewayService())->entityRow(
+                $gateway['user'],
+                (string) $request->query('type', ''),
+                (int) $request->query('id', '0')
+            );
+        } catch (RuntimeException $e) {
+            $this->fail($e->getMessage(), 400);
+            return;
+        }
+        $this->ok(['entity' => $row]);
+    }
+
+    /** Gateway-only: forward LAN operations, judged per owner on the cloud. */
+    public function relay(Request $request): void
+    {
+        $this->jsonHeaders();
+        $gateway = $this->gatewayContext();
+        if ($gateway === null) {
+            return;
+        }
+        $body = $this->jsonBody();
+        $operations = $body['operations'] ?? null;
+        if (!is_array($operations)) {
+            $this->fail('invalid_operations', 400);
+            return;
+        }
+        try {
+            $results = (new SyncRelayService())->relay($gateway['device'], $gateway['user'], $operations);
+        } catch (RuntimeException $e) {
+            $this->fail($e->getMessage(), 403);
+            return;
+        }
+        $this->ok(['results' => $results]);
+    }
+
+    /**
+     * Bearer context restricted to a gateway device held by a settings.manage
+     * member. Fails closed with a JSON error already sent when null.
+     *
+     * @return array{device: array<string,mixed>, user: array<string,mixed>}|null
+     */
+    private function gatewayContext(): ?array
+    {
+        $context = DeviceAuthMiddleware::context();
+        if ($context === null) {
+            $this->fail('unauthorized', 401);
+            return null;
+        }
+        try {
+            SyncGatewayService::guard($context['device'], $context['user']);
+        } catch (RuntimeException $e) {
+            $this->fail($e->getMessage(), 403);
+            return null;
+        }
+        return $context;
     }
 
     /**

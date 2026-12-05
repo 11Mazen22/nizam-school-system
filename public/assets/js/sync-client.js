@@ -260,6 +260,7 @@
   function pullLoop(device) {
     return metaGet('state').then(function (state) {
       var since = (state && state.sequence) || 0;
+      var origin = (state && state.origin) || null;
       var pulled = 0;
       function step() {
         var url = '/sync/pull?device_uid=' + encodeURIComponent(device.device_uid) +
@@ -274,12 +275,27 @@
             return { pulled: pulled, auth: true };
           }
           var body = result.body;
+          // Split-horizon: the same hostname may answer from the cloud or the
+          // school gateway, each with its own sequence space. Re-baseline when
+          // the origin changes or the log regressed (fresh/replaced gateway).
+          var bodyOrigin = body.origin || null;
+          if (since > 0 && bodyOrigin && origin && bodyOrigin !== origin) {
+            since = 0;
+            origin = bodyOrigin;
+            return step();
+          }
+          if ((body.sequence || 0) < since) {
+            since = 0;
+            return step();
+          }
+          origin = bodyOrigin || origin;
           return applyChanges(body.changes || []).then(function () {
             pulled += (body.changes || []).length;
             since = Math.max(since, body.scanned_through || 0);
             if (body.has_more) { return step(); }
             return setState({
               sequence: since,
+              origin: origin,
               lastPullAt: new Date().toISOString(),
               needsAuth: false
             }).then(function () { return { pulled: pulled, auth: true }; });
