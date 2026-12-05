@@ -207,6 +207,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navHome => 'Home';
 
   @override
+  String get navMissions => 'Missions';
+
+  @override
   String get navNotifications => 'Alerts';
 
   @override
@@ -541,4 +544,120 @@ class AppLocalizationsEn extends AppLocalizations {
   String signedInAs(String name) {
     return 'Signed in as $name';
   }
+
+  @override
+  String get missionsTitle => 'My missions';
+
+  @override
+  String get missionsSubtitle =>
+      'Everything that needs you now, drawn from your live school records.';
+
+  @override
+  String get missionsOpen => 'Open';
+
+  @override
+  String get missionsOverdue => 'Overdue';
+
+  @override
+  String get missionsHigh => 'High priority';
+
+  @override
+  String get missionsDueSoon => 'Due soon';
+
+  @override
+  String get missionsSectionOverdue => 'Requires attention now';
+
+  @override
+  String get missionsSectionDueSoon => 'Due soon';
+
+  @override
+  String get missionsSectionOther => 'Other open work';
+
+  @override
+  String get missionsEmpty => 'Nothing needs you right now';
+
+  @override
+  String get missionsEmptyHint =>
+      'When work is assigned, published or becomes due, it appears here.';
+
+  @override
+  String get missionsPartialTitle => 'Some lists could not be loaded';
+
+  @override
+  String missionsPartialBody(String sources) {
+    return 'These sources are unavailable right now: $sources. The counts above are incomplete.';
+  }
+
+  @override
+  String missionsCachedAt(String date) {
+    return 'Showing the last saved list from $date.';
+  }
+
+  @override
+  String missionsDueOn(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String missionsForYouAs(String role) {
+    return 'For you as $role';
+  }
+
+  @override
+  String get missionsPriorityCritical => 'Critical';
+
+  @override
+  String get missionsPriorityHigh => 'High priority';
+
+  @override
+  String get missionsPriorityNormal => 'Normal';
+
+  @override
+  String get missionsStatusOverdue => 'Overdue';
+
+  @override
+  String get missionsStatusDueSoon => 'Due soon';
+
+  @override
+  String get missionsStatusUpcoming => 'Scheduled';
+
+  @override
+  String get missionsStatusActionRequired => 'Action required';
+
+  @override
+  String get missionsRoleStudent => 'Student';
+
+  @override
+  String get missionsRoleTeacher => 'Teacher';
+
+  @override
+  String get missionsRoleGuardian => 'Guardian';
+
+  @override
+  String get missionsRoleAdministrator => 'Administration';
+
+  @override
+  String get missionsRoleFinance => 'Finance';
+
+  @override
+  String get missionsSourceHomework => 'Homework';
+
+  @override
+  String get missionsSourceAttendance => 'Attendance';
+
+  @override
+  String get missionsSourceRecovery => 'Account recovery';
+
+  @override
+  String get missionsSourceAdmissions => 'Admissions';
+
+  @override
+  String get missionsSourceHr => 'Staff leave';
+
+  @override
+  String get missionsSourceFinance => 'Finance';
+
+  @override
+  String get missionsOnWebOnly =>
+      'This task is completed in the school web portal on a larger screen.';
 }

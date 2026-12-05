@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../features/attendance/attendance_page.dart';
 import '../features/auth/activate_page.dart';
 import '../features/auth/sign_in_page.dart';
+import '../features/missions/missions_page.dart';
 import '../features/notifications/notifications_page.dart';
 import '../features/security/security_page.dart';
 import '../features/settings/settings_page.dart';
@@ -50,6 +51,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             GoRoute(
                 path: '/home',
                 builder: (context, state) => const WorkspacePage()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/missions',
+                builder: (context, state) => const MissionsPage()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(

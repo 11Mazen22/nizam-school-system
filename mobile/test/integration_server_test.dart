@@ -76,6 +76,38 @@ void main() {
     final devices = await mobile.devices();
     expect(devices.any((d) => d.current), isTrue);
 
+    // The mission center is the SAME server projection the web renders; the
+    // mobile contract must stay complete and internally consistent.
+    final missions = await mobile.missions(locale: 'en');
+    expect(missions.cachedAt, isNull);
+    expect(missions.data.summary.open, missions.data.items.length);
+    expect(
+      missions.data.overdue.length +
+          missions.data.dueSoon.length +
+          missions.data.other.length,
+      missions.data.items.length,
+    );
+    for (final mission in missions.data.items) {
+      expect(mission.id, isNotEmpty);
+      expect(mission.title, isNotEmpty);
+      expect(mission.url.startsWith('/'), isTrue);
+      expect(mission.entityKind, isNotNull);
+      expect(
+        ['critical', 'high', 'normal', 'low'],
+        contains(mission.priority),
+      );
+      expect(
+        ['overdue', 'due_soon', 'upcoming', 'action_required'],
+        contains(mission.status),
+      );
+    }
+    final again = await mobile.missions(locale: 'en');
+    expect(
+      again.data.items.map((m) => m.id).toList(),
+      missions.data.items.map((m) => m.id).toList(),
+      reason: 'mission ids must be stable across loads',
+    );
+
     final engine = SyncEngine(db: db, api: api, session: session);
     final report = await engine.syncNow();
     expect(report.ok, isTrue, reason: 'sync error: ${report.error}');

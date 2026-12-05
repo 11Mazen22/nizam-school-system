@@ -46,6 +46,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             label: l10n.navHome,
           ),
           NavigationDestination(
+            icon: const Icon(Icons.task_outlined),
+            selectedIcon: const Icon(Icons.task_alt),
+            label: l10n.navMissions,
+          ),
+          NavigationDestination(
             icon: const Icon(Icons.notifications_outlined),
             selectedIcon: const Icon(Icons.notifications),
             label: l10n.navNotifications,

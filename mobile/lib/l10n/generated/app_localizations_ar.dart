@@ -200,6 +200,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navHome => 'الرئيسية';
 
   @override
+  String get navMissions => 'مهامي';
+
+  @override
   String get navNotifications => 'التنبيهات';
 
   @override
@@ -533,4 +536,120 @@ class AppLocalizationsAr extends AppLocalizations {
   String signedInAs(String name) {
     return 'مسجّل الدخول باسم $name';
   }
+
+  @override
+  String get missionsTitle => 'مهامي';
+
+  @override
+  String get missionsSubtitle =>
+      'كل ما يحتاجك الآن، مستخرجًا من سجلاتك المدرسية الحيّة.';
+
+  @override
+  String get missionsOpen => 'مفتوحة';
+
+  @override
+  String get missionsOverdue => 'متأخرة';
+
+  @override
+  String get missionsHigh => 'أولوية عالية';
+
+  @override
+  String get missionsDueSoon => 'قريبة الاستحقاق';
+
+  @override
+  String get missionsSectionOverdue => 'تحتاج انتباهك الآن';
+
+  @override
+  String get missionsSectionDueSoon => 'مستحقة قريبًا';
+
+  @override
+  String get missionsSectionOther => 'أعمال أخرى مفتوحة';
+
+  @override
+  String get missionsEmpty => 'لا شيء يحتاجك الآن';
+
+  @override
+  String get missionsEmptyHint =>
+      'عند إسناد عمل أو نشره أو حلول موعده، سيظهر هنا.';
+
+  @override
+  String get missionsPartialTitle => 'تعذّر تحميل بعض القوائم';
+
+  @override
+  String missionsPartialBody(String sources) {
+    return 'هذه المصادر غير متاحة الآن: $sources. الأعداد أعلاه غير مكتملة.';
+  }
+
+  @override
+  String missionsCachedAt(String date) {
+    return 'تُعرض آخر قائمة محفوظة من $date.';
+  }
+
+  @override
+  String missionsDueOn(String date) {
+    return 'الاستحقاق $date';
+  }
+
+  @override
+  String missionsForYouAs(String role) {
+    return 'بصفتك $role';
+  }
+
+  @override
+  String get missionsPriorityCritical => 'حرجة';
+
+  @override
+  String get missionsPriorityHigh => 'أولوية عالية';
+
+  @override
+  String get missionsPriorityNormal => 'عادية';
+
+  @override
+  String get missionsStatusOverdue => 'متأخرة';
+
+  @override
+  String get missionsStatusDueSoon => 'مستحقة قريبًا';
+
+  @override
+  String get missionsStatusUpcoming => 'مجدولة';
+
+  @override
+  String get missionsStatusActionRequired => 'إجراء مطلوب';
+
+  @override
+  String get missionsRoleStudent => 'طالب';
+
+  @override
+  String get missionsRoleTeacher => 'معلّم';
+
+  @override
+  String get missionsRoleGuardian => 'وليّ أمر';
+
+  @override
+  String get missionsRoleAdministrator => 'الإدارة';
+
+  @override
+  String get missionsRoleFinance => 'المالية';
+
+  @override
+  String get missionsSourceHomework => 'الواجبات';
+
+  @override
+  String get missionsSourceAttendance => 'الحضور';
+
+  @override
+  String get missionsSourceRecovery => 'استعادة الحساب';
+
+  @override
+  String get missionsSourceAdmissions => 'القبول';
+
+  @override
+  String get missionsSourceHr => 'إجازات الموظفين';
+
+  @override
+  String get missionsSourceFinance => 'المالية';
+
+  @override
+  String get missionsOnWebOnly =>
+      'تُنجز هذه المهمة في بوابة المدرسة على شاشة أكبر.';
 }

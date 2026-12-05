@@ -19,6 +19,8 @@ use App\Services\AccountActivationService;
 use App\Services\ActivityLogger;
 use App\Services\DashboardStatsService;
 use App\Services\GatewayBridgeService;
+use App\Services\LocaleService;
+use App\Services\MissionService;
 use App\Services\PasswordHasher;
 use App\Services\PasswordPolicyService;
 use App\Services\PortalService;
@@ -177,6 +179,47 @@ final class MobileApiController extends Controller
             'available' => $available,
             'year' => $yearId !== null ? ['id' => $yearId, 'label' => AcademicYearContext::label()] : null,
             'payload' => $payload,
+        ]);
+    }
+
+    /**
+     * GET /api/v1/missions[?locale=ar|en] -- the same personal mission center
+     * the web renders, computed by the SAME MissionService from live records.
+     * The account's grants are passed explicitly because a bearer request has
+     * no PHP session, and every generator is still gated by the permission its
+     * web destination enforces. Nothing is invented for the mobile client.
+     */
+    public function missions(Request $request): void
+    {
+        $this->jsonHeaders();
+        $context = DeviceAuthMiddleware::context();
+        if ($context === null) {
+            $this->fail('unauthorized', 401);
+            return;
+        }
+        $user = $context['user'];
+        $userId = (int) $user['id'];
+        $yearId = AcademicYearContext::activeYearId();
+
+        $locale = (string) $request->query('locale', '');
+        if ($locale !== '') {
+            // Mission titles embed record data, so they are localized at
+            // projection time; a session is only the locale carrier here.
+            $_SESSION['locale'] = LocaleService::normalize($locale);
+        }
+
+        $permissions = (new UserRepository())->permissionCodesFor($userId);
+        $result = (new MissionService())->forUser($userId, $yearId, null, $permissions);
+
+        $this->ok([
+            'missions' => $result['missions'],
+            'summary' => $result['summary'],
+            'by_role' => $result['byRole'],
+            'failed' => $result['failed'],
+            'partial' => $result['partial'],
+            'year' => $yearId !== null
+                ? ['id' => $yearId, 'label' => AcademicYearContext::label()]
+                : null,
         ]);
     }
 

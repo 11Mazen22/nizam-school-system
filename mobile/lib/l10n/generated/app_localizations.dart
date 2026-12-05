@@ -446,6 +446,12 @@ abstract class AppLocalizations {
   /// **'Home'**
   String get navHome;
 
+  /// No description provided for @navMissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Missions'**
+  String get navMissions;
+
   /// No description provided for @navNotifications.
   ///
   /// In en, this message translates to:
@@ -1075,6 +1081,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signed in as {name}'**
   String signedInAs(String name);
+
+  /// No description provided for @missionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My missions'**
+  String get missionsTitle;
+
+  /// No description provided for @missionsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything that needs you now, drawn from your live school records.'**
+  String get missionsSubtitle;
+
+  /// No description provided for @missionsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get missionsOpen;
+
+  /// No description provided for @missionsOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get missionsOverdue;
+
+  /// No description provided for @missionsHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High priority'**
+  String get missionsHigh;
+
+  /// No description provided for @missionsDueSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Due soon'**
+  String get missionsDueSoon;
+
+  /// No description provided for @missionsSectionOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires attention now'**
+  String get missionsSectionOverdue;
+
+  /// No description provided for @missionsSectionDueSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Due soon'**
+  String get missionsSectionDueSoon;
+
+  /// No description provided for @missionsSectionOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other open work'**
+  String get missionsSectionOther;
+
+  /// No description provided for @missionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing needs you right now'**
+  String get missionsEmpty;
+
+  /// No description provided for @missionsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When work is assigned, published or becomes due, it appears here.'**
+  String get missionsEmptyHint;
+
+  /// No description provided for @missionsPartialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Some lists could not be loaded'**
+  String get missionsPartialTitle;
+
+  /// No description provided for @missionsPartialBody.
+  ///
+  /// In en, this message translates to:
+  /// **'These sources are unavailable right now: {sources}. The counts above are incomplete.'**
+  String missionsPartialBody(String sources);
+
+  /// No description provided for @missionsCachedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the last saved list from {date}.'**
+  String missionsCachedAt(String date);
+
+  /// No description provided for @missionsDueOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date}'**
+  String missionsDueOn(String date);
+
+  /// No description provided for @missionsForYouAs.
+  ///
+  /// In en, this message translates to:
+  /// **'For you as {role}'**
+  String missionsForYouAs(String role);
+
+  /// No description provided for @missionsPriorityCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical'**
+  String get missionsPriorityCritical;
+
+  /// No description provided for @missionsPriorityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High priority'**
+  String get missionsPriorityHigh;
+
+  /// No description provided for @missionsPriorityNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get missionsPriorityNormal;
+
+  /// No description provided for @missionsStatusOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get missionsStatusOverdue;
+
+  /// No description provided for @missionsStatusDueSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Due soon'**
+  String get missionsStatusDueSoon;
+
+  /// No description provided for @missionsStatusUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get missionsStatusUpcoming;
+
+  /// No description provided for @missionsStatusActionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Action required'**
+  String get missionsStatusActionRequired;
+
+  /// No description provided for @missionsRoleStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get missionsRoleStudent;
+
+  /// No description provided for @missionsRoleTeacher.
+  ///
+  /// In en, this message translates to:
+  /// **'Teacher'**
+  String get missionsRoleTeacher;
+
+  /// No description provided for @missionsRoleGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian'**
+  String get missionsRoleGuardian;
+
+  /// No description provided for @missionsRoleAdministrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Administration'**
+  String get missionsRoleAdministrator;
+
+  /// No description provided for @missionsRoleFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance'**
+  String get missionsRoleFinance;
+
+  /// No description provided for @missionsSourceHomework.
+  ///
+  /// In en, this message translates to:
+  /// **'Homework'**
+  String get missionsSourceHomework;
+
+  /// No description provided for @missionsSourceAttendance.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance'**
+  String get missionsSourceAttendance;
+
+  /// No description provided for @missionsSourceRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Account recovery'**
+  String get missionsSourceRecovery;
+
+  /// No description provided for @missionsSourceAdmissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Admissions'**
+  String get missionsSourceAdmissions;
+
+  /// No description provided for @missionsSourceHr.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff leave'**
+  String get missionsSourceHr;
+
+  /// No description provided for @missionsSourceFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance'**
+  String get missionsSourceFinance;
+
+  /// No description provided for @missionsOnWebOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This task is completed in the school web portal on a larger screen.'**
+  String get missionsOnWebOnly;
 }
 
 class _AppLocalizationsDelegate

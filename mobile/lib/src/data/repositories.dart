@@ -133,6 +133,33 @@ class MobileRepository {
     return asInt(body['unread']);
   }
 
+  /// The authoritative personal mission center. Reads are cached so the last
+  /// successful projection stays readable offline; a failed refresh never
+  /// pretends the list is current.
+  Future<({MissionCollection data, String? cachedAt})> missions(
+      {String? locale}) async {
+    final query = <String, String>{
+      if (locale != null && locale.isNotEmpty) 'locale': locale,
+    };
+    // Language-specific cache: an offline list must read in the UI language
+    // the member is actually using, never a leftover translation.
+    final key = 'missions:${locale ?? 'default'}';
+    try {
+      final body = await _api.get('/api/v1/missions',
+          query: query.isEmpty ? null : query);
+      await _db.cacheJson(key, body);
+      return (data: MissionCollection.fromJson(body), cachedAt: null);
+    } on ApiFailure catch (e) {
+      if (!e.isNetwork) rethrow;
+      final cached = await _db.readJson(key);
+      if (cached == null) rethrow;
+      return (
+        data: MissionCollection.fromJson(cached.payload),
+        cachedAt: cached.fetchedAt,
+      );
+    }
+  }
+
   Future<SecurityInfo> security() async {
     final body = await _api.get('/api/v1/security');
     await _db.cacheJson('security', body);

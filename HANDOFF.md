@@ -29,6 +29,25 @@
 > no migration, no deploy; staging and production untouched. Record:
 > `docs/release/mission-center-2026-12-05.md`.
 
+> **Flutter Mission Center (2026-12-05, added).** The Android app now has the
+> same personal missions as the web, from the same backend service:
+> `GET /api/v1/missions[?locale=]` (device bearer auth, `no-store`) wraps
+> `MissionService` with the account's explicit grants, so bearer requests do
+> not depend on a PHP session. On the client: `MissionItem`/`MissionSummary`
+> models, a language-keyed offline cache, a five-tab shell with a Missions
+> branch, and a page with summary, overdue/due-soon/other sections, priority
+> and due chips, a details sheet, partial-failure and offline banners, empty
+> and error states. Only Attendance opens natively; other missions say the work
+> continues in the web portal rather than pushing a dead screen. Evidence:
+> `flutter analyze` clean, `flutter test` **52/52**, live integration
+> **2/2** (login→…→missions→…→logout), anonymous API **401**, live EN/AR
+> payloads verified, `php tests/missions.php` **118/118**, routes **7/7**,
+> architecture **16/16**, access matrix **14/14**, docs **26/26**. Release APK
+> built (42.3 MB, SHA-256 `4a5b68…a348`) but signed with the **debug**
+> certificate — no upload keystore exists, so there is no Play-ready artifact.
+> Record: `docs/release/flutter-mission-center-2026-12-05.md`. No deploy;
+> staging and production untouched.
+
 Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.

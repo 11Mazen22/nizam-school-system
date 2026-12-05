@@ -327,6 +327,7 @@ $router->post('/api/v1/sync/relay', [SyncApiController::class, 'relay'], [$devic
 $router->post('/api/v1/auth/activate', [MobileApiController::class, 'activate'], []);
 $router->get('/api/v1/me', [MobileApiController::class, 'me'], [$deviceAuth]);
 $router->get('/api/v1/workspace', [MobileApiController::class, 'workspace'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/missions', [MobileApiController::class, 'missions'], [$deviceAuth, $yearContext]);
 $router->get('/api/v1/notifications', [MobileApiController::class, 'notifications'], [$deviceAuth]);
 $router->post('/api/v1/notifications/read', [MobileApiController::class, 'readNotifications'], [$deviceAuth]);
 $router->get('/api/v1/security', [MobileApiController::class, 'security'], [$deviceAuth]);

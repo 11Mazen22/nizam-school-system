@@ -60,6 +60,15 @@ final class MissionService
     /** Submission states that no longer need the learner to act. */
     private const CLOSED_SUBMISSION_STATES = ['submitted', 'late', 'excused'];
 
+    /**
+     * Explicit grants for one projection. Null keeps the web behaviour
+     * (session permissions); the mobile API passes the account's grants so the
+     * service never depends on a PHP session that a bearer request lacks.
+     *
+     * @var list<string>|null
+     */
+    private ?array $permissions = null;
+
     public function __construct(
         private readonly PortalService $portals = new PortalService(),
         private readonly StudentRepository $students = new StudentRepository(),
@@ -90,12 +99,31 @@ final class MissionService
      *   partial:bool
      * }
      */
-    public function forUser(int $userId, ?int $yearId, ?string $asOf = null): array
-    {
+    public function forUser(
+        int $userId,
+        ?int $yearId,
+        ?string $asOf = null,
+        ?array $permissions = null,
+    ): array {
         $today = $this->referenceDate($asOf);
         $missions = [];
         $failed = [];
+        $this->permissions = $permissions;
 
+        try {
+            return $this->project($userId, $yearId, $today, $missions, $failed);
+        } finally {
+            $this->permissions = null;
+        }
+    }
+
+    /**
+     * @param list<array<string,mixed>> $missions
+     * @param list<string> $failed
+     * @return array{missions:list<array<string,mixed>>,summary:array<string,int>,byRole:array<string,int>,failed:list<string>,partial:bool}
+     */
+    private function project(int $userId, ?int $yearId, string $today, array $missions, array $failed): array
+    {
         if ($userId > 0 && $yearId !== null) {
             // Each section is isolated: a broken module must not turn the whole
             // center into a blank "nothing needs you" claim. The failure is
@@ -182,7 +210,7 @@ final class MissionService
     /** @param list<array<string,mixed>> $missions */
     private function studentMissions(int $userId, int $yearId, string $today, array &$missions): void
     {
-        if (!\hasPermission('portal.student')) {
+        if (!$this->can('portal.student')) {
             return;
         }
         $student = $this->students->findForUser($userId);
@@ -283,7 +311,7 @@ final class MissionService
     /** @param list<array<string,mixed>> $missions */
     private function teacherMissions(int $userId, int $yearId, string $today, array &$missions): void
     {
-        if (!\hasPermission('portal.teacher')) {
+        if (!$this->can('portal.teacher')) {
             return;
         }
         $teacher = $this->teachers->findForUser($userId);
@@ -297,7 +325,7 @@ final class MissionService
         // Reviewing submissions is a management action on /homework/{id};
         // that route enforces homework.view and the review endpoint enforces
         // homework.manage. Both are required before the mission is advertised.
-        if (\hasPermission('homework.view') && \hasPermission('homework.manage')) {
+        if ($this->can('homework.view') && $this->can('homework.manage')) {
             foreach ($workspace['review_queue'] ?? [] as $row) {
                 $due = $row['due_on'] !== null && $row['due_on'] !== '' ? (string) $row['due_on'] : null;
                 $overdue = $due !== null && $due < $today;
@@ -325,8 +353,8 @@ final class MissionService
 
         if ($classIds !== []
             && $this->modules->isEnabled('attendance')
-            && \hasPermission('attendance.view')
-            && \hasPermission('attendance.manage')
+            && $this->can('attendance.view')
+            && $this->can('attendance.manage')
             && AttendancePolicyService::isSchoolDay($today)
         ) {
             foreach ($this->dashboard->classesWithoutAttendance($yearId, $today) as $row) {
@@ -357,7 +385,7 @@ final class MissionService
     /** @param list<array<string,mixed>> $missions */
     private function guardianMissions(int $userId, int $yearId, string $today, array &$missions): void
     {
-        if (!\hasPermission('portal.family') || !$this->modules->isEnabled('guardian_portal')) {
+        if (!$this->can('portal.family') || !$this->modules->isEnabled('guardian_portal')) {
             return;
         }
 
@@ -407,7 +435,7 @@ final class MissionService
     /** @param list<array<string,mixed>> $missions */
     private function officeMissions(int $userId, int $yearId, string $today, array &$missions): void
     {
-        if (\hasPermission('users.manage')) {
+        if ($this->can('users.manage')) {
             $counts = $this->recovery->counts();
             $waiting = (int) ($counts['pending'] ?? 0) + (int) ($counts['verified'] ?? 0);
             if ($waiting > 0) {
@@ -430,7 +458,7 @@ final class MissionService
             }
         }
 
-        if ($this->modules->isEnabled('admissions') && \hasPermission('admissions.view')) {
+        if ($this->modules->isEnabled('admissions') && $this->can('admissions.view')) {
             $counts = $this->admissions->countByStatus();
             $waiting = (int) ($counts['application'] ?? 0) + (int) ($counts['review'] ?? 0);
             if ($waiting > 0) {
@@ -456,8 +484,8 @@ final class MissionService
         // The queue page needs hr.view; deciding on it needs hr.manage. A
         // read-only viewer is not told a decision is waiting for them.
         if ($this->modules->isEnabled('hr')
-            && \hasPermission('hr.view')
-            && \hasPermission('hr.manage')
+            && $this->can('hr.view')
+            && $this->can('hr.manage')
         ) {
             $pending = count($this->hr->allLeaves('pending'));
             if ($pending > 0) {
@@ -481,8 +509,8 @@ final class MissionService
         }
 
         if ($this->modules->isEnabled('attendance')
-            && \hasPermission('attendance.view')
-            && \hasPermission('attendance.manage')
+            && $this->can('attendance.view')
+            && $this->can('attendance.manage')
             && AttendancePolicyService::isSchoolDay($today)
         ) {
             $missing = $this->dashboard->classesWithoutAttendance($yearId, $today);
@@ -506,7 +534,7 @@ final class MissionService
             }
         }
 
-        if ($this->modules->isEnabled('finance') && \hasPermission('finance.view')) {
+        if ($this->modules->isEnabled('finance') && $this->can('finance.view')) {
             $summary = $this->finance->getSummary($yearId);
             // The authoritative balance decides, not the status label: an
             // invoice whose remaining balance is zero is never "outstanding".
@@ -538,6 +566,16 @@ final class MissionService
      * @param list<array<string,mixed>> $missions
      * @param list<string> $failed
      */
+    /** True when this projection holds the grant. */
+    private function can(string $code): bool
+    {
+        if ($this->permissions === null) {
+            return \hasPermission($code);
+        }
+
+        return in_array($code, $this->permissions, true);
+    }
+
     private function section(string $key, callable $generator, array &$missions, array &$failed): void
     {
         try {

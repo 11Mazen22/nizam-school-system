@@ -29,9 +29,9 @@ The table is generated from the live tree and database by
 | Services | 156 |
 | View templates | 279 |
 | Test suites | 142 |
-| GET routes | 275 |
+| GET routes | 276 |
 | POST routes | 444 |
-| Registered routes | 719 |
+| Registered routes | 720 |
 | Sidebar destinations | 74 |
 | Roles | 20 |
 | Permissions | 137 |

@@ -288,6 +288,129 @@ class SecurityEvent {
   final String createdAt;
 }
 
+/// One mission projected by the backend MissionService. The mobile client
+/// never derives missions itself: every field, including the localized title,
+/// priority and completion state, comes from the authoritative service.
+class MissionItem {
+  const MissionItem({
+    required this.id,
+    required this.role,
+    required this.source,
+    required this.type,
+    required this.status,
+    required this.title,
+    required this.description,
+    required this.url,
+    required this.action,
+    required this.icon,
+    required this.priority,
+    required this.overdue,
+    required this.entity,
+    this.due,
+  });
+
+  factory MissionItem.fromJson(Map<String, dynamic> json) => MissionItem(
+        id: asString(json['id']),
+        role: asString(json['role']),
+        source: asString(json['source']),
+        type: asString(json['type']),
+        status: asString(json['status'], 'action_required'),
+        title: asString(json['title']),
+        description: asString(json['description']),
+        url: asString(json['url']),
+        action: asString(json['action']),
+        icon: asString(json['icon']),
+        priority: asString(json['priority'], 'normal'),
+        overdue: asBool(json['overdue']),
+        entity: asMap(json['entity']),
+        due: json['due'] == null ? null : asString(json['due']),
+      );
+
+  final String id;
+  final String role;
+  final String source;
+  final String type;
+  final String status;
+  final String title;
+  final String description;
+  final String url;
+  final String action;
+  final String icon;
+  final String priority;
+  final bool overdue;
+  final Map<String, dynamic> entity;
+  final String? due;
+
+  bool get isCritical => priority == 'critical';
+  bool get needsAttention => overdue || priority == 'critical' || priority == 'high';
+  String? get entityKind =>
+      entity['kind'] == null ? null : asString(entity['kind']);
+}
+
+class MissionSummary {
+  const MissionSummary({
+    required this.open,
+    required this.overdue,
+    required this.high,
+    required this.upcoming,
+    required this.partial,
+  });
+
+  factory MissionSummary.fromJson(Map<String, dynamic> json) => MissionSummary(
+        open: asInt(json['open']),
+        overdue: asInt(json['overdue']),
+        high: asInt(json['high']),
+        upcoming: asInt(json['upcoming']),
+        partial: asInt(json['partial']),
+      );
+
+  final int open;
+  final int overdue;
+  final int high;
+  final int upcoming;
+  final int partial;
+}
+
+/// The full `/api/v1/missions` answer, including the explicit partial flag so
+/// the app can warn that a source failed instead of claiming an empty list.
+class MissionCollection {
+  const MissionCollection({
+    required this.items,
+    required this.summary,
+    required this.partial,
+    required this.failed,
+    this.yearLabel,
+  });
+
+  factory MissionCollection.fromJson(Map<String, dynamic> json) {
+    final year = asMap(json['year']);
+    return MissionCollection(
+      items: asList(json['missions'])
+          .map((m) => MissionItem.fromJson(asMap(m)))
+          .toList(),
+      summary: MissionSummary.fromJson(asMap(json['summary'])),
+      partial: asBool(json['partial']),
+      failed: asList(json['failed']).map(asString).toList(),
+      yearLabel: year['label'] == null ? null : asString(year['label']),
+    );
+  }
+
+  final List<MissionItem> items;
+  final MissionSummary summary;
+  final bool partial;
+  final List<String> failed;
+  final String? yearLabel;
+
+  List<MissionItem> get overdue =>
+      items.where((m) => m.overdue).toList(growable: false);
+  List<MissionItem> get dueSoon => items
+      .where((m) => !m.overdue && m.status == 'due_soon')
+      .toList(growable: false);
+  List<MissionItem> get other => items
+      .where((m) => !m.overdue && m.status != 'due_soon')
+      .toList(growable: false);
+}
+
 class SecurityInfo {
   const SecurityInfo({
     required this.activeCodes,
