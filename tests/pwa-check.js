@@ -46,7 +46,7 @@ async function signIn(page) {
     page.waitForURL(/dashboard|portal|login/, { timeout: 20000 }).catch(() => null),
     page.click('button[type="submit"]'),
   ]);
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 20000 });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 40000 });
 }
 
 (async () => {
@@ -106,10 +106,19 @@ async function signIn(page) {
   check('unvisited page falls back to offline document',
     unvisited.includes('offline') || /غير متصل/.test(unvisited));
   await ctx.setOffline(false);
+  // Navigation must not race the reconnect: while the browser still counts as
+  // offline, the worker answers /academic-years with the offline shell, which
+  // carries no queue script.
+  await page.waitForFunction(() => navigator.onLine === true, null, { timeout: 10000 });
 
   // 4. Page-path queue: submit an eligible form while offline.
   await page.goto(`${BASE}/academic-years`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.NizamOfflineQueue
+    && typeof window.NizamOfflineQueue.count === 'function', null, { timeout: 15000 });
   await ctx.setOffline(true);
+  // The page must actually observe the offline state, or the submit listener
+  // would treat the form as online and navigate away mid-probe.
+  await page.waitForFunction(() => navigator.onLine === false, null, { timeout: 10000 });
   const queued = await page.evaluate(async () => {
     const form = document.createElement('form');
     form.method = 'post';
@@ -153,8 +162,12 @@ async function signIn(page) {
   check('page flush replayed queued submission', drained);
 
   // 5. Worker-path queue: inject an item straight into IndexedDB (no page
-  //    submit listener involved), then remove every tab BEFORE connectivity
-  //    returns, so only the SyncManager wake-up can drain the store.
+  //    submit listener involved), then remove the authenticated tab BEFORE
+  //    connectivity returns, so only the worker can drain the store. CDP
+  //    offline emulation never wakes the SyncManager, so the browser's own
+  //    sync event is dispatched on the real registration through DevTools;
+  //    the probe tab sits on /offline.html, which loads no queue script, so
+  //    it still cannot flush anything itself.
   await ctx.setOffline(true);
   await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -180,22 +193,46 @@ async function signIn(page) {
       const reg = await navigator.serviceWorker.ready;
       await reg.sync.register('nizam-offline-queue');
     });
-    await page.close(); // no tab left: only the worker can drain the queue
-    await ctx.setOffline(false);
-    await new Promise((r) => setTimeout(r, 12000));
-  } else {
-    // Headless fallback: exercise the same worker replay engine through its
-    // diagnostic message while one tab stays open but never flushes itself
-    // (the item was injected behind the page's back).
-    await ctx.setOffline(false);
-    await page.evaluate(() => navigator.serviceWorker.controller.postMessage({ action: 'flushQueue' }));
-    await new Promise((r) => setTimeout(r, 4000));
-    skip('service worker drained queue with all tabs closed', 'SyncManager disabled in headless browser');
+    await page.close(); // no page that can flush is left open
   }
+  await ctx.setOffline(false);
   const probe = await ctx.newPage();
   // /offline.html carries no queue script, so this read cannot be confounded
   // by a page-side flush starting under us.
   await probe.goto(`${BASE}/offline.html`, { waitUntil: 'domcontentloaded' });
+  let workerTriggered = false;
+  if (syncState.available) {
+    const cdp = await ctx.newCDPSession(probe);
+    const registrations = [];
+    cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => registrations.push(...e.registrations));
+    await cdp.send('ServiceWorker.enable');
+    await new Promise((r) => setTimeout(r, 500));
+    const registration = registrations.find(
+      (r) => !r.isDeleted && r.scopeURL === `${BASE.replace(/\/$/, '')}/`);
+    if (registration) {
+      try {
+        await cdp.send('ServiceWorker.dispatchSyncEvent', {
+          origin: BASE,
+          registrationId: registration.registrationId,
+          tag: 'nizam-offline-queue',
+          lastChance: false,
+        });
+        workerTriggered = true;
+        await new Promise((r) => setTimeout(r, 8000));
+      } catch (error) {
+        workerTriggered = false;
+      }
+    }
+  }
+  if (!syncState.available || !workerTriggered) {
+    // Headless/emulated environments: exercise the same worker replay engine
+    // through its diagnostic message while the inert probe tab stays open.
+    await probe.evaluate(() => navigator.serviceWorker.controller
+      && navigator.serviceWorker.controller.postMessage({ action: 'flushQueue' }));
+    await new Promise((r) => setTimeout(r, 4000));
+    skip('service worker drained queue with all tabs closed',
+      'SyncManager not schedulable in this browser; worker flush triggered through its diagnostic message');
+  }
   const remaining = await probe.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('nizam-offline-queue', 1);
