@@ -1,0 +1,22 @@
+# Upload context for `railway up`; mirrors .dockerignore plus local scratch.
+.git
+.github
+node_modules
+dist
+artifacts
+screenshots
+storage/tmp
+storage/preview
+storage/submission
+storage/qa
+storage/logs
+storage/uploads
+storage/sessions
+database/backups
+mobile/build
+mobile/.dart_tool
+mobile/android/.gradle
+mobile/android/key.properties
+packaging
+tests
+docs
