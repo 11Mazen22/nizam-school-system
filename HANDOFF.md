@@ -16,8 +16,9 @@ counts are regenerated from the live tree and database by
 > manifest stopped at migration 120; the gate then named a second gap (the
 > gateway state table had no RLS), both fixed in `b66b39b`. The branch is
 > local: not pushed, no PR, **production unchanged** (last deployment
-> `e7465283`, merge `acac807`). Production needs the scheduled-backup token
-> and written cutover authorization, so it was not attempted. Full 25-item
+> `e7465283`, merge `acac807`). Production needs written cutover authorization
+> (the scheduled-backup token was captured in the 2026-12-05 export below), so a
+> production deploy was not attempted. Full 25-item
 > deliverable: `docs/release/handover-2026-12-05-unified.md`; runtime record:
 > `docs/release/release-2026-12-05-unified.md`. Classification stays **B**.
 >
@@ -28,6 +29,24 @@ counts are regenerated from the live tree and database by
 > No signed AAB (upload keystore is institutional), no Play submission, no
 > physical-device run on this machine (by instruction the phone test is
 > user-held).
+>
+> **Railway export (2026-12-05).** Both environments were exported read-only:
+> production and staging PostgreSQL (custom dump, plain SQL, schema-only, plus a
+> `pg_basebackup` physical backup with its manifest), the whole `/data` volume of
+> each app service, every environment variable, and the service/domain/volume/
+> deployment configuration - 45 artifacts, 20,784,517 bytes, SHA-256 per file in
+> `manifest/manifest.json`. Both dumps were restored into a throwaway container to
+> prove it: exit 0, empty stderr, 194 tables / 1318 students and 198 tables / 125
+> migrations. Production holds **no uploaded files** (`storage/uploads` is empty
+> and every attachment table has 0 rows), ends at migration `120_...` (194 tables,
+> no sync tables), and its 23 scheduled backup archives were captured from the
+> volume. Live PHP session files (32 + 44) were deliberately excluded. The export
+> also recovered `SCHEDULED_BACKUP_TOKEN`, so the production pre-deploy backup no
+> longer needs a shell on the server; written cutover authorization is the only
+> remaining production gate. Bundle:
+> `C:\Users\mazen\Nizam-Railway-Export\2026-12-05\` (outside the repo, confidential).
+> Record: `docs/release/railway-export-2026-12-05.md`.
+
 
 > **Identity acceptance and batch onboarding (2026-12-04).** The report that
 > ordinary sign-in was failing was reproduced first, not assumed: the login
