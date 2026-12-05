@@ -141,7 +141,7 @@ background sync. FCM is the prepared next step, not a shipped feature:
 
 ## 7. Pre-upload checklist
 
-- [ ] `flutter analyze` clean, `flutter test` green (done 2026-12-05, 45/45 + 2 live)
+- [x] `flutter analyze lib test` clean, `flutter test` green (2026-12-05, 47/47 + 2 live)
 - [ ] Debug APK builds (command in `mobile/README.md`; artifact
       `build/app/outputs/flutter-apk/app-debug.apk`)
 - [ ] Emulator/real-device pass of the test matrix (`docs/` test matrix page)
