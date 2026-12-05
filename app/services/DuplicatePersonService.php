@@ -184,6 +184,12 @@ final class DuplicatePersonService
      * Union-find grouping of one record kind so a person never appears in two
      * groups, and a group always carries the identifier evidence that linked it.
      *
+     * Records are bucketed by identity key (national ID, or a normalised name
+     * paired with a second identifier) and each bucket is unioned once. Pairwise
+     * comparison is O(n^2) over the whole school and blocked the dashboard for
+     * over a minute; bucketing is O(n) and links exactly the same records,
+     * because every match rule is an equivalence on one key pair.
+     *
      * @param list<array<string,mixed>> $people
      * @return list<array<string,mixed>>
      */
@@ -210,13 +216,84 @@ final class DuplicatePersonService
             }
         };
 
+        // Star-link each bucket; evidence is stored on the star edges only.
+        // A pair that also collides on a higher-priority identifier keeps that
+        // reason (national ID, then name+birth date, phone, e-mail), exactly
+        // as the pairwise rule evaluated them.
         $reasons = [];
-        for ($i = 0; $i < $count; $i++) {
-            for ($j = $i + 1; $j < $count; $j++) {
-                $reason = $this->matchReason($people[$i], $people[$j], $kind);
-                if ($reason !== null) {
-                    $union($i, $j);
-                    $reasons[$i][$j] = $reason;
+        $link = function (array $indexes, string $reason, ?callable $skip = null) use ($union, &$reasons, $people): void {
+            $first = $indexes[0];
+            $size = count($indexes);
+            for ($k = 1; $k < $size; $k++) {
+                $union($first, $indexes[$k]);
+                if ($skip !== null && $skip($first, $indexes[$k])) {
+                    continue;
+                }
+                $reasons[$first][$indexes[$k]] ??= $reason;
+            }
+        };
+
+        $sameNational = static function (int $a, int $b) use ($people): bool {
+            $id = trim((string) ($people[$a]['national_id'] ?? ''));
+
+            return $id !== '' && $id === trim((string) ($people[$b]['national_id'] ?? ''));
+        };
+        $sameDob = static function (int $a, int $b) use ($people): bool {
+            $dob = trim((string) ($people[$a]['date_of_birth'] ?? ''));
+
+            return $dob !== '' && $dob === trim((string) ($people[$b]['date_of_birth'] ?? ''));
+        };
+        $samePhone = static function (int $a, int $b) use ($people): bool {
+            $phone = self::normalisePhone($people[$a]['phone'] ?? null);
+
+            return $phone !== '' && $phone === self::normalisePhone($people[$b]['phone'] ?? null);
+        };
+
+        $national = [];
+        $byName = [];
+        foreach ($people as $i => $person) {
+            $nationalId = trim((string) ($person['national_id'] ?? ''));
+            if ($nationalId !== '') {
+                $national[$nationalId][] = $i;
+            }
+
+            $name = self::normaliseName((string) ($person['full_name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $dob = trim((string) ($person['date_of_birth'] ?? ''));
+            if ($dob !== '') {
+                $byName[$name]['dob'][$dob][] = $i;
+            }
+            $phone = self::normalisePhone($person['phone'] ?? null);
+            if ($phone !== '') {
+                $byName[$name]['phone'][$phone][] = $i;
+            }
+            $email = self::normaliseEmail($person['email'] ?? null);
+            if ($email !== '') {
+                $byName[$name]['email'][$email][] = $i;
+            }
+        }
+
+        foreach ($national as $indexes) {
+            if (count($indexes) > 1) {
+                $link($indexes, 'national_id');
+            }
+        }
+        foreach ($byName as $buckets) {
+            foreach ($buckets['dob'] ?? [] as $indexes) {
+                if (count($indexes) > 1) {
+                    $link($indexes, 'name_and_dob', $sameNational);
+                }
+            }
+            foreach ($buckets['phone'] ?? [] as $indexes) {
+                if (count($indexes) > 1) {
+                    $link($indexes, 'name_and_phone', static fn (int $a, int $b): bool => $sameNational($a, $b) || $sameDob($a, $b));
+                }
+            }
+            foreach ($buckets['email'] ?? [] as $indexes) {
+                if (count($indexes) > 1) {
+                    $link($indexes, 'name_and_email', static fn (int $a, int $b): bool => $sameNational($a, $b) || $sameDob($a, $b) || $samePhone($a, $b));
                 }
             }
         }
@@ -252,45 +329,5 @@ final class DuplicatePersonService
         usort($groups, static fn (array $a, array $b): int => count($b['members']) <=> count($a['members']));
 
         return $groups;
-    }
-
-    /**
-     * Why two records of the same kind are probably the same person.
-     *
-     * Identifier pairs only -- see the class docblock.
-     */
-    private function matchReason(array $a, array $b, string $kind): ?string
-    {
-        $nationalA = trim((string) ($a['national_id'] ?? ''));
-        $nationalB = trim((string) ($b['national_id'] ?? ''));
-        if ($nationalA !== '' && $nationalA === $nationalB) {
-            return 'national_id';
-        }
-
-        $nameA = self::normaliseName((string) ($a['full_name'] ?? ''));
-        $nameB = self::normaliseName((string) ($b['full_name'] ?? ''));
-        if ($nameA === '' || $nameA !== $nameB) {
-            return null;
-        }
-
-        $dobA = trim((string) ($a['date_of_birth'] ?? ''));
-        $dobB = trim((string) ($b['date_of_birth'] ?? ''));
-        if ($dobA !== '' && $dobA === $dobB) {
-            return 'name_and_dob';
-        }
-
-        $phoneA = self::normalisePhone($a['phone'] ?? null);
-        $phoneB = self::normalisePhone($b['phone'] ?? null);
-        if ($phoneA !== '' && $phoneA === $phoneB) {
-            return $kind === 'student' ? 'name_and_phone' : 'name_and_phone';
-        }
-
-        $emailA = self::normaliseEmail($a['email'] ?? null);
-        $emailB = self::normaliseEmail($b['email'] ?? null);
-        if ($emailA !== '' && $emailA === $emailB) {
-            return 'name_and_email';
-        }
-
-        return null;
     }
 }
