@@ -258,6 +258,64 @@ final class HomeworkRepository
         return $stmt->fetchAll() ?: [];
     }
 
+    /**
+     * Pending work per learner in one statement, for the guardian projection.
+     *
+     * Pending means no submission row yet, or the teacher's 'pending' / 'missing'
+     * verdict. A submitted, late or excused row is no longer the family's task.
+     * Only published homework already set counts; a draft or a future
+     * assignment is not something a family can act on.
+     *
+     * @param list<int> $studentIds
+     * @return array<int, array{pending:int, earliest_due:?string}>
+     */
+    public function pendingForStudents(array $studentIds, int $yearId, ?string $asOf = null): array
+    {
+        $studentIds = array_values(array_unique(array_filter(
+            array_map('intval', $studentIds),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_map(
+            static fn (int $i): string => ':sid' . $i,
+            array_keys($studentIds)
+        ));
+        $sql = "SELECT e.student_id, COUNT(*) AS pending, MIN(h.due_on) AS earliest_due
+                  FROM homework_assignments h
+                  JOIN student_enrollments e
+                    ON e.class_id = h.class_id
+                   AND e.academic_year_id = h.academic_year_id
+                   AND e.status IN ('active', 'repeated')
+                   AND e.student_id IN ({$placeholders})
+                  LEFT JOIN homework_submissions hs
+                    ON hs.assignment_id = h.id AND hs.student_id = e.student_id
+                 WHERE h.academic_year_id = :year
+                   AND h.status = 'published'
+                   AND h.assigned_on <= :asof
+                   AND (hs.id IS NULL OR hs.status IN ('pending', 'missing'))
+                 GROUP BY e.student_id";
+
+        $params = ['year' => $yearId, 'asof' => $asOf ?? date('Y-m-d')];
+        foreach ($studentIds as $i => $id) {
+            $params['sid' . $i] = $id;
+        }
+        $stmt = Database::connection()->prepare($sql);
+        $stmt->execute($params);
+
+        $counts = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $counts[(int) $row['student_id']] = [
+                'pending' => (int) $row['pending'],
+                'earliest_due' => $row['earliest_due'] === null ? null : (string) $row['earliest_due'],
+            ];
+        }
+
+        return $counts;
+    }
+
     /** Alias kept for the controller's flash counts. */
     public function countForYear(int $yearId, ?int $classId = null): int
     {

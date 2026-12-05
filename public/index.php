@@ -134,6 +134,7 @@ use App\Controllers\SafetyController;
 use App\Controllers\TripController;
 use App\Controllers\ReflectionController;
 use App\Controllers\PlatformController;
+use App\Controllers\MissionController;
 use App\Controllers\PortalController;
 use App\Controllers\ProjectController;
 use App\Controllers\PromotionController;
@@ -1059,6 +1060,12 @@ $router->post('/library/reservations/{id}/fulfil', [LibraryController::class, 'f
 // One door to every workspace the account can open. Each card is filtered by
 // the same permission its route enforces, so the hub cannot advertise a door
 // the account would then be refused.
+// The mission center: one authenticated destination that projects the open
+// work each role already owns. Every mission links to the module's own action
+// and disappears when that record is completed; the service gates each
+// generator by the same permission its destination route enforces.
+$router->get('/missions', [MissionController::class, 'index'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresAuth()]);
+
 $router->get('/portal', [PortalController::class, 'hub'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresAuth()]);
 $router->get('/portal/teacher', [PortalController::class, 'teacher'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('portal.teacher')]);
 $router->get('/portal/teacher/student/{id}', [PortalController::class, 'teacherStudent'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('teacher.insights.view')]);

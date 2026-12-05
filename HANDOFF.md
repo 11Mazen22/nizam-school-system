@@ -1,5 +1,34 @@
 # Handoff - Nizam working state
 
+> **Mission center (2026-12-05, completed, branch `nizam/unified-platform-20261205`).**
+> Mandate §10 has one destination: `GET /missions`
+> (`MissionService` → `MissionController` → `views/missions/index.php`, sidebar
+> entry `nav.missions`, complete `missions.*` keys in Arabic and English).
+> Missions are **derived from live records**, never stored: pending homework,
+> overdue submission reviews, today's unrecorded attendance (own classes only),
+> verified children's pending homework, recovery/admissions/leave queues and
+> unpaid invoices. Completing the work removes the mission.
+>
+> The completion pass fixed the real defects the first pass carried: the
+> invented 85% attendance rule now uses `AttendancePolicyEngine` per learner
+> (advisory rules labelled provisional, no rule ⇒ no mission); teacher review
+> `overdue` is derived rather than hardcoded; guardian homework is one batched
+> statement instead of N+1; each section is failure-isolated with a visible
+> partial warning; the contract gained `type`, `status` and `entity`; the page
+> gained overdue/due-soon/other sections and a four-card summary; HR now needs
+> both `hr.view` (destination) and `hr.manage` (decision); finance requires a
+> non-zero authoritative balance. Priorities are one pure rule.
+>
+> Evidence: `tests/missions.php` **118/118**, `tests/missions-performance.php`
+> **2/2** (13–14 statements per account, p95 28 ms), full HTTP suite
+> **2243/2243**, `route-integrity` **7/7**, `architecture-contract` **16/16**,
+> `access-matrix` **14/14**, `i18n-parity` **5/5**, `dead-actions` **10/10**,
+> `docs-consistency` **26/26**. Browser acceptance (real Chromium, AR/EN
+> desktop, 390 px mobile, mixed priorities, completion loop, empty state) with
+> screenshots in `docs/release/screenshots/mission-center/`. No schema change,
+> no migration, no deploy; staging and production untouched. Record:
+> `docs/release/mission-center-2026-12-05.md`.
+
 Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
