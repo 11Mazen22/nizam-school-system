@@ -125,7 +125,10 @@ function check(name, pass, detail) {
   await ctx.setOffline(false);
   await page.goto(`${BASE}/dashboard`, { waitUntil: 'load' }).catch(() => null);
   await page.waitForTimeout(600);
-  const before = await page.evaluate(async () => {
+
+  // Cache reads come from a separate probe page: clicking logout submits a
+  // form and navigates, which destroys the evaluating page's context.
+  const dynamicUrls = async (reader) => reader.evaluate(async () => {
     const keys = await caches.keys();
     const urls = [];
     for (const key of keys) {
@@ -135,6 +138,10 @@ function check(name, pass, detail) {
     }
     return urls;
   });
+
+  const probe = await ctx.newPage();
+  await probe.goto(`${BASE}/offline.html`, { waitUntil: 'domcontentloaded' }).catch(() => null);
+  const before = await dynamicUrls(probe);
 
   const loggedOut = await page.evaluate(async () => {
     const trigger = document.querySelector('[data-bs-target="#logoutConfirm"]');
@@ -147,18 +154,11 @@ function check(name, pass, detail) {
     button.click();
     return true;
   });
-  await page.waitForTimeout(1800);
+  await page.waitForURL(/\/login/, { timeout: 20000 }).catch(() => null);
+  await page.waitForLoadState('domcontentloaded').catch(() => null);
+  await page.waitForTimeout(800);
 
-  const after = await page.evaluate(async () => {
-    const keys = await caches.keys();
-    const urls = [];
-    for (const key of keys) {
-      if (!key.includes('dynamic')) continue;
-      const cache = await caches.open(key);
-      for (const request of await cache.keys()) urls.push(new URL(request.url).pathname);
-    }
-    return urls;
-  });
+  const after = await dynamicUrls(probe);
 
   const privateBefore = before.filter((url) => url !== '/login');
   const privateAfter = after.filter((url) => url !== '/login');
