@@ -27,6 +27,8 @@ $logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/assets/img/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/img/favicon-180.png">
+<meta name="theme-color" content="#0d5c4a">
+<link rel="manifest" href="/manifest.json">
 <title><?= e(__('auth.login.title')) ?> — <?= e($schoolName) ?></title>
 <?php if (currentDirection() === 'rtl'): ?>
   <link rel="stylesheet" href="/assets/vendor/bootstrap/css/bootstrap.rtl.min.css">

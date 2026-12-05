@@ -603,9 +603,24 @@
         showBanner(queueCount, false);
         renderPanel();
         broadcast();
+        registerBackgroundSync();
         return true;
       });
     }).catch(function () { return false; });
+  }
+
+  // Ask the SyncManager to wake the service worker when connectivity
+  // returns, so queued work replays even with every tab closed. The worker
+  // replays under the same cross-tab lock this page uses.
+  function registerBackgroundSync() {
+    if (!('serviceWorker' in navigator) || !('SyncManager' in window)) {
+      return;
+    }
+    navigator.serviceWorker.ready.then(function (registration) {
+      if (registration.sync) {
+        return registration.sync.register('nizam-offline-queue');
+      }
+    }).catch(function () { /* periodic/interval flush still covers this */ });
   }
 
   document.addEventListener('submit', function (event) {

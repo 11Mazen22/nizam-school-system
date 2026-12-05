@@ -4,7 +4,7 @@
  * Version: 1.0.0
  */
 
-const CACHE_VERSION = 'nizam-v1.6.3-production';
+const CACHE_VERSION = 'nizam-v1.7.0-sync';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
@@ -25,10 +25,17 @@ const STATIC_ASSETS = [
   '/assets/css/theme.css',
   '/assets/css/components.css',
   '/assets/css/fonts.css',
+  '/assets/css/documents-ui.css',
+  '/assets/css/executive.css',
   '/assets/img/hadaba-logo.png',
+  '/assets/img/icon-192.png',
+  '/assets/img/icon-512.png',
+  '/assets/img/maskable-512.png',
+  '/assets/img/badge-72.png',
   '/assets/js/app.js',
   '/assets/js/confirm.js',
   '/assets/js/offline-queue.js',
+  '/assets/js/document-export.js',
   '/assets/js/dashboard.js',
   '/assets/js/recover-admin.js',
   '/assets/vendor/chartjs/chart.umd.min.js',
@@ -419,6 +426,151 @@ function createOfflineResponse() {
 }
 
 /**
+ * Background sync: replay the offline write queue with no tab open.
+ *
+ * The page-side queue (offline-queue.js) replays on reconnect while a tab is
+ * open. When the browser regains connectivity with every tab closed, the
+ * SyncManager wakes this worker instead, and the same IndexedDB store is
+ * drained here under the SAME cross-tab Web Lock the page uses, so the two
+ * replays can never interleave. The protocol is identical: fresh CSRF token,
+ * X-Nizam-Queue-Id idempotency header, 204/ok removes the item, an auth
+ * refusal stops the flush and leaves the work for the next sign-in.
+ */
+const QUEUE_DB = 'nizam-offline-queue';
+const QUEUE_STORE = 'submissions';
+const QUEUE_LOCK = 'nizam-offline-queue:flush';
+const QUEUE_SYNC_TAG = 'nizam-offline-queue';
+
+function openQueueDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(QUEUE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(QUEUE_STORE)) {
+        db.createObjectStore(QUEUE_STORE, { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function queueRequest(mode, operation) {
+  return openQueueDb().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, mode);
+    const request = operation(tx.objectStore(QUEUE_STORE));
+    tx.oncomplete = () => resolve(request ? request.result : undefined);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  }));
+}
+
+function queueAll() {
+  return queueRequest('readonly', (store) => store.getAll());
+}
+
+function queueRemove(id) {
+  return queueRequest('readwrite', (store) => store.delete(id));
+}
+
+function announceQueueChange() {
+  try {
+    const channel = new BroadcastChannel('nizam-offline-queue');
+    channel.postMessage({ type: 'changed' });
+    channel.close();
+  } catch (error) { /* BroadcastChannel unavailable; tabs refresh on focus */ }
+}
+
+async function replayItem(item, token) {
+  const body = new URLSearchParams();
+  item.fields.forEach((pair) => body.append(pair[0], pair[1]));
+  body.set('_csrf_token', token);
+
+  const response = await fetch(item.action, {
+    method: 'POST',
+    credentials: 'same-origin',
+    redirect: 'follow',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'X-Nizam-Queue-Id': item.id
+    },
+    body: body.toString()
+  });
+  if (response.status === 204 || response.ok) {
+    return 'sent';
+  }
+  if (response.status === 419 || (response.url || '').indexOf('/login') !== -1) {
+    return 'auth';
+  }
+  return 'failed';
+}
+
+async function flushQueueInBackground() {
+  const run = async () => {
+    const items = (await queueAll()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    if (!items.length) {
+      return 'empty';
+    }
+    const tokenResponse = await fetch('/csrf-token', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!tokenResponse.ok) {
+      return 'auth';
+    }
+    const tokenBody = await tokenResponse.json();
+    const token = tokenBody && typeof tokenBody.token === 'string' ? tokenBody.token : null;
+    if (!token) {
+      return 'auth';
+    }
+
+    let changed = false;
+    for (const item of items) {
+      let result;
+      try {
+        result = await replayItem(item, token);
+      } catch (error) {
+        return changed ? 'partial-network' : 'network';
+      }
+      if (result === 'auth') {
+        return changed ? 'partial-auth' : 'auth';
+      }
+      await queueRemove(item.id);
+      changed = true;
+    }
+    return changed ? 'sent' : 'empty';
+  };
+
+  // ifAvailable: a tab already flushing owns the lock; this wake-up then
+  // stands down instead of queueing behind it and replaying twice.
+  if (self.navigator.locks && typeof self.navigator.locks.request === 'function') {
+    return self.navigator.locks.request(
+      QUEUE_LOCK,
+      { mode: 'exclusive', ifAvailable: true },
+      (lock) => (lock ? run() : Promise.resolve('locked'))
+    );
+  }
+  return run();
+}
+
+self.addEventListener('sync', (event) => {
+  if (event.tag !== QUEUE_SYNC_TAG) {
+    return;
+  }
+  event.waitUntil(
+    flushQueueInBackground().then((outcome) => {
+      announceQueueChange();
+      // A network failure must reject so the SyncManager retries with its
+      // own backoff; an auth refusal resolves -- retrying cannot fix it.
+      if (outcome === 'network' || outcome === 'partial-network') {
+        throw new Error('offline queue replay interrupted by network');
+      }
+    })
+  );
+});
+
+/**
  * Push Notification Event
  */
 self.addEventListener('push', (event) => {
@@ -428,8 +580,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Hadaba Al-Ahram Language School';
   const options = {
     body: data.body || 'You have a new notification',
-    icon: '/assets/images/icon-192x192.png',
-    badge: '/assets/images/badge-72x72.png',
+    icon: '/assets/img/icon-192.png',
+    badge: '/assets/img/badge-72.png',
     vibrate: [200, 100, 200],
     tag: data.tag || 'default',
     requireInteraction: data.requireInteraction || false,
@@ -487,6 +639,12 @@ self.addEventListener('message', (event) => {
         );
       })
     );
+  }
+
+  if (event.data.action === 'flushQueue') {
+    // Diagnostic/manual wake-up for the same replay the SyncManager runs;
+    // used by acceptance tooling where headless browsers disable sync.
+    event.waitUntil(flushQueueInBackground().then(() => announceQueueChange()));
   }
 
   if (event.data.action === 'clearDynamic') {
