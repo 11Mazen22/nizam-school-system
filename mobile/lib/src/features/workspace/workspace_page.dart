@@ -196,6 +196,8 @@ class _WorkspaceBody extends StatelessWidget {
           'guardian' => _GuardianView(payload: payload),
           _ => _StaffView(payload: payload),
         },
+        const SizedBox(height: 10),
+        _OfficeActions(me: me),
       ],
     );
   }
@@ -381,14 +383,16 @@ class _AttendanceChip extends StatelessWidget {
   }
 }
 
-class _TeacherView extends StatelessWidget {
+class _TeacherView extends ConsumerWidget {
   const _TeacherView({required this.payload});
 
   final Map<String, dynamic> payload;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final lease = ref.watch(sessionControllerProvider).lease;
+    final canReview = lease?.permissions.contains('homework.manage') ?? false;
     final workspace = asMap(payload['workspace']);
     final summary = asMap(workspace['summary']);
     final timetable = asList(workspace['today_timetable']);
@@ -410,6 +414,14 @@ class _TeacherView extends StatelessWidget {
           icon: const Icon(Icons.fact_check_outlined),
           label: Text(l10n.takeAttendance),
         ),
+        if (canReview) ...[
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: () => context.push('/review'),
+            icon: const Icon(Icons.assignment_turned_in_outlined),
+            label: Text(l10n.reviewOpenQueue),
+          ),
+        ],
         const SizedBox(height: 10),
         _Section(
           title: l10n.todayTimetable,
@@ -478,8 +490,7 @@ class _GuardianView extends StatelessWidget {
   }
 }
 
-class _StaffView extends StatelessWidget {
-  const _StaffView({required this.payload});
+class _StaffView extends StatelessWidget {  const _StaffView({required this.payload});
 
   final Map<String, dynamic> payload;
 
@@ -496,5 +507,65 @@ class _StaffView extends StatelessWidget {
       _Stat(l10n.classesCount, '${asInt(stats['classes'])}'),
       _Stat(l10n.subjects, '${asInt(stats['subjects'])}'),
     ]);
+  }
+}
+
+/// Shortcuts into the office surfaces, each shown only when the signed-in
+/// lease actually grants the destination's permission. Learners and guardians
+/// always reach their own balance: the server decides family scope.
+class _OfficeActions extends ConsumerWidget {
+  const _OfficeActions({required this.me});
+
+  final MeData me;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final permissions =
+        ref.watch(sessionControllerProvider).lease?.permissions ??
+            const <String>{};
+    final actions = <({IconData icon, String label, String route})>[
+      if (permissions.contains('admissions.view'))
+        (
+          icon: Icons.how_to_reg_outlined,
+          label: l10n.officeAdmissions,
+          route: '/office/admissions'
+        ),
+      if (permissions.contains('users.manage'))
+        (
+          icon: Icons.key_outlined,
+          label: l10n.officeRecovery,
+          route: '/office/recovery'
+        ),
+      if (permissions.contains('finance.view'))
+        (
+          icon: Icons.account_balance_wallet_outlined,
+          label: l10n.officeFinance,
+          route: '/finance'
+        ),
+      if (me.student != null || me.guardians.isNotEmpty)
+        (
+          icon: Icons.receipt_long_outlined,
+          label: l10n.officeMyBalance,
+          route: '/finance'
+        ),
+    ];
+    if (actions.isEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return _Section(
+      title: l10n.officeSectionTitle,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final action in actions)
+            ActionChip(
+              avatar: Icon(action.icon, size: 18, color: scheme.primary),
+              label: Text(action.label),
+              onPressed: () => context.push(action.route),
+            ),
+        ],
+      ),
+    );
   }
 }

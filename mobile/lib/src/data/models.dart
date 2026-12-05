@@ -510,6 +510,161 @@ class SyncChange {
   final String at;
 }
 
+/// One published assignment with learners still awaiting a review, from
+/// `GET /api/v1/homework/queue` (the same HomeworkService query the web uses).
+class HomeworkQueueItem {
+  const HomeworkQueueItem({
+    required this.id,
+    required this.title,
+    required this.className,
+    required this.dueOn,
+    required this.expected,
+    required this.entered,
+    required this.unreviewed,
+    required this.daysOverdue,
+  });
+
+  factory HomeworkQueueItem.fromJson(Map<String, dynamic> json) =>
+      HomeworkQueueItem(
+        id: asInt(json['id']),
+        title: asString(json['title']),
+        className: asString(json['class_name']),
+        dueOn: asString(json['due_on']),
+        expected: asInt(json['expected']),
+        entered: asInt(json['entered']),
+        unreviewed: asInt(json['unreviewed']),
+        daysOverdue: asInt(json['days_overdue']),
+      );
+
+  final int id;
+  final String title;
+  final String className;
+  final String dueOn;
+  final int expected;
+  final int entered;
+  final int unreviewed;
+  final int daysOverdue;
+
+  bool get overdue => daysOverdue > 0;
+}
+
+/// One learner on a review sheet. `status` is always one of the platform's
+/// five review statuses; `pending` means not reviewed yet.
+class HomeworkReviewRow {
+  const HomeworkReviewRow({
+    required this.studentId,
+    required this.fullName,
+    required this.studentCode,
+    required this.status,
+    required this.recorded,
+    required this.feedback,
+    this.score,
+    this.percent,
+  });
+
+  factory HomeworkReviewRow.fromJson(Map<String, dynamic> json) =>
+      HomeworkReviewRow(
+        studentId: asInt(json['student_id']),
+        fullName: asString(json['full_name']),
+        studentCode: asString(json['student_code']),
+        status: asString(json['status'], 'pending'),
+        recorded: asBool(json['recorded']),
+        score: asDoubleOrNull(json['score']),
+        feedback: asString(json['feedback']),
+        percent: asDoubleOrNull(json['percent']),
+      );
+
+  final int studentId;
+  final String fullName;
+  final String studentCode;
+  final String status;
+  final bool recorded;
+  final double? score;
+  final String feedback;
+  final double? percent;
+}
+
+class HomeworkReviewSummary {
+  const HomeworkReviewSummary({
+    required this.roster,
+    required this.pending,
+    required this.submitted,
+    required this.late,
+    required this.missing,
+    required this.excused,
+    required this.reviewed,
+    this.completion,
+  });
+
+  factory HomeworkReviewSummary.fromJson(Map<String, dynamic> json) =>
+      HomeworkReviewSummary(
+        roster: asInt(json['roster']),
+        pending: asInt(json['pending']),
+        submitted: asInt(json['submitted']),
+        late: asInt(json['late']),
+        missing: asInt(json['missing']),
+        excused: asInt(json['excused']),
+        reviewed: asInt(json['reviewed']),
+        completion: asDoubleOrNull(json['completion']),
+      );
+
+  final int roster;
+  final int pending;
+  final int submitted;
+  final int late;
+  final int missing;
+  final int excused;
+  final int reviewed;
+  final double? completion;
+}
+
+/// `GET /api/v1/homework/{id}/review` (and the saved answer to a POST).
+class HomeworkReviewSheet {
+  const HomeworkReviewSheet({
+    required this.id,
+    required this.title,
+    required this.status,
+    required this.className,
+    required this.subject,
+    required this.dueOn,
+    required this.rows,
+    required this.summary,
+    required this.recording,
+    this.maxScore,
+  });
+
+  factory HomeworkReviewSheet.fromJson(Map<String, dynamic> json) {
+    final assignment = asMap(json['assignment']);
+    return HomeworkReviewSheet(
+      id: asInt(assignment['id']),
+      title: asString(assignment['title']),
+      status: asString(assignment['status']),
+      className: asString(assignment['class_name']),
+      subject: asString(assignment['subject']),
+      dueOn: asString(assignment['due_on']),
+      maxScore: asDoubleOrNull(assignment['max_score']),
+      rows: asList(json['rows'])
+          .map((r) => HomeworkReviewRow.fromJson(asMap(r)))
+          .toList(),
+      summary: HomeworkReviewSummary.fromJson(asMap(json['summary'])),
+      recording: asBool(json['recording']),
+    );
+  }
+
+  final int id;
+  final String title;
+  final String status;
+  final String className;
+  final String subject;
+  final String dueOn;
+  final double? maxScore;
+  final List<HomeworkReviewRow> rows;
+  final HomeworkReviewSummary summary;
+  final bool recording;
+
+  bool get canReview => recording && status != 'draft';
+}
+
 class PushResult {
   const PushResult({
     required this.operationId,

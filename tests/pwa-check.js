@@ -256,11 +256,13 @@ async function signIn(page) {
   // The logout handler defers submit until the local-data purge finishes, so
   // wait for the real navigation instead of a fixed delay.
   await probe.waitForURL(/\/login/, { timeout: 15000 });
-  await probe.waitForTimeout(500);
-  const dynamicGone = await probe.evaluate(async () => {
+  // The purge is asynchronous (message to the worker + cache deletes). Poll
+  // for the condition instead of a fixed delay so a slow CI disk does not
+  // read as a privacy regression.
+  const dynamicGone = await probe.waitForFunction(async () => {
     const names = await caches.keys();
     return !names.some((n) => n.endsWith('-dynamic'));
-  });
+  }, { timeout: 10000 }).then(() => true).catch(() => false);
   check('sign-out drops dynamic page cache', dynamicGone);
 
   await browser.close();

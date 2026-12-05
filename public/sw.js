@@ -4,7 +4,7 @@
  * Version: 1.0.0
  */
 
-const CACHE_VERSION = 'nizam-v1.8.0-localdata';
+const CACHE_VERSION = 'nizam-v1.8.1-localdata';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
@@ -142,8 +142,9 @@ self.addEventListener('fetch', (event) => {
   // Login/setup/recovery pages carry live CSRF and session state. Serving a
   // cached copy can show a stale "no active code" banner or submit an expired
   // CSRF token, so these routes are deliberately network-only and are never
-  // available as an offline snapshot.
-  if (isSensitivePage(url)) {
+  // available as an offline snapshot. Sync pulls are network-only for the
+  // same privacy reason (see isSyncEndpoint).
+  if (isSensitivePage(url) || isSyncEndpoint(url)) {
     event.respondWith(networkOnly(request));
   } else if (isStaticAsset(url)) {
     // JS/CSS: stale-while-revalidate. cacheFirst() would happily serve a
@@ -326,6 +327,20 @@ function isSensitivePage(url) {
          url.pathname === '/csrf-token' ||
          url.pathname === '/setup' ||
          url.pathname.startsWith('/setup/');
+}
+
+/**
+ * Sync data endpoints answer with the signed-in member's own change stream.
+ * Caching that response would hand a later offline session (or one that
+ * outlived a sign-out purge by milliseconds) another user's records, and a
+ * stale change set is not a useful offline page anyway -- the sync engine
+ * already keeps the mirrored data in IndexedDB. The workspace page itself is
+ * a real offline surface and stays cacheable.
+ */
+function isSyncEndpoint(url) {
+  return url.pathname === '/sync/pull' ||
+         url.pathname === '/sync/status' ||
+         url.pathname === '/api/v1/sync/pull';
 }
 
 /**

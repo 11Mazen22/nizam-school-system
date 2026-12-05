@@ -2,8 +2,8 @@
 
 **Status (2026-12-05):** the Flutter app in `mobile/` is implemented and its
 test suite is green on this machine (`flutter analyze` clean, `flutter test`
-45/45 unit/widget tests plus 2 live contract tests against the local dev
-server). Everything below that needs an institutional credential — the upload
+65 unit/widget tests plus 2 live contract tests against the local dev
+server — 67 total). Everything below that needs an institutional credential — the upload
 keystore, a Play Console account, Firebase/FCM keys — is **prepared, not
 executed**. No Play upload, listing, or publication has happened. This page is
 the exact procedure so the release can be completed the moment those
@@ -141,9 +141,11 @@ background sync. FCM is the prepared next step, not a shipped feature:
 
 ## 7. Pre-upload checklist
 
-- [x] `flutter analyze lib test` clean, `flutter test` green (2026-12-05, 47/47 + 2 live)
-- [ ] Debug APK builds (command in `mobile/README.md`; artifact
-      `build/app/outputs/flutter-apk/app-debug.apk`)
+- [x] `flutter analyze lib test` clean, `flutter test` green (2026-12-05, 67/67 + 2 live)
+- [x] Debug APK builds (command in `mobile/README.md`; artifact
+      `build/app/outputs/flutter-apk/app-debug.apk`, 190,695,975 bytes,
+      SHA-256 `b8cfb75f360f4f057686ba69aed81b13f75d3a198971f141aa30555292d72077`;
+      debug-signed — **not** a Play artifact)
 - [ ] Emulator/real-device pass of the test matrix (`docs/` test matrix page)
 - [ ] Release AAB signed with the upload key, `NIZAM_API` pointing at HTTPS
 - [ ] `versionName`/`versionCode` bumped per release in `pubspec.yaml`

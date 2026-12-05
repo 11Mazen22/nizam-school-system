@@ -29,9 +29,9 @@ The table is generated from the live tree and database by
 | Services | 156 |
 | View templates | 279 |
 | Test suites | 142 |
-| GET routes | 276 |
-| POST routes | 444 |
-| Registered routes | 720 |
+| GET routes | 284 |
+| POST routes | 451 |
+| Registered routes | 735 |
 | Sidebar destinations | 74 |
 | Roles | 20 |
 | Permissions | 137 |
@@ -39,7 +39,7 @@ The table is generated from the live tree and database by
 | MySQL migration files | 117 (highest 122; intentional gaps 037, 038, 039, 040, 060, 061, 118) |
 | PostgreSQL migration files | 125 (001-123) |
 | Base tables | 198 |
-| Language keys (per locale) | 7398 |
+| Language keys (per locale) | 7413 |
 <!-- inventory:end -->
 
 `tests/route-integrity.php` additionally asserts that each of the registered

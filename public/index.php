@@ -328,6 +328,22 @@ $router->post('/api/v1/auth/activate', [MobileApiController::class, 'activate'],
 $router->get('/api/v1/me', [MobileApiController::class, 'me'], [$deviceAuth]);
 $router->get('/api/v1/workspace', [MobileApiController::class, 'workspace'], [$deviceAuth, $yearContext]);
 $router->get('/api/v1/missions', [MobileApiController::class, 'missions'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/homework/queue', [MobileApiController::class, 'homeworkQueue'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/homework/{id}/review', [MobileApiController::class, 'homeworkSheet'], [$deviceAuth, $yearContext]);
+$router->post('/api/v1/homework/{id}/review', [MobileApiController::class, 'homeworkReview'], [$deviceAuth, $yearContext]);
+// The web-only office destinations, served to the same permission holders.
+$router->get('/api/v1/admissions', [MobileApiController::class, 'admissionsQueue'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/admissions/{id}', [MobileApiController::class, 'admissionSheet'], [$deviceAuth, $yearContext]);
+$router->post('/api/v1/admissions/{id}/stage', [MobileApiController::class, 'admissionStage'], [$deviceAuth, $yearContext]);
+$router->post('/api/v1/admissions/{id}/decision', [MobileApiController::class, 'admissionDecision'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/recovery-queue', [MobileApiController::class, 'recoveryQueue'], [$deviceAuth]);
+$router->post('/api/v1/recovery-queue/{id}/verify', [MobileApiController::class, 'recoveryVerify'], [$deviceAuth]);
+$router->post('/api/v1/recovery-queue/{id}/approve', [MobileApiController::class, 'recoveryApprove'], [$deviceAuth]);
+$router->post('/api/v1/recovery-queue/{id}/reject', [MobileApiController::class, 'recoveryReject'], [$deviceAuth]);
+$router->get('/api/v1/finance', [MobileApiController::class, 'finance'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/finance/invoices', [MobileApiController::class, 'financeInvoices'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/finance/invoices/{id}', [MobileApiController::class, 'financeInvoice'], [$deviceAuth, $yearContext]);
+$router->post('/api/v1/finance/invoices/{id}/payments', [MobileApiController::class, 'financePayment'], [$deviceAuth, $yearContext]);
 $router->get('/api/v1/notifications', [MobileApiController::class, 'notifications'], [$deviceAuth]);
 $router->post('/api/v1/notifications/read', [MobileApiController::class, 'readNotifications'], [$deviceAuth]);
 $router->get('/api/v1/security', [MobileApiController::class, 'security'], [$deviceAuth]);

@@ -40,10 +40,22 @@ String describeErrorCode(AppLocalizations l10n, String code) {
     'mfa_required' => l10n.mfaRequired,
     'unauthorized' => l10n.errSessionExpired,
     'current_password_required' => l10n.errInvalid,
-    'not_found' => l10n.errNotFound,
+    'not_found' || 'invoice_not_found' => l10n.errNotFound,
     'forbidden' || 'forbidden_kind' => l10n.errForbidden,
     'network' || 'no_server' => l10n.errNetwork,
     'unavailable' => l10n.activationUnavailable,
+    'module_disabled' => l10n.errModuleDisabled,
+    'received' || 'attachment' => l10n.admissionsOfferNeedsDocs,
+    'needs_independent_approver' => l10n.recoveryNeedsIndependent,
+    'not_pending' || 'not_verified' || 'conflict' =>
+      l10n.recoveryStateChanged,
+    'reason_required' => l10n.recoveryReasonRequired,
+    'status' || 'decision' || 'kind' => l10n.errInvalid,
+    'payment_exceeds_balance' => l10n.financeExceeds,
+    'invoice_already_paid' => l10n.financeSettled,
+    'invoice_cancelled' => l10n.financeCancelled,
+    'period_locked' => l10n.financePeriodLocked,
+    'invalid_payment_amount' => l10n.financeInvalidAmount,
     _ => l10n.errorGeneric,
   };
 }

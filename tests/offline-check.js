@@ -139,9 +139,10 @@ function check(name, pass, detail) {
     return urls;
   });
 
-  const probe = await ctx.newPage();
-  await probe.goto(`${BASE}/offline.html`, { waitUntil: 'domcontentloaded' }).catch(() => null);
-  const before = await dynamicUrls(probe);
+  // Read from the same tab: after the logout navigation completes it sits on
+  // the network-only /login page, so evaluating here cannot itself inject a
+  // page into the dynamic cache.
+  const before = await dynamicUrls(page);
 
   const loggedOut = await page.evaluate(async () => {
     const trigger = document.querySelector('[data-bs-target="#logoutConfirm"]');
@@ -156,16 +157,21 @@ function check(name, pass, detail) {
   });
   await page.waitForURL(/\/login/, { timeout: 20000 }).catch(() => null);
   await page.waitForLoadState('domcontentloaded').catch(() => null);
-  await page.waitForTimeout(800);
 
-  const after = await dynamicUrls(probe);
+  const isPrivate = (url) => url !== '/login';
+  let after = await dynamicUrls(page);
+  const deadline = Date.now() + 10000;
+  while (after.filter(isPrivate).length > 0 && Date.now() < deadline) {
+    await page.waitForTimeout(200);
+    after = await dynamicUrls(page);
+  }
 
-  const privateBefore = before.filter((url) => url !== '/login');
-  const privateAfter = after.filter((url) => url !== '/login');
+  const privateBefore = before.filter(isPrivate);
+  const privateAfter = after.filter(isPrivate);
   check(
     'sign-out purges the previous user pages from the cache',
     loggedOut && privateBefore.length > 0 && privateAfter.length === 0,
-    `private pages before=${privateBefore.length} after=${privateAfter.length}`
+    `private pages before=${privateBefore.length} after=${privateAfter.length} remaining=${privateAfter.join(',')}`
   );
 
   await ctx.close();

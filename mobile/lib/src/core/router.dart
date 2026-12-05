@@ -5,8 +5,16 @@ import 'package:go_router/go_router.dart';
 import '../features/attendance/attendance_page.dart';
 import '../features/auth/activate_page.dart';
 import '../features/auth/sign_in_page.dart';
+import '../features/finance/finance_invoice_page.dart';
+import '../features/finance/finance_invoices_page.dart';
+import '../features/finance/finance_page.dart';
+import '../features/homework/homework_review_page.dart';
+import '../features/homework/homework_review_sheet_page.dart';
 import '../features/missions/missions_page.dart';
 import '../features/notifications/notifications_page.dart';
+import '../features/office/admission_sheet_page.dart';
+import '../features/office/admissions_page.dart';
+import '../features/office/recovery_page.dart';
 import '../features/security/security_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/shell/home_shell.dart';
@@ -43,6 +51,38 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/attendance',
           builder: (context, state) => const AttendancePage()),
+      GoRoute(
+          path: '/review',
+          builder: (context, state) => const HomeworkReviewPage()),
+      GoRoute(
+        path: '/review/:id',
+        builder: (context, state) => HomeworkReviewSheetPage(
+          assignmentId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        ),
+      ),
+      GoRoute(
+          path: '/office/admissions',
+          builder: (context, state) => const AdmissionsPage()),
+      GoRoute(
+        path: '/office/admissions/:id',
+        builder: (context, state) => AdmissionSheetPage(
+          applicationId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        ),
+      ),
+      GoRoute(
+          path: '/office/recovery',
+          builder: (context, state) => const RecoveryQueuePage()),
+      GoRoute(
+          path: '/finance', builder: (context, state) => const FinancePage()),
+      GoRoute(
+          path: '/finance/invoices',
+          builder: (context, state) => const FinanceInvoicesPage()),
+      GoRoute(
+        path: '/finance/invoices/:id',
+        builder: (context, state) => FinanceInvoicePage(
+          invoiceId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        ),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             HomeShell(navigationShell: navigationShell),

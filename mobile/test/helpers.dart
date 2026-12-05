@@ -9,7 +9,10 @@ import 'package:nizam_mobile/src/core/api_client.dart';
 /// so an in-memory database works in plain `flutter test` on the host.
 NizamDb openTestDb() => NizamDb(NativeDatabase.memory());
 
-Future<SessionStore> signedInSession({String? leaseExpiresAt}) async {
+Future<SessionStore> signedInSession({
+  String? leaseExpiresAt,
+  List<String>? permissions,
+}) async {
   final session = SessionStore(InMemoryKeyValueStore());
   await session.load();
   await session.saveAuth(AuthResult(
@@ -29,7 +32,8 @@ Future<SessionStore> signedInSession({String? leaseExpiresAt}) async {
               .toUtc()
               .toIso8601String(),
       roles: const ['school_admin'],
-      permissions: const ['attendance.view', 'settings.manage'],
+      permissions:
+          permissions ?? const ['attendance.view', 'settings.manage'],
       operations: const ['attendance.record'],
     ),
   ));

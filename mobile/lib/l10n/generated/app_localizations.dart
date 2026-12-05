@@ -1291,6 +1291,876 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This task is completed in the school web portal on a larger screen.'**
   String get missionsOnWebOnly;
+
+  /// No description provided for @reviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Homework review'**
+  String get reviewTitle;
+
+  /// No description provided for @reviewOpenQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Review homework'**
+  String get reviewOpenQueue;
+
+  /// No description provided for @reviewNeedsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account does not review homework.'**
+  String get reviewNeedsPermission;
+
+  /// No description provided for @reviewQueueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is waiting for review'**
+  String get reviewQueueEmpty;
+
+  /// No description provided for @reviewQueueEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Published homework with learners still unreviewed appears here.'**
+  String get reviewQueueEmptyHint;
+
+  /// No description provided for @reviewCachedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the last saved queue from {date}.'**
+  String reviewCachedAt(String date);
+
+  /// No description provided for @reviewUnreviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unreviewed'**
+  String reviewUnreviewed(int count);
+
+  /// No description provided for @reviewProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} recorded'**
+  String reviewProgress(int done, int total);
+
+  /// No description provided for @reviewOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days overdue'**
+  String reviewOverdue(int days);
+
+  /// No description provided for @reviewSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review sheet'**
+  String get reviewSheetTitle;
+
+  /// No description provided for @reviewNotReviewable.
+  ///
+  /// In en, this message translates to:
+  /// **'This homework is still a draft, so it cannot be reviewed.'**
+  String get reviewNotReviewable;
+
+  /// No description provided for @reviewReviewedProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} learners reviewed'**
+  String reviewReviewedProgress(int done, int total);
+
+  /// No description provided for @reviewStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Outcome'**
+  String get reviewStatus;
+
+  /// No description provided for @reviewStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reviewed'**
+  String get reviewStatusPending;
+
+  /// No description provided for @reviewStatusSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted'**
+  String get reviewStatusSubmitted;
+
+  /// No description provided for @reviewStatusLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get reviewStatusLate;
+
+  /// No description provided for @reviewStatusMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing'**
+  String get reviewStatusMissing;
+
+  /// No description provided for @reviewStatusExcused.
+  ///
+  /// In en, this message translates to:
+  /// **'Excused'**
+  String get reviewStatusExcused;
+
+  /// No description provided for @reviewScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Score out of {max}'**
+  String reviewScore(String max);
+
+  /// No description provided for @reviewFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback'**
+  String get reviewFeedback;
+
+  /// No description provided for @reviewSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save review'**
+  String get reviewSave;
+
+  /// No description provided for @reviewSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Review saved'**
+  String get reviewSaved;
+
+  /// No description provided for @reviewSaveOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewing needs a connection. Nothing was saved.'**
+  String get reviewSaveOffline;
+
+  /// No description provided for @reviewScoreRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Score must be between 0 and {max}.'**
+  String reviewScoreRange(String max);
+
+  /// No description provided for @officeAdmissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Admissions office'**
+  String get officeAdmissions;
+
+  /// No description provided for @officeRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery requests'**
+  String get officeRecovery;
+
+  /// No description provided for @officeFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance'**
+  String get officeFinance;
+
+  /// No description provided for @officeMyBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'My balance'**
+  String get officeMyBalance;
+
+  /// No description provided for @officeSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Office work'**
+  String get officeSectionTitle;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @queueCachedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the last saved view from {date}.'**
+  String queueCachedAt(String date);
+
+  /// No description provided for @admissionsNeedsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account does not handle admissions.'**
+  String get admissionsNeedsPermission;
+
+  /// No description provided for @admissionsQueueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No applications in this stage.'**
+  String get admissionsQueueEmpty;
+
+  /// No description provided for @admissionsApplication.
+  ///
+  /// In en, this message translates to:
+  /// **'Application {number}'**
+  String admissionsApplication(String number);
+
+  /// No description provided for @admissionsDocsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{received} of {total} documents'**
+  String admissionsDocsProgress(int received, int total);
+
+  /// No description provided for @admissionsDecisionReady.
+  ///
+  /// In en, this message translates to:
+  /// **'A decision can be recorded.'**
+  String get admissionsDecisionReady;
+
+  /// No description provided for @admissionsDecide.
+  ///
+  /// In en, this message translates to:
+  /// **'Record decision'**
+  String get admissionsDecide;
+
+  /// No description provided for @admissionsMoveStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Move stage'**
+  String get admissionsMoveStage;
+
+  /// No description provided for @admissionsMoveStageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to stage'**
+  String get admissionsMoveStageTitle;
+
+  /// No description provided for @admissionsNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get admissionsNoteHint;
+
+  /// No description provided for @admissionsStageUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage updated.'**
+  String get admissionsStageUpdated;
+
+  /// No description provided for @admissionsDecisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Record the decision'**
+  String get admissionsDecisionTitle;
+
+  /// No description provided for @admissionsDecisionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision recorded.'**
+  String get admissionsDecisionSaved;
+
+  /// No description provided for @admissionsOfferNeedsDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'An offer needs every document received first.'**
+  String get admissionsOfferNeedsDocs;
+
+  /// No description provided for @admissionsWriteOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'This action needs a connection. Nothing was saved.'**
+  String get admissionsWriteOffline;
+
+  /// No description provided for @admissionsReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'You can read this file but not act on it.'**
+  String get admissionsReadOnly;
+
+  /// No description provided for @admissionsGuardian.
+  ///
+  /// In en, this message translates to:
+  /// **'Guardian'**
+  String get admissionsGuardian;
+
+  /// No description provided for @admissionsChecklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Document checklist'**
+  String get admissionsChecklist;
+
+  /// No description provided for @admissionsTrail.
+  ///
+  /// In en, this message translates to:
+  /// **'Trail'**
+  String get admissionsTrail;
+
+  /// No description provided for @admissionsReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get admissionsReceived;
+
+  /// No description provided for @admissionsOutstanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding'**
+  String get admissionsOutstanding;
+
+  /// No description provided for @admissionsDob.
+  ///
+  /// In en, this message translates to:
+  /// **'Date of birth'**
+  String get admissionsDob;
+
+  /// No description provided for @admissionsGenderM.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get admissionsGenderM;
+
+  /// No description provided for @admissionsGenderF.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get admissionsGenderF;
+
+  /// No description provided for @admissionsAssessment.
+  ///
+  /// In en, this message translates to:
+  /// **'Assessment'**
+  String get admissionsAssessment;
+
+  /// No description provided for @admissionsDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision'**
+  String get admissionsDecision;
+
+  /// No description provided for @admissionsDecideOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer a place'**
+  String get admissionsDecideOffer;
+
+  /// No description provided for @admissionsDecideWaitlist.
+  ///
+  /// In en, this message translates to:
+  /// **'Waitlist'**
+  String get admissionsDecideWaitlist;
+
+  /// No description provided for @admissionsDecideReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get admissionsDecideReject;
+
+  /// No description provided for @stageInquiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Inquiry'**
+  String get stageInquiry;
+
+  /// No description provided for @stageApplication.
+  ///
+  /// In en, this message translates to:
+  /// **'Application'**
+  String get stageApplication;
+
+  /// No description provided for @stageReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get stageReview;
+
+  /// No description provided for @stageAssessment.
+  ///
+  /// In en, this message translates to:
+  /// **'Assessment'**
+  String get stageAssessment;
+
+  /// No description provided for @stageDecision.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision'**
+  String get stageDecision;
+
+  /// No description provided for @stageOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer'**
+  String get stageOffer;
+
+  /// No description provided for @stageEnrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrolled'**
+  String get stageEnrolled;
+
+  /// No description provided for @stageWaitlisted.
+  ///
+  /// In en, this message translates to:
+  /// **'Waitlisted'**
+  String get stageWaitlisted;
+
+  /// No description provided for @stageRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get stageRejected;
+
+  /// No description provided for @recoveryNeedsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account does not review account recovery.'**
+  String get recoveryNeedsPermission;
+
+  /// No description provided for @recoveryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No open recovery requests.'**
+  String get recoveryEmpty;
+
+  /// No description provided for @recoveryOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery review is online-only. Reconnect to continue.'**
+  String get recoveryOffline;
+
+  /// No description provided for @recoveryStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get recoveryStatusPending;
+
+  /// No description provided for @recoveryStatusVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get recoveryStatusVerified;
+
+  /// No description provided for @recoveryStatusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get recoveryStatusApproved;
+
+  /// No description provided for @recoveryStatusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get recoveryStatusRejected;
+
+  /// No description provided for @recoveryStatusRedeemed.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeemed'**
+  String get recoveryStatusRedeemed;
+
+  /// No description provided for @recoveryStatusExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get recoveryStatusExpired;
+
+  /// No description provided for @recoveryStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get recoveryStatusCancelled;
+
+  /// No description provided for @recoveryRequestedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested {date}'**
+  String recoveryRequestedAt(String date);
+
+  /// No description provided for @recoveryClaimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Claimed identifier'**
+  String get recoveryClaimed;
+
+  /// No description provided for @recoveryVerifiedByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You verified this request; a different officer must approve it.'**
+  String get recoveryVerifiedByYou;
+
+  /// No description provided for @recoveryNeedsIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Another officer must approve this request.'**
+  String get recoveryNeedsIndependent;
+
+  /// No description provided for @recoveryStateChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This request has moved on. Refresh the queue.'**
+  String get recoveryStateChanged;
+
+  /// No description provided for @recoveryVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify identity'**
+  String get recoveryVerify;
+
+  /// No description provided for @recoveryVerifyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify the requester'**
+  String get recoveryVerifyTitle;
+
+  /// No description provided for @recoveryUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Account username (optional)'**
+  String get recoveryUsername;
+
+  /// No description provided for @recoveryNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Officer note (optional)'**
+  String get recoveryNote;
+
+  /// No description provided for @recoveryVerifiedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity verified.'**
+  String get recoveryVerifiedSaved;
+
+  /// No description provided for @recoveryApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve and issue code'**
+  String get recoveryApprove;
+
+  /// No description provided for @recoveryApproveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve recovery'**
+  String get recoveryApproveTitle;
+
+  /// No description provided for @recoveryApproveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A single-use code will be issued to {name}. Hand it over in person.'**
+  String recoveryApproveBody(String name);
+
+  /// No description provided for @recoveryReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get recoveryReject;
+
+  /// No description provided for @recoveryRejectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject request'**
+  String get recoveryRejectTitle;
+
+  /// No description provided for @recoveryReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get recoveryReason;
+
+  /// No description provided for @recoveryReasonRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A reason is required.'**
+  String get recoveryReasonRequired;
+
+  /// No description provided for @recoveryRejectedSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected.'**
+  String get recoveryRejectedSaved;
+
+  /// No description provided for @recoveryCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time recovery code'**
+  String get recoveryCodeTitle;
+
+  /// No description provided for @recoveryCodeWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Show it to the member now. It cannot be retrieved later.'**
+  String get recoveryCodeWarning;
+
+  /// No description provided for @recoveryCodeExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String recoveryCodeExpires(String date);
+
+  /// No description provided for @recoveryCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get recoveryCopy;
+
+  /// No description provided for @recoveryCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied.'**
+  String get recoveryCopied;
+
+  /// No description provided for @recoveryDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get recoveryDone;
+
+  /// No description provided for @recoveryActionOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'This needs a connection. Nothing was sent.'**
+  String get recoveryActionOffline;
+
+  /// No description provided for @financeNeedsPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account does not have finance access.'**
+  String get financeNeedsPermission;
+
+  /// No description provided for @financeBilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Billed'**
+  String get financeBilled;
+
+  /// No description provided for @financeCollected.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected'**
+  String get financeCollected;
+
+  /// No description provided for @financeOutstanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding'**
+  String get financeOutstanding;
+
+  /// No description provided for @financeOpenRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice register'**
+  String get financeOpenRegister;
+
+  /// No description provided for @financeInvoicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get financeInvoicesTitle;
+
+  /// No description provided for @financeNoInvoices.
+  ///
+  /// In en, this message translates to:
+  /// **'No invoices found.'**
+  String get financeNoInvoices;
+
+  /// No description provided for @invoiceStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get invoiceStatusPending;
+
+  /// No description provided for @invoiceStatusPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial'**
+  String get invoiceStatusPartial;
+
+  /// No description provided for @invoiceStatusPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get invoiceStatusPaid;
+
+  /// No description provided for @invoiceStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get invoiceStatusCancelled;
+
+  /// No description provided for @financeDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date}'**
+  String financeDue(String date);
+
+  /// No description provided for @financeBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get financeBalance;
+
+  /// No description provided for @financeTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get financeTotal;
+
+  /// No description provided for @financeDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount'**
+  String get financeDiscount;
+
+  /// No description provided for @financePaidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get financePaidAmount;
+
+  /// No description provided for @financeFamilyBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Outstanding balance'**
+  String get financeFamilyBalance;
+
+  /// No description provided for @financeFamilyPayAtSchool.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments are recorded by the school office.'**
+  String get financeFamilyPayAtSchool;
+
+  /// No description provided for @financeDetailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice'**
+  String get financeDetailTitle;
+
+  /// No description provided for @financePaymentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts'**
+  String get financePaymentsTitle;
+
+  /// No description provided for @financeNoPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'No payments recorded yet.'**
+  String get financeNoPayments;
+
+  /// No description provided for @financeWaiversTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waivers'**
+  String get financeWaiversTitle;
+
+  /// No description provided for @financeRecordPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Record payment'**
+  String get financeRecordPayment;
+
+  /// No description provided for @financeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get financeAmount;
+
+  /// No description provided for @financeMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get financeMethod;
+
+  /// No description provided for @financeMethodCash.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash'**
+  String get financeMethodCash;
+
+  /// No description provided for @financeMethodBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank transfer'**
+  String get financeMethodBank;
+
+  /// No description provided for @financeMethodCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get financeMethodCard;
+
+  /// No description provided for @financeMethodCheque.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheque'**
+  String get financeMethodCheque;
+
+  /// No description provided for @financeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment date'**
+  String get financeDate;
+
+  /// No description provided for @financeReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference (optional)'**
+  String get financeReference;
+
+  /// No description provided for @financeNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes (optional)'**
+  String get financeNotes;
+
+  /// No description provided for @financeInvalidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero.'**
+  String get financeInvalidAmount;
+
+  /// No description provided for @financePaymentSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment recorded: {receipt}'**
+  String financePaymentSaved(String receipt);
+
+  /// No description provided for @financePaymentOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording a payment needs a connection. Nothing was saved.'**
+  String get financePaymentOffline;
+
+  /// No description provided for @financeExceeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount exceeds the outstanding balance.'**
+  String get financeExceeds;
+
+  /// No description provided for @financeSettled.
+  ///
+  /// In en, this message translates to:
+  /// **'This invoice is already settled.'**
+  String get financeSettled;
+
+  /// No description provided for @financeCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'This invoice is cancelled.'**
+  String get financeCancelled;
+
+  /// No description provided for @financePeriodLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The accounting period is closed.'**
+  String get financePeriodLocked;
+
+  /// No description provided for @financeStudent.
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get financeStudent;
+
+  /// No description provided for @financeInvoiceCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} invoices'**
+  String financeInvoiceCount(int count);
+
+  /// No description provided for @errModuleDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This module is turned off for your school.'**
+  String get errModuleDisabled;
 }
 
 class _AppLocalizationsDelegate

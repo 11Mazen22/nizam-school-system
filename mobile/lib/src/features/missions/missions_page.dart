@@ -602,6 +602,14 @@ String? _mobileRoute(MissionItem mission) {
   if (mission.source == 'attendance' && mission.role != 'guardian') {
     return '/attendance';
   }
+  // A teacher's homework mission opens the real native review sheet for that
+  // assignment; the id comes from the mission's own entity, never a guess.
+  if (mission.source == 'homework' && mission.role == 'teacher') {
+    final id = asInt(mission.entity['id']);
+    if (id > 0) {
+      return '/review/$id';
+    }
+  }
   return null;
 }
 

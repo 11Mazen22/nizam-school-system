@@ -652,4 +652,482 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get missionsOnWebOnly =>
       'تُنجز هذه المهمة في بوابة المدرسة على شاشة أكبر.';
+
+  @override
+  String get reviewTitle => 'مراجعة الواجبات';
+
+  @override
+  String get reviewOpenQueue => 'مراجعة الواجبات';
+
+  @override
+  String get reviewNeedsPermission => 'حسابك غير مخوّل بمراجعة الواجبات.';
+
+  @override
+  String get reviewQueueEmpty => 'لا يوجد ما ينتظر المراجعة';
+
+  @override
+  String get reviewQueueEmptyHint =>
+      'يظهر هنا الواجب المنشور الذي لم تُراجع نتائج متعلّميه بعد.';
+
+  @override
+  String reviewCachedAt(String date) {
+    return 'تُعرض آخر قائمة محفوظة من $date.';
+  }
+
+  @override
+  String reviewUnreviewed(int count) {
+    return '$count بانتظار المراجعة';
+  }
+
+  @override
+  String reviewProgress(int done, int total) {
+    return 'تم تسجيل $done من $total';
+  }
+
+  @override
+  String reviewOverdue(int days) {
+    return 'متأخر $days يومًا';
+  }
+
+  @override
+  String get reviewSheetTitle => 'ورقة المراجعة';
+
+  @override
+  String get reviewNotReviewable =>
+      'هذا الواجب ما زال مسوّدة، ولا يمكن مراجعته.';
+
+  @override
+  String reviewReviewedProgress(int done, int total) {
+    return 'تمت مراجعة $done من $total متعلّمًا';
+  }
+
+  @override
+  String get reviewStatus => 'النتيجة';
+
+  @override
+  String get reviewStatusPending => 'لم تُراجع';
+
+  @override
+  String get reviewStatusSubmitted => 'تم التسليم';
+
+  @override
+  String get reviewStatusLate => 'متأخر';
+
+  @override
+  String get reviewStatusMissing => 'غير مسلَّم';
+
+  @override
+  String get reviewStatusExcused => 'بعذر';
+
+  @override
+  String reviewScore(String max) {
+    return 'الدرجة من $max';
+  }
+
+  @override
+  String get reviewFeedback => 'ملاحظة';
+
+  @override
+  String get reviewSave => 'حفظ المراجعة';
+
+  @override
+  String get reviewSaved => 'تم حفظ المراجعة';
+
+  @override
+  String get reviewSaveOffline => 'المراجعة تحتاج اتصالًا. لم يُحفظ شيء.';
+
+  @override
+  String reviewScoreRange(String max) {
+    return 'يجب أن تكون الدرجة بين 0 و$max.';
+  }
+
+  @override
+  String get officeAdmissions => 'مكتب القبول';
+
+  @override
+  String get officeRecovery => 'طلبات استعادة الحساب';
+
+  @override
+  String get officeFinance => 'المالية';
+
+  @override
+  String get officeMyBalance => 'رصيدي';
+
+  @override
+  String get officeSectionTitle => 'أعمال المكتب';
+
+  @override
+  String get filterAll => 'الكل';
+
+  @override
+  String queueCachedAt(String date) {
+    return 'تُعرض آخر نسخة محفوظة من $date.';
+  }
+
+  @override
+  String get admissionsNeedsPermission => 'حسابك غير مخوّل بشؤون القبول.';
+
+  @override
+  String get admissionsQueueEmpty => 'لا توجد طلبات في هذه المرحلة.';
+
+  @override
+  String admissionsApplication(String number) {
+    return 'طلب $number';
+  }
+
+  @override
+  String admissionsDocsProgress(int received, int total) {
+    return '$received من $total مستندًا';
+  }
+
+  @override
+  String get admissionsDecisionReady => 'يمكن تسجيل قرار الآن.';
+
+  @override
+  String get admissionsDecide => 'تسجيل القرار';
+
+  @override
+  String get admissionsMoveStage => 'نقل المرحلة';
+
+  @override
+  String get admissionsMoveStageTitle => 'النقل إلى مرحلة';
+
+  @override
+  String get admissionsNoteHint => 'ملاحظة (اختياري)';
+
+  @override
+  String get admissionsStageUpdated => 'تم تحديث المرحلة.';
+
+  @override
+  String get admissionsDecisionTitle => 'تسجيل القرار';
+
+  @override
+  String get admissionsDecisionSaved => 'تم تسجيل القرار.';
+
+  @override
+  String get admissionsOfferNeedsDocs =>
+      'لا يمكن تقديم العرض قبل استلام كل المستندات.';
+
+  @override
+  String get admissionsWriteOffline =>
+      'يحتاج هذا الإجراء اتصالًا. لم يُحفظ شيء.';
+
+  @override
+  String get admissionsReadOnly =>
+      'يمكنك الاطلاع على الملف دون تنفيذ إجراءات عليه.';
+
+  @override
+  String get admissionsGuardian => 'وليّ الأمر';
+
+  @override
+  String get admissionsChecklist => 'قائمة المستندات';
+
+  @override
+  String get admissionsTrail => 'سجل الإجراءات';
+
+  @override
+  String get admissionsReceived => 'مستلَم';
+
+  @override
+  String get admissionsOutstanding => 'ناقص';
+
+  @override
+  String get admissionsDob => 'تاريخ الميلاد';
+
+  @override
+  String get admissionsGenderM => 'ذكر';
+
+  @override
+  String get admissionsGenderF => 'أنثى';
+
+  @override
+  String get admissionsAssessment => 'التقييم';
+
+  @override
+  String get admissionsDecision => 'القرار';
+
+  @override
+  String get admissionsDecideOffer => 'تقديم عرض';
+
+  @override
+  String get admissionsDecideWaitlist => 'قائمة الانتظار';
+
+  @override
+  String get admissionsDecideReject => 'رفض';
+
+  @override
+  String get stageInquiry => 'استفسار';
+
+  @override
+  String get stageApplication => 'طلب';
+
+  @override
+  String get stageReview => 'مراجعة';
+
+  @override
+  String get stageAssessment => 'تقييم';
+
+  @override
+  String get stageDecision => 'قرار';
+
+  @override
+  String get stageOffer => 'عرض مقعد';
+
+  @override
+  String get stageEnrolled => 'مسجَّل';
+
+  @override
+  String get stageWaitlisted => 'قائمة انتظار';
+
+  @override
+  String get stageRejected => 'مرفوض';
+
+  @override
+  String get recoveryNeedsPermission =>
+      'حسابك غير مخوّل بمراجعة استعادة الحساب.';
+
+  @override
+  String get recoveryEmpty => 'لا توجد طلبات استعادة مفتوحة.';
+
+  @override
+  String get recoveryOffline =>
+      'مراجعة الاستعادة تتطلب اتصالًا. أعد الاتصال للمتابعة.';
+
+  @override
+  String get recoveryStatusPending => 'قيد الانتظار';
+
+  @override
+  String get recoveryStatusVerified => 'تم التحقق';
+
+  @override
+  String get recoveryStatusApproved => 'معتمد';
+
+  @override
+  String get recoveryStatusRejected => 'مرفوض';
+
+  @override
+  String get recoveryStatusRedeemed => 'مستخدَم';
+
+  @override
+  String get recoveryStatusExpired => 'منتهٍ';
+
+  @override
+  String get recoveryStatusCancelled => 'ملغى';
+
+  @override
+  String recoveryRequestedAt(String date) {
+    return 'طُلب في $date';
+  }
+
+  @override
+  String get recoveryClaimed => 'المعرّف المذكور';
+
+  @override
+  String get recoveryVerifiedByYou =>
+      'تحققت من هذا الطلب؛ يجب أن يعتمده موظف آخر.';
+
+  @override
+  String get recoveryNeedsIndependent => 'يجب أن يعتمد هذا الطلب موظف آخر.';
+
+  @override
+  String get recoveryStateChanged => 'تغيّرت حالة الطلب. حدّث القائمة.';
+
+  @override
+  String get recoveryVerify => 'التحقق من الهوية';
+
+  @override
+  String get recoveryVerifyTitle => 'التحقق من مقدم الطلب';
+
+  @override
+  String get recoveryUsername => 'اسم حساب المستخدم (اختياري)';
+
+  @override
+  String get recoveryNote => 'ملاحظة الموظف (اختياري)';
+
+  @override
+  String get recoveryVerifiedSaved => 'تم التحقق من الهوية.';
+
+  @override
+  String get recoveryApprove => 'الاعتماد وإصدار الرمز';
+
+  @override
+  String get recoveryApproveTitle => 'اعتماد الاستعادة';
+
+  @override
+  String recoveryApproveBody(String name) {
+    return 'سيصدر رمز لمرة واحدة إلى $name. سلّمه له شخصيًا.';
+  }
+
+  @override
+  String get recoveryReject => 'رفض';
+
+  @override
+  String get recoveryRejectTitle => 'رفض الطلب';
+
+  @override
+  String get recoveryReason => 'السبب';
+
+  @override
+  String get recoveryReasonRequired => 'السبب مطلوب.';
+
+  @override
+  String get recoveryRejectedSaved => 'تم رفض الطلب.';
+
+  @override
+  String get recoveryCodeTitle => 'رمز استعادة لمرة واحدة';
+
+  @override
+  String get recoveryCodeWarning =>
+      'اعرضه على العضو الآن. لا يمكن استرجاعه لاحقًا.';
+
+  @override
+  String recoveryCodeExpires(String date) {
+    return 'صالح حتى $date';
+  }
+
+  @override
+  String get recoveryCopy => 'نسخ الرمز';
+
+  @override
+  String get recoveryCopied => 'تم نسخ الرمز.';
+
+  @override
+  String get recoveryDone => 'تم';
+
+  @override
+  String get recoveryActionOffline =>
+      'يحتاج هذا الإجراء اتصالًا. لم يُرسل شيء.';
+
+  @override
+  String get financeNeedsPermission => 'حسابك لا يملك صلاحية المالية.';
+
+  @override
+  String get financeBilled => 'المفوتر';
+
+  @override
+  String get financeCollected => 'المحصَّل';
+
+  @override
+  String get financeOutstanding => 'المتأخر';
+
+  @override
+  String get financeOpenRegister => 'سجل الفواتير';
+
+  @override
+  String get financeInvoicesTitle => 'الفواتير';
+
+  @override
+  String get financeNoInvoices => 'لا توجد فواتير.';
+
+  @override
+  String get invoiceStatusPending => 'قيد السداد';
+
+  @override
+  String get invoiceStatusPartial => 'سداد جزئي';
+
+  @override
+  String get invoiceStatusPaid => 'مسدَّدة';
+
+  @override
+  String get invoiceStatusCancelled => 'ملغاة';
+
+  @override
+  String financeDue(String date) {
+    return 'تستحق $date';
+  }
+
+  @override
+  String get financeBalance => 'المتبقي';
+
+  @override
+  String get financeTotal => 'الإجمالي';
+
+  @override
+  String get financeDiscount => 'الخصم';
+
+  @override
+  String get financePaidAmount => 'المدفوع';
+
+  @override
+  String get financeFamilyBalance => 'الرصيد المستحق';
+
+  @override
+  String get financeFamilyPayAtSchool => 'تُسجَّل المدفوعات في مكتب المدرسة.';
+
+  @override
+  String get financeDetailTitle => 'الفاتورة';
+
+  @override
+  String get financePaymentsTitle => 'الإيصالات';
+
+  @override
+  String get financeNoPayments => 'لم تُسجَّل مدفوعات بعد.';
+
+  @override
+  String get financeWaiversTitle => 'الإعفاءات';
+
+  @override
+  String get financeRecordPayment => 'تسجيل دفعة';
+
+  @override
+  String get financeAmount => 'المبلغ';
+
+  @override
+  String get financeMethod => 'طريقة الدفع';
+
+  @override
+  String get financeMethodCash => 'نقدًا';
+
+  @override
+  String get financeMethodBank => 'تحويل بنكي';
+
+  @override
+  String get financeMethodCard => 'بطاقة';
+
+  @override
+  String get financeMethodCheque => 'شيك';
+
+  @override
+  String get financeDate => 'تاريخ الدفع';
+
+  @override
+  String get financeReference => 'المرجع (اختياري)';
+
+  @override
+  String get financeNotes => 'ملاحظات (اختياري)';
+
+  @override
+  String get financeInvalidAmount => 'أدخل مبلغًا أكبر من صفر.';
+
+  @override
+  String financePaymentSaved(String receipt) {
+    return 'تم تسجيل الدفعة: $receipt';
+  }
+
+  @override
+  String get financePaymentOffline =>
+      'تسجيل الدفعة يحتاج اتصالًا. لم يُحفظ شيء.';
+
+  @override
+  String get financeExceeds => 'المبلغ يتجاوز الرصيد المستحق.';
+
+  @override
+  String get financeSettled => 'هذه الفاتورة مسدَّدة بالفعل.';
+
+  @override
+  String get financeCancelled => 'هذه الفاتورة ملغاة.';
+
+  @override
+  String get financePeriodLocked => 'الفترة المحاسبية مغلقة.';
+
+  @override
+  String get financeStudent => 'الطالب';
+
+  @override
+  String financeInvoiceCount(int count) {
+    return '$count فاتورة';
+  }
+
+  @override
+  String get errModuleDisabled => 'هذه الوحدة معطّلة لمدرستك.';
 }

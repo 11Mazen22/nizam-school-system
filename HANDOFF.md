@@ -48,6 +48,36 @@
 > Record: `docs/release/flutter-mission-center-2026-12-05.md`. No deploy;
 > staging and production untouched.
 
+> **Flutter office & finance workflows (2026-12-05, local verification).** The
+> app now covers the staff destinations that previously pushed users to the
+> web: admissions (stage-filtered queue, file checklist, trail, offer /
+> waitlist / reject, stage moves), the recovery-request queue (verify, approve
+> with a one-time code, reasoned reject, independent-approver rule), and
+> finance (staff books, invoice register and detail, receipt recording;
+> learner/guardian balances scoped by the server). Twelve bearer-auth routes
+> were added to the mobile API reusing the same services, permissions and
+> module gates as the web routes; refused offers on incomplete files,
+> overpayments, settled/cancelled invoices and locked periods are refused by
+> the server, not only the form. Evidence: `tests/mobile-api.php` **69/69**,
+> `dart analyze lib test` clean, `flutter test` **67/67** (including the 2
+> live-server contract tests), new `test/office_finance_test.dart` 10/10. The
+> routes are **not on staging**; the phone test remains user-held. The debug
+> APK was rebuilt from this tree: `app-debug.apk`, 190,695,975 bytes, SHA-256
+> `b8cfb75f360f4f057686ba69aed81b13f75d3a198971f141aa30555292d72077` — it is
+> debug-signed and is **not** a Play artifact. Matrix:
+> `docs/release/outstanding-work-matrix-2026-12-05.md`; record:
+> `docs/release/mobile-office-finance-2026-12-05.md`. Production untouched.
+
+> **Acceptance pass (2026-12-05, same tree).** `tests/responsive-check.js`
+> **120/120** across Arabic and English at 1440–360 px; fresh dashboard
+> screenshots in `docs/release/screenshots/web-2026-12-05/`. The sweep exposed
+> 15 account/recovery activity types rendered as raw keys on the dashboard
+> feed; they now carry AR/EN labels, and `i18n-parity` is 5/5. The service
+> worker (`nizam-v1.8.1-localdata`) makes `/sync/pull` and `/sync/status`
+> network-only so a sync answer cannot outlive the sign-out cache purge;
+> offline **5/5**, sync **26/26**, PWA **23/23** afterwards. Full regression
+> table: matrix §5. No deploy; production untouched.
+
 Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.

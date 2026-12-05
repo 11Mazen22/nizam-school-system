@@ -660,4 +660,487 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get missionsOnWebOnly =>
       'This task is completed in the school web portal on a larger screen.';
+
+  @override
+  String get reviewTitle => 'Homework review';
+
+  @override
+  String get reviewOpenQueue => 'Review homework';
+
+  @override
+  String get reviewNeedsPermission => 'Your account does not review homework.';
+
+  @override
+  String get reviewQueueEmpty => 'Nothing is waiting for review';
+
+  @override
+  String get reviewQueueEmptyHint =>
+      'Published homework with learners still unreviewed appears here.';
+
+  @override
+  String reviewCachedAt(String date) {
+    return 'Showing the last saved queue from $date.';
+  }
+
+  @override
+  String reviewUnreviewed(int count) {
+    return '$count unreviewed';
+  }
+
+  @override
+  String reviewProgress(int done, int total) {
+    return '$done of $total recorded';
+  }
+
+  @override
+  String reviewOverdue(int days) {
+    return '$days days overdue';
+  }
+
+  @override
+  String get reviewSheetTitle => 'Review sheet';
+
+  @override
+  String get reviewNotReviewable =>
+      'This homework is still a draft, so it cannot be reviewed.';
+
+  @override
+  String reviewReviewedProgress(int done, int total) {
+    return '$done of $total learners reviewed';
+  }
+
+  @override
+  String get reviewStatus => 'Outcome';
+
+  @override
+  String get reviewStatusPending => 'Not reviewed';
+
+  @override
+  String get reviewStatusSubmitted => 'Submitted';
+
+  @override
+  String get reviewStatusLate => 'Late';
+
+  @override
+  String get reviewStatusMissing => 'Missing';
+
+  @override
+  String get reviewStatusExcused => 'Excused';
+
+  @override
+  String reviewScore(String max) {
+    return 'Score out of $max';
+  }
+
+  @override
+  String get reviewFeedback => 'Feedback';
+
+  @override
+  String get reviewSave => 'Save review';
+
+  @override
+  String get reviewSaved => 'Review saved';
+
+  @override
+  String get reviewSaveOffline =>
+      'Reviewing needs a connection. Nothing was saved.';
+
+  @override
+  String reviewScoreRange(String max) {
+    return 'Score must be between 0 and $max.';
+  }
+
+  @override
+  String get officeAdmissions => 'Admissions office';
+
+  @override
+  String get officeRecovery => 'Recovery requests';
+
+  @override
+  String get officeFinance => 'Finance';
+
+  @override
+  String get officeMyBalance => 'My balance';
+
+  @override
+  String get officeSectionTitle => 'Office work';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String queueCachedAt(String date) {
+    return 'Showing the last saved view from $date.';
+  }
+
+  @override
+  String get admissionsNeedsPermission =>
+      'Your account does not handle admissions.';
+
+  @override
+  String get admissionsQueueEmpty => 'No applications in this stage.';
+
+  @override
+  String admissionsApplication(String number) {
+    return 'Application $number';
+  }
+
+  @override
+  String admissionsDocsProgress(int received, int total) {
+    return '$received of $total documents';
+  }
+
+  @override
+  String get admissionsDecisionReady => 'A decision can be recorded.';
+
+  @override
+  String get admissionsDecide => 'Record decision';
+
+  @override
+  String get admissionsMoveStage => 'Move stage';
+
+  @override
+  String get admissionsMoveStageTitle => 'Move to stage';
+
+  @override
+  String get admissionsNoteHint => 'Note (optional)';
+
+  @override
+  String get admissionsStageUpdated => 'Stage updated.';
+
+  @override
+  String get admissionsDecisionTitle => 'Record the decision';
+
+  @override
+  String get admissionsDecisionSaved => 'Decision recorded.';
+
+  @override
+  String get admissionsOfferNeedsDocs =>
+      'An offer needs every document received first.';
+
+  @override
+  String get admissionsWriteOffline =>
+      'This action needs a connection. Nothing was saved.';
+
+  @override
+  String get admissionsReadOnly => 'You can read this file but not act on it.';
+
+  @override
+  String get admissionsGuardian => 'Guardian';
+
+  @override
+  String get admissionsChecklist => 'Document checklist';
+
+  @override
+  String get admissionsTrail => 'Trail';
+
+  @override
+  String get admissionsReceived => 'Received';
+
+  @override
+  String get admissionsOutstanding => 'Outstanding';
+
+  @override
+  String get admissionsDob => 'Date of birth';
+
+  @override
+  String get admissionsGenderM => 'Male';
+
+  @override
+  String get admissionsGenderF => 'Female';
+
+  @override
+  String get admissionsAssessment => 'Assessment';
+
+  @override
+  String get admissionsDecision => 'Decision';
+
+  @override
+  String get admissionsDecideOffer => 'Offer a place';
+
+  @override
+  String get admissionsDecideWaitlist => 'Waitlist';
+
+  @override
+  String get admissionsDecideReject => 'Reject';
+
+  @override
+  String get stageInquiry => 'Inquiry';
+
+  @override
+  String get stageApplication => 'Application';
+
+  @override
+  String get stageReview => 'Review';
+
+  @override
+  String get stageAssessment => 'Assessment';
+
+  @override
+  String get stageDecision => 'Decision';
+
+  @override
+  String get stageOffer => 'Offer';
+
+  @override
+  String get stageEnrolled => 'Enrolled';
+
+  @override
+  String get stageWaitlisted => 'Waitlisted';
+
+  @override
+  String get stageRejected => 'Rejected';
+
+  @override
+  String get recoveryNeedsPermission =>
+      'Your account does not review account recovery.';
+
+  @override
+  String get recoveryEmpty => 'No open recovery requests.';
+
+  @override
+  String get recoveryOffline =>
+      'Recovery review is online-only. Reconnect to continue.';
+
+  @override
+  String get recoveryStatusPending => 'Pending';
+
+  @override
+  String get recoveryStatusVerified => 'Verified';
+
+  @override
+  String get recoveryStatusApproved => 'Approved';
+
+  @override
+  String get recoveryStatusRejected => 'Rejected';
+
+  @override
+  String get recoveryStatusRedeemed => 'Redeemed';
+
+  @override
+  String get recoveryStatusExpired => 'Expired';
+
+  @override
+  String get recoveryStatusCancelled => 'Cancelled';
+
+  @override
+  String recoveryRequestedAt(String date) {
+    return 'Requested $date';
+  }
+
+  @override
+  String get recoveryClaimed => 'Claimed identifier';
+
+  @override
+  String get recoveryVerifiedByYou =>
+      'You verified this request; a different officer must approve it.';
+
+  @override
+  String get recoveryNeedsIndependent =>
+      'Another officer must approve this request.';
+
+  @override
+  String get recoveryStateChanged =>
+      'This request has moved on. Refresh the queue.';
+
+  @override
+  String get recoveryVerify => 'Verify identity';
+
+  @override
+  String get recoveryVerifyTitle => 'Verify the requester';
+
+  @override
+  String get recoveryUsername => 'Account username (optional)';
+
+  @override
+  String get recoveryNote => 'Officer note (optional)';
+
+  @override
+  String get recoveryVerifiedSaved => 'Identity verified.';
+
+  @override
+  String get recoveryApprove => 'Approve and issue code';
+
+  @override
+  String get recoveryApproveTitle => 'Approve recovery';
+
+  @override
+  String recoveryApproveBody(String name) {
+    return 'A single-use code will be issued to $name. Hand it over in person.';
+  }
+
+  @override
+  String get recoveryReject => 'Reject';
+
+  @override
+  String get recoveryRejectTitle => 'Reject request';
+
+  @override
+  String get recoveryReason => 'Reason';
+
+  @override
+  String get recoveryReasonRequired => 'A reason is required.';
+
+  @override
+  String get recoveryRejectedSaved => 'Request rejected.';
+
+  @override
+  String get recoveryCodeTitle => 'One-time recovery code';
+
+  @override
+  String get recoveryCodeWarning =>
+      'Show it to the member now. It cannot be retrieved later.';
+
+  @override
+  String recoveryCodeExpires(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String get recoveryCopy => 'Copy code';
+
+  @override
+  String get recoveryCopied => 'Code copied.';
+
+  @override
+  String get recoveryDone => 'Done';
+
+  @override
+  String get recoveryActionOffline =>
+      'This needs a connection. Nothing was sent.';
+
+  @override
+  String get financeNeedsPermission =>
+      'Your account does not have finance access.';
+
+  @override
+  String get financeBilled => 'Billed';
+
+  @override
+  String get financeCollected => 'Collected';
+
+  @override
+  String get financeOutstanding => 'Outstanding';
+
+  @override
+  String get financeOpenRegister => 'Invoice register';
+
+  @override
+  String get financeInvoicesTitle => 'Invoices';
+
+  @override
+  String get financeNoInvoices => 'No invoices found.';
+
+  @override
+  String get invoiceStatusPending => 'Pending';
+
+  @override
+  String get invoiceStatusPartial => 'Partial';
+
+  @override
+  String get invoiceStatusPaid => 'Paid';
+
+  @override
+  String get invoiceStatusCancelled => 'Cancelled';
+
+  @override
+  String financeDue(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String get financeBalance => 'Balance';
+
+  @override
+  String get financeTotal => 'Total';
+
+  @override
+  String get financeDiscount => 'Discount';
+
+  @override
+  String get financePaidAmount => 'Paid';
+
+  @override
+  String get financeFamilyBalance => 'Outstanding balance';
+
+  @override
+  String get financeFamilyPayAtSchool =>
+      'Payments are recorded by the school office.';
+
+  @override
+  String get financeDetailTitle => 'Invoice';
+
+  @override
+  String get financePaymentsTitle => 'Receipts';
+
+  @override
+  String get financeNoPayments => 'No payments recorded yet.';
+
+  @override
+  String get financeWaiversTitle => 'Waivers';
+
+  @override
+  String get financeRecordPayment => 'Record payment';
+
+  @override
+  String get financeAmount => 'Amount';
+
+  @override
+  String get financeMethod => 'Method';
+
+  @override
+  String get financeMethodCash => 'Cash';
+
+  @override
+  String get financeMethodBank => 'Bank transfer';
+
+  @override
+  String get financeMethodCard => 'Card';
+
+  @override
+  String get financeMethodCheque => 'Cheque';
+
+  @override
+  String get financeDate => 'Payment date';
+
+  @override
+  String get financeReference => 'Reference (optional)';
+
+  @override
+  String get financeNotes => 'Notes (optional)';
+
+  @override
+  String get financeInvalidAmount => 'Enter an amount greater than zero.';
+
+  @override
+  String financePaymentSaved(String receipt) {
+    return 'Payment recorded: $receipt';
+  }
+
+  @override
+  String get financePaymentOffline =>
+      'Recording a payment needs a connection. Nothing was saved.';
+
+  @override
+  String get financeExceeds => 'Amount exceeds the outstanding balance.';
+
+  @override
+  String get financeSettled => 'This invoice is already settled.';
+
+  @override
+  String get financeCancelled => 'This invoice is cancelled.';
+
+  @override
+  String get financePeriodLocked => 'The accounting period is closed.';
+
+  @override
+  String get financeStudent => 'Student';
+
+  @override
+  String financeInvoiceCount(int count) {
+    return '$count invoices';
+  }
+
+  @override
+  String get errModuleDisabled => 'This module is turned off for your school.';
 }
