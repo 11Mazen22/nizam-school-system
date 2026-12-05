@@ -141,6 +141,7 @@ use App\Controllers\RecoveryController;
 use App\Controllers\RecoveryRequestController;
 use App\Controllers\RecoveryConsoleApiController;
 use App\Controllers\ReportController;
+use App\Controllers\MobileApiController;
 use App\Controllers\SyncApiController;
 use App\Controllers\RoleController;
 use App\Controllers\RubricController;
@@ -319,6 +320,19 @@ $router->post('/api/v1/sync/resolve', [SyncApiController::class, 'resolve'], [$d
 $router->get('/api/v1/sync/reference', [SyncApiController::class, 'reference'], [$deviceAuth]);
 $router->get('/api/v1/sync/entity', [SyncApiController::class, 'entity'], [$deviceAuth]);
 $router->post('/api/v1/sync/relay', [SyncApiController::class, 'relay'], [$deviceAuth]);
+// Mobile product API (Flutter client): identity-linked workspaces computed by
+// the same portal services as the web, notifications, and the online-only
+// security center. Bearer device auth; activation is stateless and cloud-only.
+$router->post('/api/v1/auth/activate', [MobileApiController::class, 'activate'], []);
+$router->get('/api/v1/me', [MobileApiController::class, 'me'], [$deviceAuth]);
+$router->get('/api/v1/workspace', [MobileApiController::class, 'workspace'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/notifications', [MobileApiController::class, 'notifications'], [$deviceAuth]);
+$router->post('/api/v1/notifications/read', [MobileApiController::class, 'readNotifications'], [$deviceAuth]);
+$router->get('/api/v1/security', [MobileApiController::class, 'security'], [$deviceAuth]);
+$router->post('/api/v1/security/recovery-codes', [MobileApiController::class, 'recoveryCodes'], [$deviceAuth]);
+$router->post('/api/v1/security/password', [MobileApiController::class, 'changePassword'], [$deviceAuth]);
+$router->get('/api/v1/devices', [MobileApiController::class, 'devices'], [$deviceAuth]);
+$router->post('/api/v1/devices/revoke', [MobileApiController::class, 'revokeDevice'], [$deviceAuth]);
 $router->post('/sync/devices', [SyncApiController::class, 'devices'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 $router->get('/sync/pull', [SyncApiController::class, 'pull'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 $router->post('/sync/push', [SyncApiController::class, 'push'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);

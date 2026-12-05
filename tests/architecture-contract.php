@@ -67,9 +67,10 @@ $views = sources($root . '/views');
 $index = (string) file_get_contents($root . '/public/index.php');
 
 fwrite(STDOUT, "Layers\n" . str_repeat('=', 60) . "\n");
-// Exact inventory, re-measured after the sync API controller joined the
-// recovery and security centers, privacy and source registries.
-check(count($controllers) === 102, '102 controllers', (string) count($controllers));
+// Exact inventory, re-measured after the mobile product API controller
+// joined the sync API, recovery and security centers, privacy and source
+// registries.
+check(count($controllers) === 103, '103 controllers', (string) count($controllers));
 check(count($services) >= 100, 'At least 100 services', (string) count($services));
 check(count($repositories) === 92, '92 repositories', (string) count($repositories));
 check(count($views) >= 200, 'At least 200 view templates', (string) count($views));

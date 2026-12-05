@@ -269,6 +269,18 @@ final class SyncDeviceService
         return $row ?: null;
     }
 
+    /** @return list<array<string,mixed>> */
+    public function forUser(int $userId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT id, device_uid, name, platform, lease_expires_at, last_seen_at,
+                    last_sync_seq, revoked_at, created_at
+             FROM sync_devices WHERE user_id = :user ORDER BY created_at DESC'
+        );
+        $stmt->execute(['user' => $userId]);
+        return $stmt->fetchAll();
+    }
+
     /** @return array<string,mixed>|null */
     public function findByOperationId(string $operationId): ?array
     {
