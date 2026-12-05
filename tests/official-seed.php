@@ -196,6 +196,12 @@ try {
     seedCheck($first['status'] === 0, 'The seed command succeeds on a fresh database', $logTail($first['output']));
     if ($first['status'] !== 0) {
         echo $logTail($first['output'], 60) . "\n";
+        // A rendered 500 page carries only the reference number; the actual
+        // exception is in the app error log under the throwaway data path.
+        foreach (glob($tempPath . '/storage/logs/*') ?: [] as $logFile) {
+            echo "\n--- " . basename($logFile) . " ---\n"
+                . $logTail((string) file_get_contents($logFile), 40) . "\n";
+        }
         throw new RuntimeException('Seed command failed.');
     }
 
