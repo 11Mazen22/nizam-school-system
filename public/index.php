@@ -141,6 +141,7 @@ use App\Controllers\RecoveryController;
 use App\Controllers\RecoveryRequestController;
 use App\Controllers\RecoveryConsoleApiController;
 use App\Controllers\ReportController;
+use App\Controllers\SyncApiController;
 use App\Controllers\RoleController;
 use App\Controllers\RubricController;
 use App\Controllers\RosterVerificationController;
@@ -177,6 +178,7 @@ use App\Controllers\ExecutiveDelegationController;
 use App\Middleware\AcademicYearContextMiddleware;
 use App\Middleware\ExecutiveAuthorityMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Middleware\DeviceAuthMiddleware;
 use App\Middleware\ModuleGateMiddleware;
 use App\Controllers\AcademicConfigController;
 use App\Middleware\RoleGuardMiddleware;
@@ -299,6 +301,23 @@ $router->post('/recover/request', [RecoveryRequestController::class, 'submit'], 
 // Optional API mode for the portable Recovery Console (token-authenticated,
 // stateless). Exempt from the setup gate; see RecoveryConsoleApiController.
 $router->post('/recovery-console/api', [RecoveryConsoleApiController::class, 'handle'], []);
+
+// Unified sync engine (migration 121). Bearer door for the native app and
+// the school gateway; session+CSRF door for the installable PWA. Both reach
+// the same services -- see SyncApiController.
+$deviceAuth = new DeviceAuthMiddleware();
+$router->post('/api/v1/auth/login', [SyncApiController::class, 'login'], []);
+$router->post('/api/v1/auth/logout', [SyncApiController::class, 'logout'], [$deviceAuth]);
+$router->post('/api/v1/devices', [SyncApiController::class, 'devices'], [$deviceAuth]);
+$router->get('/api/v1/sync/pull', [SyncApiController::class, 'pull'], [$deviceAuth]);
+$router->post('/api/v1/sync/push', [SyncApiController::class, 'push'], [$deviceAuth]);
+$router->get('/api/v1/sync/status', [SyncApiController::class, 'status'], [$deviceAuth]);
+$router->post('/api/v1/sync/resolve', [SyncApiController::class, 'resolve'], [$deviceAuth]);
+$router->post('/sync/devices', [SyncApiController::class, 'devices'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->get('/sync/pull', [SyncApiController::class, 'pull'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->post('/sync/push', [SyncApiController::class, 'push'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->get('/sync/status', [SyncApiController::class, 'status'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->post('/sync/resolve', [SyncApiController::class, 'resolve'], [$session, $csrf, RoleGuardMiddleware::requiresPermission('settings.manage')]);
 
 // Forced/voluntary password change for a signed-in account.
 $router->get('/password/change', [PasswordController::class, 'show'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
