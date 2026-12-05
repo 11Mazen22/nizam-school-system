@@ -121,7 +121,18 @@ final class SyncDeviceService
                         last_seen_at = CURRENT_TIMESTAMP
                  WHERE id = :id'
             );
-            $stmt->execute($params + ['id' => (int) $existing['id']]);
+            $stmt->execute([
+                'school_id' => $params['school_id'],
+                'name' => $params['name'],
+                'platform' => $params['platform'],
+                'token_digest' => $params['token_digest'],
+                'session_epoch' => $params['session_epoch'],
+                'lease_expires_at' => $params['lease_expires_at'],
+                'lease_roles' => $params['lease_roles'],
+                'lease_permissions' => $params['lease_permissions'],
+                'lease_operations' => $params['lease_operations'],
+                'id' => (int) $existing['id'],
+            ]);
             $deviceId = (int) $existing['id'];
         } else {
             $stmt = $this->db->prepare(

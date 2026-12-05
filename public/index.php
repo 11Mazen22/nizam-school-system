@@ -318,6 +318,7 @@ $router->get('/sync/pull', [SyncApiController::class, 'pull'], [$session, $csrf,
 $router->post('/sync/push', [SyncApiController::class, 'push'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 $router->get('/sync/status', [SyncApiController::class, 'status'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 $router->post('/sync/resolve', [SyncApiController::class, 'resolve'], [$session, $csrf, RoleGuardMiddleware::requiresPermission('settings.manage')]);
+$router->get('/sync/workspace', [SyncApiController::class, 'workspace'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 
 // Forced/voluntary password change for a signed-in account.
 $router->get('/password/change', [PasswordController::class, 'show'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);

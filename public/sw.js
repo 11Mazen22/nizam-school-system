@@ -4,7 +4,7 @@
  * Version: 1.0.0
  */
 
-const CACHE_VERSION = 'nizam-v1.7.0-sync';
+const CACHE_VERSION = 'nizam-v1.8.0-localdata';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
@@ -35,6 +35,8 @@ const STATIC_ASSETS = [
   '/assets/js/app.js',
   '/assets/js/confirm.js',
   '/assets/js/offline-queue.js',
+  '/assets/js/sync-client.js',
+  '/assets/js/sync-workspace.js',
   '/assets/js/document-export.js',
   '/assets/js/dashboard.js',
   '/assets/js/recover-admin.js',
@@ -383,9 +385,9 @@ function createOfflineResponse() {
           line-height: 1.6;
         }
         button {
-           background: #4f46e5;
+           background: #0d5c4a;
            color: white;
-           border: 1px solid #4f46e5;
+           border: 1px solid #0d5c4a;
           padding: 10px 20px;
           border-radius: 10px;
           font-weight: 600;
@@ -394,11 +396,11 @@ function createOfflineResponse() {
           font-size: 0.95rem;
         }
         button:hover {
-          background: #4338ca;
-          border-color: #4338ca;
+          background: #0a4a3b;
+          border-color: #0a4a3b;
         }
         button:focus-visible {
-          outline: 2px solid #4f46e5;
+          outline: 2px solid #0d5c4a;
           outline-offset: 2px;
         }
       </style>
@@ -645,6 +647,18 @@ self.addEventListener('message', (event) => {
     // Diagnostic/manual wake-up for the same replay the SyncManager runs;
     // used by acceptance tooling where headless browsers disable sync.
     event.waitUntil(flushQueueInBackground().then(() => announceQueueChange()));
+  }
+
+  if (event.data.action === 'clearSyncData') {
+    // Sign-out: the local mirror holds the leaving member's school data and
+    // queued operations. Deleting the whole database means the next person
+    // on this machine starts with an empty device, online or offline.
+    event.waitUntil(new Promise((resolve) => {
+      const request = indexedDB.deleteDatabase('nizam-sync');
+      request.onsuccess = () => resolve();
+      request.onerror = () => resolve();
+      request.onblocked = () => resolve();
+    }));
   }
 
   if (event.data.action === 'clearDynamic') {

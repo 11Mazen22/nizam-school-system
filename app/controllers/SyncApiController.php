@@ -279,6 +279,15 @@ final class SyncApiController extends Controller
         $this->ok($result);
     }
 
+    public function workspace(Request $request): void
+    {
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $permissions = (new UserRepository())->permissionCodesFor($userId);
+        $this->view('sync/workspace', [
+            'canResolve' => in_array('settings.manage', $permissions, true),
+        ]);
+    }
+
     /**
      * Bearer context when present, otherwise the session member plus their
      * PWA device (auto-registered on first use). Fails closed with a JSON

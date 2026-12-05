@@ -216,7 +216,10 @@ async function signIn(page) {
   //    whose submit handler is what tells the worker to drop personal pages).
   await probe.goto(`${BASE}/notifications`, { waitUntil: 'load' });
   await probe.locator('form[action="/logout"]').first().evaluate((f) => f.requestSubmit());
-  await probe.waitForTimeout(1200);
+  // The logout handler defers submit until the local-data purge finishes, so
+  // wait for the real navigation instead of a fixed delay.
+  await probe.waitForURL(/\/login/, { timeout: 15000 });
+  await probe.waitForTimeout(500);
   const dynamicGone = await probe.evaluate(async () => {
     const names = await caches.keys();
     return !names.some((n) => n.endsWith('-dynamic'));

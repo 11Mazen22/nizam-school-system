@@ -126,6 +126,19 @@ try {
     $stored = $pdo->query("SELECT token_digest FROM sync_devices WHERE device_uid = " . $pdo->quote($uidA))->fetchColumn();
     syncCheck($stored === $digest, 'Only the SHA-256 digest is stored');
 
+    // Re-registration (the UPDATE branch): same uid, same row, fresh lease
+    // and a fresh token whose digest replaces the old one.
+    $firstDeviceId = (int) ($body['device']['id'] ?? 0);
+    [$st, $body] = http('POST', '/api/v1/auth/login', ['json' => [
+        'username' => $user, 'password' => $password,
+        'device_uid' => $uidA, 'device_name' => 'Sync test device v2', 'platform' => 'android',
+    ]]);
+    syncCheck($st === 200 && (int) ($body['device']['id'] ?? 0) === $firstDeviceId,
+        'Re-registration reuses the device row', 'status=' . $st);
+    $token = (string) ($body['token'] ?? $token);
+    $stored = $pdo->query("SELECT token_digest FROM sync_devices WHERE device_uid = " . $pdo->quote($uidA))->fetchColumn();
+    syncCheck($stored === hash('sha256', $token), 'Re-registration rotates the stored digest');
+
     // ------------------------------------------------------------- pull door
     [$st, ] = http('GET', '/api/v1/sync/pull?since=0');
     syncCheck($st === 401, 'Pull without a bearer token is 401');
