@@ -135,16 +135,19 @@ final class SyncDeviceService
             ]);
             $deviceId = (int) $existing['id'];
         } else {
-            $stmt = $this->db->prepare(
+            // Database::insert, not lastInsertId(): PDO::lastInsertId() without
+            // a sequence name returns 0 on PostgreSQL, which would silently
+            // register the device and then lose its id.
+            $deviceId = Database::insert(
+                $this->db,
                 'INSERT INTO sync_devices
                    (user_id, school_id, device_uid, name, platform, token_digest, session_epoch,
                     lease_expires_at, lease_roles, lease_permissions, lease_operations, last_seen_at)
                  VALUES
                    (:user_id, :school_id, :device_uid, :name, :platform, :token_digest, :session_epoch,
-                    :lease_expires_at, :lease_roles, :lease_permissions, :lease_operations, CURRENT_TIMESTAMP)'
+                    :lease_expires_at, :lease_roles, :lease_permissions, :lease_operations, CURRENT_TIMESTAMP)',
+                $params
             );
-            $stmt->execute($params);
-            $deviceId = (int) $this->db->lastInsertId();
         }
 
         return [
