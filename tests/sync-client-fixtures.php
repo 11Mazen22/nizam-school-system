@@ -21,33 +21,45 @@ $mode = $argv[1] ?? 'before';
 $pdo = Database::connection();
 $date = '2099-06-01';
 
-if ($mode === 'before') {
+// Isolation: every row this helper writes is a probe keyed to the synthetic
+// date above, and the finally clause below guarantees a failed setup leaves
+// no stale probe trace behind; `after` mode removes every trace once the
+// browser check has finished. No write is reachable outside the probe date.
+$cleanupProbeRows = static function () use ($pdo, $date): void {
     $pdo->exec("DELETE FROM attendance_records WHERE record_date = '{$date}'");
-    $class = $pdo->query(
-        "SELECT e.class_id, e.academic_year_id
-         FROM student_enrollments e
-         JOIN academic_years y ON y.id = e.academic_year_id
-         WHERE e.class_id IS NOT NULL AND y.is_closed = 0
-         LIMIT 1"
-    )->fetch(PDO::FETCH_ASSOC);
-    if ($class === false) {
-        fwrite(STDERR, "No open-year class with enrollments found.\n");
-        exit(1);
+};
+
+if ($mode === 'before') {
+    try {
+        $cleanupProbeRows();
+        $class = $pdo->query(
+            "SELECT e.class_id, e.academic_year_id
+             FROM student_enrollments e
+             JOIN academic_years y ON y.id = e.academic_year_id
+             WHERE e.class_id IS NOT NULL AND y.is_closed = 0
+             LIMIT 1"
+        )->fetch(PDO::FETCH_ASSOC);
+        if ($class === false) {
+            fwrite(STDERR, "No open-year class with enrollments found.\n");
+            exit(1);
+        }
+        $stmt = $pdo->prepare(
+            'SELECT student_id FROM student_enrollments WHERE class_id = :c AND academic_year_id = :y ORDER BY student_id LIMIT 3'
+        );
+        $stmt->execute(['c' => (int) $class['class_id'], 'y' => (int) $class['academic_year_id']]);
+        $students = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        $startSeq = (int) $pdo->query('SELECT COALESCE(MAX(seq), 0) FROM sync_changes')->fetchColumn();
+        echo json_encode([
+            'classId' => (int) $class['class_id'],
+            'yearId' => (int) $class['academic_year_id'],
+            'students' => $students,
+            'date' => $date,
+            'startSeq' => $startSeq,
+        ]);
+        exit(0);
+    } finally {
+        $cleanupProbeRows();
     }
-    $stmt = $pdo->prepare(
-        'SELECT student_id FROM student_enrollments WHERE class_id = :c AND academic_year_id = :y ORDER BY student_id LIMIT 3'
-    );
-    $stmt->execute(['c' => (int) $class['class_id'], 'y' => (int) $class['academic_year_id']]);
-    $students = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
-    $startSeq = (int) $pdo->query('SELECT COALESCE(MAX(seq), 0) FROM sync_changes')->fetchColumn();
-    echo json_encode([
-        'classId' => (int) $class['class_id'],
-        'yearId' => (int) $class['academic_year_id'],
-        'students' => $students,
-        'date' => $date,
-        'startSeq' => $startSeq,
-    ]);
-    exit(0);
 }
 
 if ($mode === 'verify') {
