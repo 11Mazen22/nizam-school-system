@@ -1180,14 +1180,43 @@ staging deploy (item 23/24 in the outstanding-work matrix) is the next step.
   off until a valid Resend key and verified domain exist. Activation steps:
   `docs/release/email-delivery-activation-2026-12-06.md`.
 
-**Not yet done (owner or environment)**
+**Activated (2026-12-06, same day)**
 
-- Resend domain verification for `notify.hadaba.online` and Railway environment
-  variables (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_REPLY_TO`,
-  `RESEND_WEBHOOK_SECRET`, `APP_PUBLIC_URL`), webhook registration and drainer
-  schedule. The keys supplied for this work were rejected on 2026-12-06
-  (Resend 400 `API key is invalid`, Hostinger 401 `Unauthenticated`), so the
-  runbook is ready but activation is blocked on valid credentials. No secret is
-  printed or committed.
-- The live PostgreSQL schema gate needs a PG host locally; the staging
-  entrypoint ran it at boot and passed (above).
+- Resend domain `notify.hadaba.online` created and verified: DKIM
+  `resend._domainkey.notify`, SPF TXT+MX on `send.notify`, CNAME
+  `rsend.notify`. The four records were added to the Hostinger `hadaba.online`
+  zone through the Hostinger API with `overwrite: false`; all four report
+  `verified` in Resend.
+- Railway variables on both environments: `RESEND_API_KEY`,
+  `RESEND_FROM_EMAIL=NIZAM <no-reply@notify.hadaba.online>`,
+  `RESEND_WEBHOOK_SECRET`, and `APP_PUBLIC_URL` (staging URL /
+  `https://hadaba.online`).
+- Resend webhooks registered for `email.delivered`, `email.bounced`,
+  `email.complained`, `email.failed`, `email.delivery_delayed` against
+  `<staging>/webhooks/resend` and `https://hadaba.online/webhooks/resend`.
+- `packaging-online/entrypoint.sh` now starts
+  `php bin/email-outbox.php --limit=25` every 120 seconds when a key is
+  present; both boot logs show `E-mail outbox drainer started (every 120s).`
+- Canonical domain: `hadaba.online` is a Railway custom domain (apex ALIAS to
+  the Railway edge plus a `_railway-verify` TXT). Certificate `CN=hadaba.online`
+  is valid; `/healthz`, `/readyz`, `/login`, `/forgot-password` all return 200
+  over HTTPS.
+- Evidence: a message sent through each deployed dispatcher to
+  `delivered@resend.dev` is `delivered` in Resend; a Svix-signed webhook
+  returns 200 `{"status":"recorded"}` on both environments and an unsigned one
+  returns 401. Staging build `e183140d-…`, production build `a0804dad-…`;
+  gate **127 migrations / 73 tables / 8 seeds** on both.
+- Live reset acceptance on staging: disposable member → request → link taken
+  from the stored body → reset form → new password → `/dashboard`; the old
+  password is refused, the spent link returns the invalid state,
+  `session_epoch` moved 0→1, and both the reset and confirmation mails report
+  `sent`. The disposable member and test outbox rows were removed afterwards.
+- Defect found during activation and fixed: Resend deduplicates on
+  `Idempotency-Key` alone and staging shares one account with production, so
+  `outbox-1` on both suppressed the second send. Keys are now
+  `nizam-<sha256(publicUrl|outbox id)>`; commit `4fe9ed8`, redeployed to both
+  environments and re-tested with distinct provider message ids.
+- Remaining: `www.hadaba.online` still CNAMEs to the apex, but the Railway plan
+  allows one custom domain per service, so `www` gets no certificate. The apex
+  is the canonical address; a plan upgrade or a `www` forwarder would complete
+  the alias.

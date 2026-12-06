@@ -30,15 +30,18 @@ Code commit: `8ff77d5` (local). No secret is present in the commit.
 - `railway up --detach -s nizam-staging -e staging`
   (build `78d161b5-af05-42c9-8393-f318e54f7944`, then the honest-notice build
   `8c238550-026b-41d7-8422-c14499fdbe20`).
+- Mail activation builds: `cba17e4d-eaf7-4a9d-a420-690577d06762` (provider
+  configured, drainer) and `e183140d-f0f2-42b3-acec-03f1a756e1b9` (scoped
+  idempotency keys). Final staging build: `e183140d-…`.
 - Entrypoint: `Applying 125_email_delivery.sql ... OK`; all pending migrations
   applied; schema gate **127 migrations, 73 required tables, 8 seed files**.
-- Probes: `/login` 200, `/forgot-password` 200 (new route),
-  `/reset-password?token=…` 200 (invalid-link state), `/webhooks/resend`
-  unsigned POST **503**, GET 404, `auth.css`/`auth.js` 200, service worker
-  `nizam-v1.8.3-authmail`; the forgot page carries the info notice while no
-  provider is configured.
-- Variables set: `APP_PUBLIC_URL` (staging URL), `RESEND_FROM_EMAIL`.
-  No provider key is present, so delivery is off by design.
+- Probes: `/login` 200, `/forgot-password` 200 with the form (no
+  "unavailable" notice), `/reset-password?token=…` 200 (invalid-link state),
+  `/webhooks/resend` unsigned POST **401**, `auth.css`/`auth.js` 200, service
+  worker `nizam-v1.8.3-authmail`.
+- Variables set: `APP_PUBLIC_URL` (staging URL), `RESEND_FROM_EMAIL`,
+  `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`. Boot log includes
+  `E-mail outbox drainer started (every 120s).`
 
 ## 4. Production
 
@@ -56,14 +59,29 @@ Code commit: `8ff77d5` (local). No secret is present in the commit.
   page errors. 390 px checks for login/forgot/reset: `scrollWidth ==
   clientWidth`, zero errors.
 - Final local HTTP pipeline on this tree: **2243 passed, 0 failed, 0 skipped**.
-- `APP_PUBLIC_URL=https://hadaba.online` is set on production; delivery stays
-  off until a valid Resend key and verified domain exist
-  (`docs/release/email-delivery-activation-2026-12-06.md`).
+- Mail activation builds: `76d0ca3a-a88e-44e2-9991-e75abb09ed18` (provider
+  configured) and `a0804dad-b730-4b87-8558-d7d3fbb0d35f` (scoped idempotency
+  keys, final).
+- Canonical domain: `hadaba.online` is attached to the production service
+  (apex ALIAS to the Railway edge plus `_railway-verify` TXT). Certificate
+  `CN=hadaba.online` (Let's Encrypt) is valid; `/healthz`, `/readyz`,
+  `/login`, `/forgot-password` return 200 over HTTPS. `APP_PUBLIC_URL` is
+  `https://hadaba.online`, so reset links target the live canonical host.
+  `www.hadaba.online` remains without a certificate because the Railway plan
+  allows one custom domain per service.
 
-## 5. Blockers carried forward
+## 5. Activation result
 
-- Resend key supplied on 2026-12-06 → 400 `API key is invalid`.
-- Hostinger token supplied on 2026-12-06 → 401 `Unauthenticated`.
-- Therefore: no `notify.hadaba.online` DNS records, no domain verification, no
-  live test mail, no webhook registration, no drainer schedule yet. Nothing in
-  the repository depends on those values; only environment variables remain.
+Delivery is live (details and evidence in
+`docs/release/email-delivery-activation-2026-12-06.md`): sending domain
+`notify.hadaba.online` verified, webhooks registered for both environments,
+drainer running every 120 s, test messages `delivered`, signed webhooks
+accepted and unsigned refused (401). A live staging run took a disposable
+member through request → link → reset → sign-in with the new password, with
+the old password refused and the confirmation mail sent; the account was
+removed afterwards.
+
+During activation, Resend returned the same provider id for staging and
+production outbox `#1` because the idempotency key was not installation-scoped.
+Commit `4fe9ed8` fixes the key derivation and both environments now send
+independently.

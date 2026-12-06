@@ -46,9 +46,10 @@ Classification used below:
 | 20 | Documentation, release records, handover | **CV** | this file + `mobile-office-finance-2026-12-05.md`; `HANDOFF.md` updated | Keep the register generated file refreshed when rows change |
 | 21 | Final 12-part report | **IV** | prior 25-deliverable handover `handover-2026-12-05-unified.md` | Reissue at cutover with the final evidence set |
 | 22 | FCM push delivery | **NI** | endpoint designed, not wired | Firebase project (institutional) |
-| 23 | Transactional e-mail (Resend): outbox, templates, retries, webhook | **CV** locally / **IV** deployed | migration 125 (MySQL+PG twins, manifest updated); `ResendMailer`, `EmailTemplates` (AR/EN), `EmailDispatcher` with idempotency + backoff; `ResendWebhookService` (Svix signature, replay window) covered by `tests/password-reset.php` 52/52; `bin/email-outbox.php` drainer | Set `RESEND_API_KEY`/`RESEND_FROM_EMAIL`/`RESEND_REPLY_TO`/`RESEND_WEBHOOK_SECRET`/`APP_PUBLIC_URL` on Railway, verify `notify.hadaba.online` in Resend via Hostinger DNS, register webhook, schedule the drainer; then staging deploy |
-| 24 | Self-service password reset (e-mail link) + unified recovery entry | **CV** locally / **IV** deployed | new `/forgot-password`, `/reset-password`, digest-only 30-min single-use tokens, per-IP + per-account throttles, epoch bump, confirmation mail; enumeration-resistant generic response; end-to-end Playwright run (request → link → change → sign-in) with zero page errors | Deploy with item 23; production probe after staging |
-| 25 | Sign-in surface redesign (Arabic-first) | **CV** locally | shared `views/auth/partials/shell.php` + `auth.css` (paper/emerald/frosted card), external `auth.js` (CSP-safe), password reveal, submit lock, AR/EN screenshots at 1440 px and 390 px; RTL arrow flip fixed | — |
+| 23 | Transactional e-mail (Resend): outbox, templates, retries, webhook | **IV** staging + production | migration 125 (MySQL+PG twins, manifest updated); `ResendMailer`, `EmailTemplates` (AR/EN), `EmailDispatcher` with installation-scoped idempotency + backoff; `ResendWebhookService` (Svix signature, replay window) covered by `tests/password-reset.php` 52/52; `bin/email-outbox.php` drainer started from the entrypoint every 120 s. `notify.hadaba.online` verified (DKIM, SPF TXT+MX, `rsend` CNAME); webhooks registered on both environments; test messages `delivered`; signed webhook 200, unsigned 401 | Rotate keys/secrets through Railway variables when needed |
+| 24 | Self-service password reset (e-mail link) + unified recovery entry | **IV** staging + production | new `/forgot-password`, `/reset-password`, digest-only 30-min single-use tokens, per-IP + per-account throttles, epoch bump, confirmation mail; enumeration-resistant generic response. Live staging acceptance: request → link → reset → sign-in with new password, old password refused, spent link invalid, `session_epoch` 0→1, reset + confirmation mails `sent`; disposable member removed | — |
+| 25 | Sign-in surface redesign (Arabic-first) | **IV** deployed | shared `views/auth/partials/shell.php` + `auth.css` (paper/emerald/frosted card), external `auth.js` (CSP-safe), password reveal, submit lock, AR/EN screenshots at 1440 px and 390 px; RTL arrow flip fixed | — |
+| 26 | Canonical domain `hadaba.online` | **IV** production | apex ALIAS to the Railway edge + `_railway-verify` TXT added through Hostinger DNS (previous A record backed up first); certificate `CN=hadaba.online` valid; `/healthz`, `/readyz`, `/login`, `/forgot-password` 200 over HTTPS; `APP_PUBLIC_URL` points at the canonical host | `www.hadaba.online` has no certificate: Railway plan allows one custom domain per service — upgrade plan or add a `www` forwarder |
 
 ---
 
@@ -175,6 +176,23 @@ the cutover gate.
 | PHP lint (all changed files) | **clean** | controllers, services, views, CLI worker |
 | Playwright acceptance | **passed** | `/forgot-password` → generic notice; link extracted from outbox; `/reset-password` → new password; sign-in with new password reaches `/dashboard`, old password refused; AR/EN screenshots, 0 console errors, RTL arrow flip verified |
 
-The live PostgreSQL schema gate was not runnable on this host (no server, no
-Docker). It runs automatically in `packaging-online/entrypoint.sh` on the next
-staging deploy, which is the next step for items 23–24.
+The live PostgreSQL schema gate is not runnable on this host (no server, no
+Docker); it runs in `packaging-online/entrypoint.sh` and passed on both
+deployments — `127 migrations, 73 required tables, 8 seed files`.
+
+### 5.3 E-mail activation and canonical domain (2026-12-06, later pass)
+
+| Check | Result |
+|---|---|
+| Resend `notify.hadaba.online` | **verified** (DKIM, SPF TXT+MX on `send.notify`, CNAME `rsend.notify`) after Hostinger API writes with `overwrite: false` |
+| Railway variables | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_WEBHOOK_SECRET`, `APP_PUBLIC_URL` set on staging and production (secrets via stdin) |
+| Webhooks | registered for delivered/bounced/complained/failed/delivery_delayed on both hosts; signed 200 `{"status":"recorded"}`, unsigned 401 |
+| Drainer | `E-mail outbox drainer started (every 120s).` in both boot logs |
+| Test delivery | staging provider id `01a249b4-…`, production `01a249b5-…`, both `delivered` |
+| Canonical host | `CN=hadaba.online` certificate valid; `/healthz`, `/readyz`, `/login`, `/forgot-password` 200 |
+| Live reset acceptance (staging) | request → link → reset → sign-in → `/dashboard`; old password refused; spent link invalid; reset + confirmation mails `sent`; disposable member removed |
+| Regression for the fix | `tests/password-reset.php` **52 / 52** after scoping idempotency keys |
+
+Defect fixed during activation: Resend deduplicates on `Idempotency-Key` alone,
+so staging and production outbox `#1` collided. Keys are now derived from
+`publicUrl|id` (commit `4fe9ed8`), verified by distinct provider ids.

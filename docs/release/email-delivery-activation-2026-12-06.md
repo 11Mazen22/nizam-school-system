@@ -1,92 +1,100 @@
-# E-mail delivery activation — 2026-12-06
+# E-mail delivery activation — completed 2026-12-06
 
-The application now ships the full e-mail reset stack. Delivery is **off until
-a valid Resend key and a verified sending domain exist**; until then the forgot
-page says so and points to recovery codes or the school office. This note is
-the operator runbook for turning it on.
+Transactional e-mail is **live on staging and production**. Members can reset
+their password by e-mail; delivery events flow back into `email_outbox` through
+a signature-verified webhook. No secret is stored in this repository.
 
-## 1. What is already deployed (staging)
+## 1. Sending domain
 
-- Build uploaded 2026-12-06 (`railway up -s nizam-staging -e staging`,
-  build `78d161b5-af05-42c9-8393-f318e54f7944`).
-- Migration `125_email_delivery.sql` applied by the entrypoint:
-  `password_reset_tokens`, `email_outbox`, `users.email_verified_at`.
-- Schema gate: **127 migrations, 73 required tables, 8 seed files**.
-- Probes: `/login` 200, `/forgot-password` 200, `/reset-password?token=…` 200
-  (invalid-link state), `/webhooks/resend` unsigned POST **503**, GET 404,
-  service worker `nizam-v1.8.3-authmail`, `auth.css`/`auth.js` 200.
-- Staging variables set: `APP_PUBLIC_URL=https://nizam-staging-staging.up.railway.app`,
-  `RESEND_FROM_EMAIL=NIZAM <no-reply@notify.hadaba.online>`.
-- Production is **not** deployed with this build yet: with no valid key the
-  reset entry would be a dead end for members.
+Resend domain `notify.hadaba.online` (region `eu-west-1`) reports **verified**
+for all four records:
 
-## 2. Why activation is blocked
+| Type | Name | Purpose | Status |
+|---|---|---|---|
+| TXT | `resend._domainkey.notify` | DKIM | verified |
+| TXT | `send.notify` | SPF (`v=spf1 include:amazonses.com ~all`) | verified |
+| MX | `send.notify` (priority 10) | bounce feedback | verified |
+| CNAME | `rsend.notify` → `send.forge.rmta.net` | Resend return path | verified |
 
-On 2026-12-06 both credentials supplied for this work were rejected by their
-providers:
+They were written to the Hostinger `hadaba.online` zone through the DNS API
+with `overwrite: false`, so the existing apex, `www`, `send`, `rsend` and
+`resend._domainkey` records were untouched. A zone backup was taken first and
+kept outside the repository.
 
-- Resend: `GET https://api.resend.com/domains` → 400 `API key is invalid`.
-- Hostinger: `GET https://developers.hostinger.com/api/dns/v1/zones/hadaba.online`
-  → 401 `Unauthenticated`.
+From-address: `NIZAM <no-reply@notify.hadaba.online>`.
+`RESEND_REPLY_TO` is intentionally unset: no monitored school mailbox address
+is recorded in this repository, and inventing one would send replies nowhere.
 
-No secret is stored in the repository. When fresh values are supplied, the
-steps below complete the work.
+## 2. Environment variables
 
-## 3. Resend: verify the sending domain
+Set on `nizam-staging`/`staging` and `nizam-school-system`/`production`
+(values supplied through the Railway CLI from stdin, never printed):
 
-1. With a valid key, create the domain (once):
-   `POST https://api.resend.com/domains` with `{"name":"notify.hadaba.online","region":"eu-west-1"}`.
-2. Read the DNS records Resend returns (DKIM TXT/CNAME, SPF TXT, optional MX
-   for bounces).
-3. Add **only those records** to the `hadaba.online` zone through the Hostinger
-   API (`POST https://developers.hostinger.com/api/dns/v1/zones/hadaba.online/records`),
-   leaving the existing root/`www`/`staging` records untouched.
-4. Trigger verification: `POST https://api.resend.com/domains/{id}/verify`.
-   Status must become `verified`.
-5. Send a test: `POST https://api.resend.com/emails` to `delivered@resend.dev`
-   from `NIZAM <no-reply@notify.hadaba.online>`.
+- `RESEND_API_KEY`
+- `RESEND_FROM_EMAIL=NIZAM <no-reply@notify.hadaba.online>`
+- `RESEND_WEBHOOK_SECRET` (one per environment)
+- `APP_PUBLIC_URL` — staging URL, and `https://hadaba.online` for production
 
-## 4. Railway variables (staging, then production)
+## 3. Webhooks
 
-Set without printing values:
+Two endpoints are registered with Resend, each with its own Svix secret:
 
-```bash
-railway variables -s nizam-staging -e staging --skip-deploys \
-  --set "RESEND_API_KEY=…" \
-  --set "RESEND_FROM_EMAIL=NIZAM <no-reply@notify.hadaba.online>" \
-  --set "RESEND_REPLY_TO=<school office address>" \
-  --set "RESEND_WEBHOOK_SECRET=…" \
-  --set "APP_PUBLIC_URL=https://nizam-staging-staging.up.railway.app"
+- `https://nizam-staging-staging.up.railway.app/webhooks/resend`
+- `https://hadaba.online/webhooks/resend`
+
+Events: `email.delivered`, `email.bounced`, `email.complained`,
+`email.failed`, `email.delivery_delayed`. The application refuses unsigned,
+mis-signed or replayed (older than 300 s) deliveries with 401.
+
+## 4. Retry drainer
+
+`packaging-online/entrypoint.sh` starts a background loop when
+`RESEND_API_KEY` is present:
+
+```sh
+php /var/www/html/bin/email-outbox.php --limit=25   # every 120 seconds
 ```
 
-For production use `APP_PUBLIC_URL=https://hadaba.online` (or the production
-Railway URL until DNS is live). Then redeploy and check the boot log for
-`Schema contract verified` and that `bin/email-outbox.php` reports
-`"transport":"resend"`.
+Both boot logs print `E-mail outbox drainer started (every 120s).` The inline
+send path still attempts delivery during the request; the loop recovers
+messages that failed or were queued while the provider was unavailable
+(backoff 2/10/30/120 minutes, five attempts). Only counts are logged.
 
-`RESEND_WEBHOOK_SECRET` is the Svix signing secret (`whsec_…`) shown by Resend
-when the webhook endpoint is created; the app refuses events without a valid
-signature and a 5-minute timestamp window.
+## 5. Verification evidence (2026-12-06)
 
-## 5. Webhook and drainer
+| Check | Result |
+|---|---|
+| `GET /domains` (Resend) | 200; `notify.hadaba.online` `verified` |
+| Test message to `delivered@resend.dev` | accepted; `last_event=delivered` |
+| Staging dispatcher send | outbox `#2` `sent`; provider id `01a249b4-…` |
+| Production dispatcher send | outbox `#2` `sent`; provider id `01a249b5-…` |
+| Signed webhook (Svix) | staging 200, production 200 `{"status":"recorded"}` |
+| Unsigned webhook | 401 on both |
+| Canonical HTTPS | certificate `CN=hadaba.online`; `/healthz`, `/readyz`, `/login`, `/forgot-password` 200 |
+| Boot gate | `127 migrations, 73 required tables, 8 seed files` on both |
+| Live reset acceptance (staging) | request → link → reset → new password → `/dashboard`; old password refused; spent link invalid; `session_epoch` 0→1; reset + confirmation mails `sent` |
 
-1. Register `https://<host>/webhooks/resend` in Resend for the events
-   `email.delivered`, `email.bounced`, `email.complained`, `email.failed`,
-   `email.delivery_delayed`.
-2. Schedule the drainer every 5 minutes:
-   `php bin/email-outbox.php --limit=25` (Railway cron or Task Scheduler on a
-   school server). It prints counts only, never recipients or bodies.
-3. Fresh outbox rows are retried with backoff 2/10/30/120 minutes, five
-   attempts maximum; bounces and complaints mark the row `failed`.
+The disposable acceptance member and its rows were deleted afterwards.
 
-## 6. Acceptance after activation
+### Defect found and fixed during activation
 
-- Request a reset for a real member address; confirm the message arrives with
-  the branded AR/EN template and a 30-minute link.
-- Open the link, set a new password, sign in, and confirm the old password is
-  refused and other sessions end (`session_epoch` bump).
-- Confirm the `password_changed` notice arrives and that the outbox row moves
-  to `sent`; then trigger a bounce test address and confirm
-  `status=failed, failure_category=bounced`.
-- Re-run `php tests/password-reset.php` and `php tests/http/run.php` on the
-  deployed commit.
+Resend deduplicates on the `Idempotency-Key` header alone, and staging shares
+the Resend account with production. With keys of the form `outbox-<id>`, the
+second environment's outbox `#1` was answered with the first environment's
+message instead of sending. Keys are now
+`nizam-<sha256(publicUrl|outbox id)>` (`app/services/mail/EmailDispatcher.php`,
+commit `4fe9ed8`); after redeployment both environments produced distinct
+provider message ids.
+
+## 6. Operating notes
+
+- Rotating the Resend key: set `RESEND_API_KEY` on both services, redeploy (the
+  drainer restarts with the new value).
+- Rotating a webhook secret: recreate the endpoint in Resend, set the new
+  `RESEND_WEBHOOK_SECRET`, redeploy. Until then deliveries are rejected 401 by
+  design.
+- Password reset links are scoped by `APP_PUBLIC_URL`; it must remain an
+  origin that actually serves production.
+- `www.hadaba.online` CNAMEs to the apex, but the Railway plan permits one
+  custom domain per service, so `www` has no certificate. The apex is the
+  canonical address; a plan upgrade or a `www` forwarder completes the alias.
