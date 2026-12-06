@@ -32,6 +32,8 @@ only after the archive is written to the production volume.
 | staging | nizam-staging | `a15e14bb-3e9f-4004-9f14-6f5aba35251c` | `c45aa8a` | SUCCESS; migration 124 applied, gate **126 migrations / 71 tables** |
 | production | nizam-school-system | `679d99d2-0c1f-47d9-bbc3-1ef3a4ce5430` | `cefee34` | SUCCESS; migrations 121–123 applied to production PostgreSQL for the first time, gate 125/71 |
 | production | nizam-school-system | `a3920561-cac8-4b28-98ea-c4c995c4f242` | `c45aa8a` | SUCCESS; migration 124 applied, gate **126 migrations / 71 tables** |
+| staging | nizam-staging | `a244be27-ed51-42a2-8636-6a2f3703538d` | `fbce5ac` (merged to master as `5d8aa8f`) | SUCCESS; no pending migrations, gate 126/71, probes green |
+| production | nizam-school-system | `6325a71a-4b9d-4f37-a872-fd5b2cbfd59d` | `fbce5ac` (merged to master as `5d8aa8f`) | SUCCESS; schema already current (gate 126/71 on startup), probes green — carries the sync-trigger id fix |
 
 The first production deployment carried two PostgreSQL defects that CI found
 (§3); the follow-up deployment `a3920561` fixed them within the same session.
@@ -62,6 +64,10 @@ run (47579024255) failed two. All were real findings:
    subjects import. Local MySQL reproduction passes 56/56, so this is
    PG-specific. The test now dumps the app error log from the throwaway data
    path on failure so the exception is named; resolution recorded below.
+5. **Fixture isolation** — `fixture-isolation` found that
+   `tests/sync-client-fixtures.php` writes probe rows without a declared
+   isolation mechanism. The helper now wraps its setup in try/finally with
+   probe-date-scoped cleanup, so a failed setup leaves no stale trace.
 
 > **PG seed finding (resolved).** CI run 3 named the exception via the new log
 > dump: `SQLSTATE[23503] … "assessment_schedules_class_id_fkey" — Key
@@ -100,9 +106,11 @@ run (47579024255) failed two. All were real findings:
 
 ## 6. Status at close of session
 
-- CI run for `4a97207` failed only on the PG seed defect and the two
-  docs-inventory blocks (migration counts 123→124); both fixed in the
-  follow-up commit (this push). CI result for the fix commit: see PR #19.
+- CI is **green** on `fbce5ac` (PHP 8.2, PHP 8.3, PostgreSQL parity including
+  `official-seed`, container build); PR #19 merged to master as `5d8aa8f`.
+- Both environments redeployed from the merged tree: production `6325a71a`
+  and staging `a244be27`, each with the startup schema gate at 126/71 and
+  the probe suite green.
 - Release-mode APK for the physical phone: **built** after two JVM-crashed
   attempts (third succeeded in 653 s). Details in §7.
 
