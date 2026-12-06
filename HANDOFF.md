@@ -69,13 +69,14 @@
 > `docs/release/mobile-office-finance-2026-12-05.md`. Production untouched.
 
 > **Deployment pass (2026-12-06).** Under the operator's explicit written
-> authorization, the unified platform was deployed to staging (`a15e14bb`)
-> and production (`a3920561`, source `c45aa8a`) after a verified scheduled
-> backup; migrations 121–124 are live on production PostgreSQL, gate
-> **126 migrations / 71 tables**, all probes green, previous deployment
-> `e7465283` retained for rollback. CI caught three real PG defects
-> (lastInsertId id-loss, sync-trigger `lastval()` corruption, lifecycle
-> enum) — all fixed and recorded in
+> authorization, the unified platform was deployed to staging and production
+> after a verified scheduled backup; PR #19 merged to master as `5d8aa8f`,
+> production now runs deployment `6325a71a` and staging `a244be27` from that
+> tree. Migrations 121–124 are live on production PostgreSQL, startup gate
+> **126 migrations / 71 tables**, all probes green, earlier deployments
+> retained for rollback. CI (PHP 8.2/8.3, PostgreSQL parity, container
+> build) is green after fixing three real PG defects (lastInsertId id-loss,
+> sync-trigger `lastval()` corruption, lifecycle enum) — recorded in
 > `docs/release/deployment-2026-12-06-unified.md`. Release APK (60.4 MB,
 > SHA-256 `94e8df67…f330de`) bakes the production API base; it is a
 > sideload artifact, **not** a Play artifact, and physical-device
