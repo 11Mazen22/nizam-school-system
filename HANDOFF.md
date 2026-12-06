@@ -1169,9 +1169,16 @@ staging deploy (item 23/24 in the outstanding-work matrix) is the next step.
 - The forgot page now says "E-mail reset is not available on this installation
   yet…" whenever no valid provider is configured, instead of claiming a link
   was sent; the notice switches to the normal confirmation once a key is set.
-- **Production is deliberately not deployed with this build yet** — without a
-  working provider the new reset entry would be a dead end. Activation steps
-  are in `docs/release/email-delivery-activation-2026-12-06.md`.
+- **Production deployed** from the verified tree (build
+  `e14e7aba-85ec-4358-8f12-e98b03ba1a65`, commit `8ff77d5`): migration 125
+  applied, gate **127 / 73**; `/login`, `/forgot-password`,
+  `/reset-password`, `/webhooks/resend` (503 unsigned), assets and
+  `nizam-v1.8.3-authmail` all confirmed. Playwright read-only check: EN and
+  AR/RTL shell, honest notice, zero console errors; 390 px no overflow.
+  Final local HTTP pipeline **2243 / 2243**.
+- `APP_PUBLIC_URL=https://hadaba.online` is set on production; delivery stays
+  off until a valid Resend key and verified domain exist. Activation steps:
+  `docs/release/email-delivery-activation-2026-12-06.md`.
 
 **Not yet done (owner or environment)**
 
