@@ -68,6 +68,20 @@
 > `docs/release/outstanding-work-matrix-2026-12-05.md`; record:
 > `docs/release/mobile-office-finance-2026-12-05.md`. Production untouched.
 
+> **Deployment pass (2026-12-06).** Under the operator's explicit written
+> authorization, the unified platform was deployed to staging (`a15e14bb`)
+> and production (`a3920561`, source `c45aa8a`) after a verified scheduled
+> backup; migrations 121–124 are live on production PostgreSQL, gate
+> **126 migrations / 71 tables**, all probes green, previous deployment
+> `e7465283` retained for rollback. CI caught three real PG defects
+> (lastInsertId id-loss, sync-trigger `lastval()` corruption, lifecycle
+> enum) — all fixed and recorded in
+> `docs/release/deployment-2026-12-06-unified.md`. Release APK (60.4 MB,
+> SHA-256 `94e8df67…f330de`) bakes the production API base; it is a
+> sideload artifact, **not** a Play artifact, and physical-device
+> acceptance remains user-held. Play publication was not authorized and
+> did not happen.
+
 > **Acceptance pass (2026-12-05, same tree).** `tests/responsive-check.js`
 > **120/120** across Arabic and English at 1440–360 px; fresh dashboard
 > screenshots in `docs/release/screenshots/web-2026-12-05/`. The sweep exposed
