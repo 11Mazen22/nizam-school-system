@@ -9,6 +9,7 @@ use App\Flash;
 use App\Request;
 use App\Response;
 use App\Repositories\UserRepository;
+use App\Services\AccountMailService;
 use App\Services\ActivityLogger;
 use App\Services\PasswordHasher;
 use App\Services\PasswordPolicyService;
@@ -79,6 +80,7 @@ final class PasswordController extends Controller
         $_SESSION['must_change_password'] = false;
 
         ActivityLogger::log('password.changed', 'users', (int) $user['id'], 'Password changed by the account holder');
+        (new AccountMailService())->passwordChanged((int) $user['id']);
         Flash::set('success', __('password.changed'));
         $this->redirect('/dashboard');
     }

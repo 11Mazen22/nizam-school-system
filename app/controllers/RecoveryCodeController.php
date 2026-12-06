@@ -8,6 +8,7 @@ use App\Controller;
 use App\Request;
 use App\Response;
 use App\Services\AccountActivationService;
+use App\Services\AccountMailService;
 use App\Services\ActivityLogger;
 use App\Services\PasswordHasher;
 use App\Services\PasswordPolicyService;
@@ -127,6 +128,7 @@ final class RecoveryCodeController extends Controller
 
         $set = (new RecoveryCodeService())->issue($userId, $userId);
         ActivityLogger::log('account.recovery_code_reset', 'users', $userId, 'Password reset with a member-held recovery code');
+        (new AccountMailService())->passwordChanged($userId);
 
         $this->clearPending();
         $this->view('recovery/code-complete', [

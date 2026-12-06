@@ -70,7 +70,7 @@ fwrite(STDOUT, "Layers\n" . str_repeat('=', 60) . "\n");
 // Exact inventory, re-measured after the mobile product API controller
 // joined the sync API, recovery and security centers, privacy and source
 // registries.
-check(count($controllers) === 104, '104 controllers', (string) count($controllers));
+check(count($controllers) === 106, '106 controllers', (string) count($controllers));
 check(count($services) >= 100, 'At least 100 services', (string) count($services));
 check(count($repositories) === 92, '92 repositories', (string) count($repositories));
 check(count($views) >= 200, 'At least 200 view templates', (string) count($views));

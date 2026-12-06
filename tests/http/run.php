@@ -924,7 +924,9 @@ try {
 
     $recoveredLanding = $anon->get('/login');
     ok(strpos($recoveredLanding['body'], 'value="http_admin"') !== false, 'Sign-in pre-fills the recovered username');
-    ok(strpos($recoveredLanding['body'], 'data-copy-text="http_admin"') !== false, 'Recovered username can be copied from the success notice');
+    $recoveredCopy = strpos($recoveredLanding['body'], 'data-nz-copy="http_admin"') !== false
+        || strpos($recoveredLanding['body'], 'data-copy-text="http_admin"') !== false;
+    ok($recoveredCopy, 'Recovered username can be copied from the success notice');
     ok(strpos($recoveredLanding['body'], ':username') === false, 'Recovery success notice renders the actual username');
 
     $reuseClient = new Browser($base, 'reuse');
