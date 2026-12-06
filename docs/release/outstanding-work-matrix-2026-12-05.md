@@ -40,8 +40,8 @@ Classification used below:
 | 14 | Visual acceptance (web AR RTL / EN LTR; 390 px; PWA) | **CV** for the current tree | `tests/responsive-check.js` **120/120** (AR+EN × 1440/1280/1024/768/390/360 × 10 pages, 0 overflow, 0 console errors, 0 raw-key leaks); fresh dashboard screenshots in `docs/release/screenshots/web-2026-12-05/`; prior full set in `screenshots/final-2026-12-04/` | New mobile surfaces still need device-run screenshots (§2.2) |
 | 15 | Device acceptance (real phone) | **IV** | none — no emulator installed, phone test user-held by instruction | User-held pass over sign-in, missions, homework, admissions, recovery, finance |
 | 16 | Full regression matrix | **CV** for touched areas | §5 below: HTTP 2243/2243, mobile API 69/69, Flutter 67/67, gateway 28/28, backup 26/26, security 23/23, performance 29/29, architecture 16/16, route-integrity 7/7, access-matrix 14/14, recovery-center 41/41, bulk-provisioning 25/25, PWA 23/23, offline 5/5, sync 26/26 | PG-only suites not runnable on this host (§5.1) |
-| 17 | Staging RC gates | **CV** | staging `a244be27` (merged tree `5d8aa8f`): no pending migrations, gate 126/71, probes green — `docs/release/deployment-2026-12-06-unified.md` §4 | — |
-| 18 | Production release | **CV** | verified scheduled backup (HTTP 200) before the first deploy; production `6325a71a` (merged tree `5d8aa8f`): gate 126/71, probes green; previous deployments retained for rollback — deployment record §1–§4 | PG seed/lastInsertId finding fixed and live (deployment record §3.4) |
+| 17 | Staging RC gates | **CV** | staging `4732774a` (offline privacy tree, PR #21): no pending migrations, gate 126/71, probes green, sw `nizam-v1.8.2-localdata` — `docs/release/deployment-2026-12-06-unified.md` §8 | — |
+| 18 | Production release | **CV** | verified scheduled backup (HTTP 200) before the first deploy; production `7fa8b23e` (offline privacy tree, PR #21): gate 126/71, probes green, sw `nizam-v1.8.2-localdata`; earlier deployments retained for rollback — deployment record §1–§4, §8 | PG seed/lastInsertId finding fixed and live (deployment record §3.4) |
 | 19 | Production protection | **CV** | deploy executed only under the operator's explicit 2026-12-05/06 authorization; no provisioning, notification, secret change or Play action; no keystore or token committed | — |
 | 20 | Documentation, release records, handover | **CV** | this file + `mobile-office-finance-2026-12-05.md`; `HANDOFF.md` updated | Keep the register generated file refreshed when rows change |
 | 21 | Final 12-part report | **IV** | prior 25-deliverable handover `handover-2026-12-05-unified.md` | Reissue at cutover with the final evidence set |
@@ -94,7 +94,9 @@ never be uploaded as one.
 - Tests: `test/office_finance_test.dart` (10) added; full suite **67/67**;
   mobile API **69/69**; analyzer clean.
 - PWA privacy fix: `/sync/pull`, `/sync/status` and `/api/v1/sync/pull` are
-  now network-only in `public/sw.js` (cache version `nizam-v1.8.1-localdata`).
+  now network-only in `public/sw.js` (cache version `nizam-v1.8.1-localdata`;
+  PR #21 extends the same rule to every `/api/` GET, bell poll included, as
+  `nizam-v1.8.2-localdata`).
   They answer with the signed-in member's own change stream; a cached copy
   could survive sign-out by a few milliseconds. The `/sync/workspace` page
   stays cacheable because it is a real offline surface. This closed the last
@@ -145,8 +147,8 @@ after the activity-label change.
 | `tests/docs-consistency.php` | **26 / 26** | generated inventories refreshed from the live tree/database |
 | `tests/i18n-parity.php` | **5 / 5** | after adding 15 activity labels |
 | `tests/responsive-check.js` | **120 / 120** | AR+EN × 6 widths × 10 pages; 0 overflow, 0 console errors, 0 raw-key leaks |
-| `tests/pwa-check.js` | **23 / 23** | SW `nizam-v1.8.1-localdata` |
-| `tests/offline-check.js` | **5 / 5** | sign-out purge now leaves 0 private pages |
+| `tests/pwa-check.js` | **23 / 23** | SW `nizam-v1.8.2-localdata` |
+| `tests/offline-check.js` | **5 / 5** | real session; sign-out leaves 0 private entries (was 4/5 on v1.8.1: `remaining=/notifications/api`) |
 | `tests/sync-client-check.js` | **26 / 26** | pull/search/queue/accept/conflict/lease/sign-out |
 | Flutter `dart analyze lib test` | **clean** | |
 | Flutter `flutter test` | **67 / 67** | includes 2 live-server contract tests |

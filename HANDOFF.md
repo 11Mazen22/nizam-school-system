@@ -70,9 +70,9 @@
 
 > **Deployment pass (2026-12-06).** Under the operator's explicit written
 > authorization, the unified platform was deployed to staging and production
-> after a verified scheduled backup; PR #19 merged to master as `5d8aa8f`,
-> production now runs deployment `6325a71a` and staging `a244be27` from that
-> tree. Migrations 121–124 are live on production PostgreSQL, startup gate
+> after a verified scheduled backup; PR #19 merged to master as `5d8aa8f`;
+> the final redeploys after the offline privacy pass run staging
+> `4732774a` and production `7fa8b23e` (paragraph below). Migrations 121–124 are live on production PostgreSQL, startup gate
 > **126 migrations / 71 tables**, all probes green, earlier deployments
 > retained for rollback. CI (PHP 8.2/8.3, PostgreSQL parity, container
 > build) is green after fixing three real PG defects (lastInsertId id-loss,
@@ -82,6 +82,18 @@
 > sideload artifact, **not** a Play artifact, and physical-device
 > acceptance remains user-held. Play publication was not authorized and
 > did not happen.
+
+> **Offline privacy pass (2026-12-06).** The offline acceptance run against a
+> real signed-in session exposed a leftover: the bell poll
+> (`/notifications/api`) is per-member JSON and could survive a sign-out
+> purge when an in-flight request landed after the cache deletion (v1.8.1:
+> **4/5**). API GETs are now network-only in `public/sw.js` and the cache
+> version is `nizam-v1.8.2-localdata`, so existing devices drop previously
+> stored API entries at activate; offline **5/5**, PWA **23/23**, sign-out
+> now leaves 0 private entries. Staging `4732774a` and production
+> `7fa8b23e` run this tree (gate 126/71, probes green, offline stack 200).
+> The change is PR #21 — CI green; it awaits the owner's merge click, and
+> production is deployed from the verified branch tree meanwhile.
 
 > **Acceptance pass (2026-12-05, same tree).** `tests/responsive-check.js`
 > **120/120** across Arabic and English at 1440–360 px; fresh dashboard

@@ -131,3 +131,44 @@ artifact: it carries the repository's release signing config, and Play
 submission remains blocked on the institutional upload keystore and Play
 Console account. Physical-device acceptance is user-held and has **not** been
 performed; no device verification is claimed here.
+
+## 8. Offline privacy pass — final redeploy (2026-12-06, PR #21)
+
+The offline acceptance suite was re-run against a real signed-in session and
+reported **4/5**: after sign-out, one cached entry survived
+(`remaining=/notifications/api`). Cause: `/api/` GETs were stored in the
+shared dynamic cache by the network-first strategy; when the bell poll's
+in-flight response landed after the sign-out cache deletion, the entry was
+re-created. Fix (commit `19139db`, PR #21):
+
+- every `/api/` GET is now network-only in `public/sw.js` — those answers are
+  per-member JSON with no offline value (the sync engine mirrors real data in
+  IndexedDB); the `/scheduled/*` routes are POST-only and never reached the
+  cache anyway;
+- `CACHE_VERSION` bumped to `nizam-v1.8.2-localdata`, so existing devices
+  delete previously stored API entries at activation.
+
+| Check | Result |
+|---|---|
+| `tests/offline-check.js` (real session, 127.0.0.1:8093) | **5 / 5** — sign-out leaves `before=2 after=0` |
+| `tests/pwa-check.js` | **23 / 23** (no regression) |
+| `tests/docs-consistency.php` | 26 / 26 |
+| CI run 47593754148 (PHP 8.2, PHP 8.3, PostgreSQL parity, container build, Gitar) | all **pass** |
+
+Deployments (uploaded from the verified branch tree):
+
+| Environment | Deployment | Result |
+|---|---|---|
+| staging | `4732774a-ff47-45eb-b7a6-92e0331799e9` | SUCCESS; gate 126/71 |
+| production | `7fa8b23e-e213-4879-9040-984536864e1d` | SUCCESS; gate 126/71, 8 seed files |
+| production | `7cf2249d-ff51-4b64-adf1-bdb72d3c7b21` | FAILED — upload timed out mid-transfer; retried as `7fa8b23e`, service stayed on `6325a71a` throughout |
+
+Probes after deploy: `/healthz` ok, `/readyz` ready, `/login` 200, anonymous
+`/api/v1/sync/pull`, `/api/v1/recovery-queue`, `/api/v1/finance` 401;
+`/manifest.json`, `/offline.html`, `offline-queue.js`, `sync-client.js` 200;
+`/sw.js` version `nizam-v1.8.2-localdata` on both environments.
+
+PR #21 is CI-green and awaits the owner's merge click; staging and production
+run its tree in the meantime. The earlier deployments (`6325a71a`
+production, `2c104519` staging) remain available for rollback.
+
