@@ -141,6 +141,20 @@ fi
 # before Railway can promote it and send staff into a 500 page.
 php /var/www/html/bin/production-smoke.php
 
+# Transactional e-mail retries. The send path attempts delivery inline, so
+# this loop only recovers messages whose provider call failed or that were
+# queued while mail was unavailable -- a Resend outage must not lose a
+# password-reset link. It prints counts only, and never runs without a key.
+if [ -n "${RESEND_API_KEY:-}" ]; then
+    (
+        while true; do
+            php /var/www/html/bin/email-outbox.php --limit=25 || true
+            sleep 120
+        done
+    ) &
+    echo "E-mail outbox drainer started (every 120s)."
+fi
+
 # Railway/Render route to the injected PORT. Both files are written to a
 # known state on every start rather than patched: a Railway *restart* reuses
 # the container filesystem, so a previous run's "Listen 8080" was matched by

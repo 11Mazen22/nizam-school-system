@@ -133,11 +133,13 @@ use App\Controllers\PasswordController;
 use App\Controllers\SafetyController;
 use App\Controllers\TripController;
 use App\Controllers\ReflectionController;
+use App\Controllers\PasswordResetController;
 use App\Controllers\PlatformController;
 use App\Controllers\MissionController;
 use App\Controllers\PortalController;
 use App\Controllers\ProjectController;
 use App\Controllers\PromotionController;
+use App\Controllers\ResendWebhookController;
 use App\Controllers\RecoveryController;
 use App\Controllers\RecoveryRequestController;
 use App\Controllers\RecoveryConsoleApiController;
@@ -273,6 +275,14 @@ $router->post('/login/mfa', [AuthController::class, 'verifyMfa'], [$session, $cs
 $router->post('/login/mfa/cancel', [AuthController::class, 'cancelMfa'], [$session, $csrf]);
 $router->post('/logout', [AuthController::class, 'logout'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 
+// E-mail password reset. The request form always answers the same way, so it
+// cannot be used to discover which addresses have accounts; the link carries
+// a single-use 256-bit token that expires after 30 minutes.
+$router->get('/forgot-password', [PasswordResetController::class, 'showRequest'], [$session, $csrf]);
+$router->post('/forgot-password', [PasswordResetController::class, 'sendRequest'], [$session, $csrf]);
+$router->get('/reset-password', [PasswordResetController::class, 'showReset'], [$session, $csrf]);
+$router->post('/reset-password', [PasswordResetController::class, 'reset'], [$session, $csrf]);
+
 // First-time activation. Public by design: the account holder is not signed
 // in yet. The single-use code is checked and redeemed here; no e-mail is sent.
 $router->get('/activate', [AuthController::class, 'showActivate'], [$session, $csrf]);
@@ -303,6 +313,10 @@ $router->post('/recover/request', [RecoveryRequestController::class, 'submit'], 
 // Optional API mode for the portable Recovery Console (token-authenticated,
 // stateless). Exempt from the setup gate; see RecoveryConsoleApiController.
 $router->post('/recovery-console/api', [RecoveryConsoleApiController::class, 'handle'], []);
+
+// Resend delivery events (delivered / bounced / complained). The Svix
+// signature over the raw body is the only authentication this route needs.
+$router->post('/webhooks/resend', [ResendWebhookController::class, 'handle'], []);
 
 // Unified sync engine (migration 121). Bearer door for the native app and
 // the school gateway; session+CSRF door for the installable PWA. Both reach

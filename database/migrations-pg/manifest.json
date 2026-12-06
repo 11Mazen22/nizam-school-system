@@ -126,7 +126,8 @@
         "121_sync_engine.sql",
         "122_gateway_bridge.sql",
         "123_sync_gateway_state_rls.sql",
-        "124_sync_operation_status_enum.sql"
+        "124_sync_operation_status_enum.sql",
+        "125_email_delivery.sql"
     ],
     "seeds": [
         "001_roles.sql",
@@ -159,6 +160,7 @@
         "curriculum_units",
         "employment_contract_events",
         "employment_contracts",
+        "email_outbox",
         "executive_correspondence",
         "executive_decision_actions",
         "executive_decisions",
@@ -188,6 +190,7 @@
         "intervention_updates",
         "library_reservations",
         "operating_weekdays",
+        "password_reset_tokens",
         "person_account_link_events",
         "person_account_links",
         "privacy_consents",
@@ -221,7 +224,8 @@
             "used_at"
         ],
         "users": [
-            "activated_at"
+            "activated_at",
+            "email_verified_at"
         ],
         "fee_structures": [
             "class_id",
@@ -304,6 +308,7 @@
         "executive_requests",
         "executive_task_updates",
         "executive_tasks",
+        "email_outbox",
         "floors",
         "guardian_link_events",
         "homework_assignments",
@@ -313,6 +318,7 @@
         "intervention_plans",
         "intervention_updates",
         "library_reservations",
+        "password_reset_tokens",
         "privacy_consents",
         "privacy_incidents",
         "privacy_requests",

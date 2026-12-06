@@ -4,7 +4,7 @@
  * Version: 1.0.0
  */
 
-const CACHE_VERSION = 'nizam-v1.8.1-localdata';
+const CACHE_VERSION = 'nizam-v1.8.3-authmail';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
@@ -25,6 +25,7 @@ const STATIC_ASSETS = [
   '/assets/css/theme.css',
   '/assets/css/components.css',
   '/assets/css/fonts.css',
+  '/assets/css/auth.css',
   '/assets/css/documents-ui.css',
   '/assets/css/executive.css',
   '/assets/img/hadaba-logo.png',
@@ -160,8 +161,11 @@ self.addEventListener('fetch', (event) => {
     // Images: Cache-first with cleanup
     event.respondWith(cacheFirst(request, IMAGE_CACHE, CACHE_LIMITS.images));
   } else if (isAPIRequest(url)) {
-    // API requests: Network-first with cache fallback
-    event.respondWith(networkFirst(request, DYNAMIC_CACHE));
+    // API answers are per-member JSON (bell counts, scheduled jobs) with no
+    // offline value -- the sync engine keeps the mirrored data in IndexedDB.
+    // Caching them would leave another member's payload in the shared cache
+    // if a sign-out purge raced an in-flight poll, so they are never stored.
+    event.respondWith(networkOnly(request));
   } else {
     // HTML pages: Network-first with cache fallback
     event.respondWith(networkFirst(request, DYNAMIC_CACHE, CACHE_LIMITS.dynamic));
@@ -325,6 +329,10 @@ function isAPIRequest(url) {
 function isSensitivePage(url) {
   return url.pathname === '/login' ||
          url.pathname === '/csrf-token' ||
+         url.pathname === '/forgot-password' ||
+         url.pathname === '/reset-password' ||
+         url.pathname === '/recover' ||
+         url.pathname.startsWith('/recover/') ||
          url.pathname === '/setup' ||
          url.pathname.startsWith('/setup/');
 }

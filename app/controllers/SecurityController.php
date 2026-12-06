@@ -9,6 +9,7 @@ use App\Flash;
 use App\Repositories\UserRepository;
 use App\Request;
 use App\Response;
+use App\Services\AccountMailService;
 use App\Services\ActivityLogger;
 use App\Services\PasswordHasher;
 use App\Services\RecoveryCodeService;
@@ -70,6 +71,8 @@ final class SecurityController extends Controller
             $this->redirect('/security');
             return;
         }
+
+        (new AccountMailService())->recoveryCodesIssued($userId, RecoveryCodeService::SET_SIZE);
 
         $this->view('security/codes', [
             'codes' => $set['codes'],
