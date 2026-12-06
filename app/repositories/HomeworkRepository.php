@@ -88,31 +88,32 @@ final class HomeworkRepository
 
     public function create(int $yearId, ?int $termId, int $classId, int $subjectId, ?int $teacherId, array $data, ?int $userId): int
     {
-        $stmt = Database::connection()->prepare(
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on homework_assignments corrupts the session's lastval().
+        return Database::insert(
+            Database::connection(),
             "INSERT INTO homework_assignments
                 (academic_year_id, term_id, class_id, subject_id, teacher_id, title, instructions,
                  learning_outcomes, homework_type, assigned_on, due_on, status, max_score, created_by)
              VALUES
                 (:year, :term, :class, :subject, :teacher, :title, :instructions,
-                 :outcomes, :type, :assigned, :due, 'draft', :max_score, :created_by)"
+                 :outcomes, :type, :assigned, :due, 'draft', :max_score, :created_by)",
+            [
+                'year' => $yearId,
+                'term' => $termId,
+                'class' => $classId,
+                'subject' => $subjectId,
+                'teacher' => $teacherId,
+                'title' => $data['title'],
+                'instructions' => $data['instructions'],
+                'outcomes' => $data['learning_outcomes'],
+                'type' => $data['homework_type'],
+                'assigned' => $data['assigned_on'],
+                'due' => $data['due_on'],
+                'max_score' => $data['max_score'],
+                'created_by' => $userId,
+            ]
         );
-        $stmt->execute([
-            'year' => $yearId,
-            'term' => $termId,
-            'class' => $classId,
-            'subject' => $subjectId,
-            'teacher' => $teacherId,
-            'title' => $data['title'],
-            'instructions' => $data['instructions'],
-            'outcomes' => $data['learning_outcomes'],
-            'type' => $data['homework_type'],
-            'assigned' => $data['assigned_on'],
-            'due' => $data['due_on'],
-            'max_score' => $data['max_score'],
-            'created_by' => $userId,
-        ]);
-
-        return (int) Database::connection()->lastInsertId();
     }
 
     public function setStatus(int $id, string $status): void

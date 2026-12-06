@@ -267,9 +267,14 @@ $resolveSubject = static function (string $label) use (&$existingSubjects, &$exi
         return null;
     }
 
-    $stmt = $pdo->prepare('INSERT INTO subjects (code, name_en, name_ar, is_active) VALUES (:c, :en, :ar, 1)');
-    $stmt->execute(['c' => $code, 'en' => $nameEn, 'ar' => $nameAr]);
-    $id = (int) $pdo->lastInsertId();
+    // Database::insert, not lastInsertId(): on PostgreSQL the sync_capture
+    // trigger fires on subjects/classes and advances the session's lastval()
+    // to the sync_changes row, so lastInsertId() returns the wrong id.
+    $id = Database::insert(
+        $pdo,
+        'INSERT INTO subjects (code, name_en, name_ar, is_active) VALUES (:c, :en, :ar, 1)',
+        ['c' => $code, 'en' => $nameEn, 'ar' => $nameAr]
+    );
     $existingSubjects[$nameAr] = $id;
     $existingByCode[strtoupper($code)] = $id;
     $report['subjects_created'][] = "{$nameAr} ({$code})";
@@ -332,12 +337,12 @@ foreach ($pathways as $className => $pathway) {
         continue;
     }
 
-    $insert = $pdo->prepare(
+    $classIds[$className] = Database::insert(
+        $pdo,
         'INSERT INTO classes (grade_id, academic_year_id, name, pathway_ar, capacity, is_active)
-         VALUES (:g, :y, :n, :p, :cap, 1)'
+         VALUES (:g, :y, :n, :p, :cap, 1)',
+        ['g' => $gradeId, 'y' => $yearId, 'n' => $className, 'p' => $pathway, 'cap' => $classCapacity]
     );
-    $insert->execute(['g' => $gradeId, 'y' => $yearId, 'n' => $className, 'p' => $pathway, 'cap' => $classCapacity]);
-    $classIds[$className] = (int) $pdo->lastInsertId();
     $report['classes_created']++;
     echo "  create {$className}: {$pathway}\n";
 }
@@ -426,13 +431,12 @@ if (!$dryRun) {
     $summary = json_encode($report, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     $batchSql = 'INSERT INTO import_batches (source_package, source_version, summary_json, imported_by)
                  VALUES (:p, :v, ' . ($driver === 'pgsql' ? 'CAST(:j AS JSONB)' : ':j') . ', :by)';
-    $insert = $pdo->prepare($batchSql);
-    $insert->execute([
+    $batchId = Database::insert($pdo, $batchSql, [
         'p' => $report['source_package'],
         'v' => '2026/2027',
         'j' => $summary,
         'by' => 'cli',
     ]);
-    echo "\nImport recorded as batch #" . $pdo->lastInsertId() . ".\n";
+    echo "\nImport recorded as batch #{$batchId}.\n";
     echo "Rosters and timetables are imported separately by bin/seed-official-data.php.\n";
 }

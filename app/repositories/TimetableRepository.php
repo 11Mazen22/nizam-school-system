@@ -151,26 +151,28 @@ final class TimetableRepository
         $pdo  = Database::connection();
         $imported = $origin === 'imported';
         $now = date('Y-m-d H:i:s');
-        $stmt = $pdo->prepare(
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on timetables corrupts the session's lastval().
+        return Database::insert(
+            $pdo,
             'INSERT INTO timetables
                 (academic_year_id, class_id, day_of_week, period_number, subject_id, teacher_id,
                  note, printed_teacher, origin, import_source, imported_at, manual_override,
                  manual_edited_at, manual_edited_by)
              VALUES (:year, :class, :day, :period, :sub, :teacher, :note, :printed,
-                     :origin, :source, :imported_at, :override, :edited_at, :edited_by)'
+                     :origin, :source, :imported_at, :override, :edited_at, :edited_by)',
+            [
+                'year' => $yearId, 'class' => $classId, 'day' => $day,
+                'period' => $period, 'sub' => $subjectId, 'teacher' => $teacherId,
+                'note' => $note, 'printed' => $printedTeacher,
+                'origin' => $imported ? 'imported' : 'manual',
+                'source' => $imported ? $importSource : null,
+                'imported_at' => $imported ? $now : null,
+                'override' => $imported ? 0 : 1,
+                'edited_at' => $imported ? null : $now,
+                'edited_by' => $imported ? null : $userId,
+            ]
         );
-        $stmt->execute([
-            'year' => $yearId, 'class' => $classId, 'day' => $day,
-            'period' => $period, 'sub' => $subjectId, 'teacher' => $teacherId,
-            'note' => $note, 'printed' => $printedTeacher,
-            'origin' => $imported ? 'imported' : 'manual',
-            'source' => $imported ? $importSource : null,
-            'imported_at' => $imported ? $now : null,
-            'override' => $imported ? 0 : 1,
-            'edited_at' => $imported ? null : $now,
-            'edited_by' => $imported ? null : $userId,
-        ]);
-        return (int) $pdo->lastInsertId();
     }
 
     /**

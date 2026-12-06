@@ -71,7 +71,10 @@ final class ExamSittingRepository
     /** @param array<string,mixed> $data */
     public function create(array $data): int
     {
-        $this->db->prepare(
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on exam_sittings corrupts the session's lastval().
+        return \App\Database::insert(
+            $this->db,
             'INSERT INTO exam_sittings
                 (exam_id, academic_year_id, subject_id, class_id, sitting_type,
                  scheduled_date, start_time, end_time, room_id, capacity, status,
@@ -79,10 +82,9 @@ final class ExamSittingRepository
              VALUES
                 (:exam_id, :academic_year_id, :subject_id, :class_id, :sitting_type,
                  :scheduled_date, :start_time, :end_time, :room_id, :capacity, :status,
-                 :notes, :created_by, :created_at, :updated_at)'
-        )->execute($data);
-
-        return (int) $this->db->lastInsertId();
+                 :notes, :created_by, :created_at, :updated_at)',
+            $data
+        );
     }
 
     public function setStatus(int $id, string $status): void

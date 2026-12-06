@@ -156,13 +156,13 @@ function subjectId(string $label): ?int
         $subjectCodes[$code] = (int) $id;
         return (int) $id;
     }
-    $pdo->prepare('INSERT INTO subjects (code, name_en, name_ar, is_active) VALUES (:c, :en, :ar, 1)')
-        ->execute(['c' => $code, 'en' => $nameEn, 'ar' => $nameAr]);
-    $numeric = (int) $pdo->lastInsertId();
-    if ($numeric === 0) {
-        $find->execute(['code' => $code]);
-        $numeric = (int) ($find->fetchColumn() ?: 0);
-    }
+    // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+    // trigger on subjects corrupts the session's lastval().
+    $numeric = Database::insert(
+        $pdo,
+        'INSERT INTO subjects (code, name_en, name_ar, is_active) VALUES (:c, :en, :ar, 1)',
+        ['c' => $code, 'en' => $nameEn, 'ar' => $nameAr]
+    );
     $subjectIds[$nameAr] = $numeric;
     $subjectCodes[$code] = $numeric;
     $createdSubjects++;
@@ -184,14 +184,13 @@ function teacherId(string $name): int
         $createdTeachers++;
         return -$createdTeachers;
     }
-    $pdo->prepare('INSERT INTO teachers (teacher_code, full_name, status) VALUES (:code, :name, \'active\')')
-        ->execute(['code' => 'TMP-' . bin2hex(random_bytes(6)), 'name' => $name]);
-    $id = (int) $pdo->lastInsertId();
-    if ($id === 0) {
-        $find = $pdo->prepare('SELECT id FROM teachers WHERE full_name = :name ORDER BY id DESC LIMIT 1');
-        $find->execute(['name' => $name]);
-        $id = (int) ($find->fetchColumn() ?: 0);
-    }
+    // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+    // trigger on teachers corrupts the session's lastval().
+    $id = Database::insert(
+        $pdo,
+        'INSERT INTO teachers (teacher_code, full_name, status) VALUES (:code, :name, \'active\')',
+        ['code' => 'TMP-' . bin2hex(random_bytes(6)), 'name' => $name]
+    );
     if ($id === 0) {
         throw new RuntimeException("Could not resolve the teacher row for '{$name}'.");
     }

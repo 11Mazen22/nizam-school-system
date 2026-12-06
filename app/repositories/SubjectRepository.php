@@ -33,16 +33,17 @@ final class SubjectRepository
 
     public function create(string $code, string $nameEn, string $nameAr): int
     {
-        $pdo = Database::connection();
-        $stmt = $pdo->prepare(
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on subjects corrupts the session's lastval().
+        return Database::insert(
+            Database::connection(),
             'INSERT INTO subjects (school_id, code, name_en, name_ar, is_active)
-             VALUES (:school, :code, :en, :ar, 1)'
+             VALUES (:school, :code, :en, :ar, 1)',
+            [
+                'school' => \App\Services\TenantContext::schoolId() ?? 1,
+                'code' => $code, 'en' => $nameEn, 'ar' => $nameAr,
+            ]
         );
-        $stmt->execute([
-            'school' => \App\Services\TenantContext::schoolId() ?? 1,
-            'code' => $code, 'en' => $nameEn, 'ar' => $nameAr,
-        ]);
-        return (int) $pdo->lastInsertId();
     }
 
     public function update(int $id, string $code, string $nameEn, string $nameAr): void

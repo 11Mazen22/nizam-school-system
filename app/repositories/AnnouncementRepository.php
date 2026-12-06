@@ -178,16 +178,17 @@ final class AnnouncementRepository
 
     public function create(array $data): int
     {
-        $stmt = $this->db->prepare(
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on announcements corrupts the session's lastval().
+        return \App\Database::insert(
+            $this->db,
             'INSERT INTO announcements
                (reference, template_id, title_en, title_ar, body_en, body_ar, audience, audience_class_id,
                 priority, status, publish_at, expires_at, created_by)
              VALUES (:reference, :template_id, :title_en, :title_ar, :body_en, :body_ar, :audience, :audience_class_id,
-                :priority, :status, :publish_at, :expires_at, :created_by)'
+                :priority, :status, :publish_at, :expires_at, :created_by)',
+            $data
         );
-        $stmt->execute($data);
-
-        return (int) $this->db->lastInsertId();
     }
 
     public function setReference(int $id, string $reference): void

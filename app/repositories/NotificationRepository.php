@@ -13,21 +13,23 @@ final class NotificationRepository
     public function create(int $userId, string $titleEn, string $titleAr, string $bodyEn, string $bodyAr, ?string $link, string $category = 'system', string $priority = 'normal'): int
     {
         $pdo  = Database::connection();
-        $stmt = $pdo->prepare(
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on notifications corrupts the session's lastval().
+        return Database::insert(
+            $pdo,
             'INSERT INTO notifications (user_id, category, priority, title_en, title_ar, body_en, body_ar, link)
-             VALUES (:uid, :cat, :pri, :ten, :tar, :ben, :bar, :lnk)'
+             VALUES (:uid, :cat, :pri, :ten, :tar, :ben, :bar, :lnk)',
+            [
+                'uid' => $userId,
+                'cat' => $category,
+                'pri' => $priority,
+                'ten' => $titleEn,
+                'tar' => $titleAr,
+                'ben' => $bodyEn,
+                'bar' => $bodyAr,
+                'lnk' => $link,
+            ]
         );
-        $stmt->execute([
-            'uid' => $userId,
-            'cat' => $category,
-            'pri' => $priority,
-            'ten' => $titleEn,
-            'tar' => $titleAr,
-            'ben' => $bodyEn,
-            'bar' => $bodyAr,
-            'lnk' => $link,
-        ]);
-        return (int) $pdo->lastInsertId();
     }
 
     /**

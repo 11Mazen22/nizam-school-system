@@ -107,16 +107,18 @@ final class TeacherRepository
     public function create(string $fullName, ?string $phone, ?string $email, string $codePattern, ?string $religion = null): int
     {
         $pdo = Database::connection();
-        $stmt = $pdo->prepare(
-            'INSERT INTO teachers (school_id, teacher_code, full_name, phone, email, religion, status)
-             VALUES (:school, :code, :name, :phone, :email, :religion, \'active\')'
-        );
         // Placeholder code, immediately overwritten below once the real id exists (§O-7).
-        $stmt->execute([
-            'school' => $this->schoolId(), 'code' => '', 'name' => $fullName,
-            'phone' => $phone, 'email' => $email, 'religion' => $religion,
-        ]);
-        $id = (int) $pdo->lastInsertId();
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on teachers corrupts the session's lastval().
+        $id = Database::insert(
+            $pdo,
+            'INSERT INTO teachers (school_id, teacher_code, full_name, phone, email, religion, status)
+             VALUES (:school, :code, :name, :phone, :email, :religion, \'active\')',
+            [
+                'school' => $this->schoolId(), 'code' => '', 'name' => $fullName,
+                'phone' => $phone, 'email' => $email, 'religion' => $religion,
+            ]
+        );
 
         $code = IdPattern::render($codePattern, $id);
         $update = $pdo->prepare('UPDATE teachers SET teacher_code = :code WHERE id = :id');
