@@ -137,7 +137,7 @@ final class EmailDispatcher
             (string) $row['subject'],
             (string) $row['html_body'],
             (string) $row['text_body'],
-            ['Idempotency-Key' => 'outbox-' . (int) $row['id']]
+            ['Idempotency-Key' => $this->idempotencyKey((int) $row['id'])]
         );
         $now = date('Y-m-d H:i:s');
 
@@ -239,6 +239,18 @@ final class EmailDispatcher
     private static function isUniqueViolation(PDOException $e): bool
     {
         return in_array((string) $e->getCode(), ['23505', '23000'], true);
+    }
+
+    /**
+     * Resend deduplicates on the key alone, and staging shares one account
+     * with production; scope the key by installation so outbox #1 can exist
+     * on both without the second send being suppressed as a duplicate.
+     */
+    private function idempotencyKey(int $id): string
+    {
+        $scope = ($this->config ?? MailConfiguration::fromEnvironment())->publicUrl();
+
+        return 'nizam-' . substr(hash('sha256', $scope . '|' . $id), 0, 32);
     }
 
     private function pdo(): PDO
