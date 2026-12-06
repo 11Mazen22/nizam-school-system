@@ -114,6 +114,10 @@ $pgPlatformOnly = [
     // cannot be COALESCEd with installed_modules.is_enabled BOOLEAN; 118
     // converts the column and is therefore PostgreSQL-only by nature.
     'school_module_boolean_flag',
+    // 122 created sync_gateway_state without the row-level security and
+    // runtime grants every other table carries; 123 adds them. MySQL has no
+    // row-level security, so there is nothing to twin.
+    'sync_gateway_state_rls',
 ];
 
 // MySQL migrations whose work is either PostgreSQL-irrelevant or folded into
@@ -350,7 +354,13 @@ try {
 
     $columnProblems = [];
     $allowedDefaults = [];
-    $allowedJson = ['activity_logs.metadata', 'import_batches.summary_json'];
+    $allowedJson = [
+        'activity_logs.metadata', 'import_batches.summary_json',
+        // The sync engine stores its JSON documents in JSONB on PostgreSQL and
+        // in MySQL's JSON type, which information_schema reports as text.
+        'sync_changes.payload',
+        'sync_operations.payload', 'sync_operations.result', 'sync_operations.conflict',
+    ];
     // MySQL-only generated columns. Each has an enforced PostgreSQL twin that
     // is proved below with a partial unique index on the real column.
     $allowedPgOnlyColumns = [
@@ -521,6 +531,16 @@ try {
 
     $fkProblems = [];
     $fkUpdateLegacy = [];
+    $pgOnlyFkUsed = [];
+    // The PostgreSQL twins of the sync tables reference schools(id) with
+    // RESTRICT; the MySQL twins declare the column without the constraint.
+    // School ids are copied from the owning row, so both engines hold the
+    // same references. Asserted below so the list cannot grow silently.
+    $pgOnlyFks = [
+        'sync_changes school_id->schools(id)',
+        'sync_devices school_id->schools(id)',
+        'sync_operations school_id->schools(id)',
+    ];
     $newTables = [
         'executive_positions', 'executive_departments', 'executive_memberships',
         'executive_tasks', 'executive_task_updates', 'executive_meetings',
@@ -563,6 +583,11 @@ try {
             $fkProblems[] = "missing on PostgreSQL: {$table} {$key}";
         }
         foreach (array_diff_key($pFks, $mFks) as $key => $fk) {
+            $qualifiedFk = "{$table} {$key}";
+            if (in_array($qualifiedFk, $pgOnlyFks, true)) {
+                $pgOnlyFkUsed[$qualifiedFk] = true;
+                continue;
+            }
             $fkProblems[] = "extra on PostgreSQL: {$table} {$key}";
         }
         foreach (array_intersect_key($mFks, $pFks) as $key => $mFk) {
@@ -584,6 +609,12 @@ try {
         }
     }
     report('Foreign keys, targets and delete rules agree', $fkProblems);
+    $staleFkAllowlist = array_values(array_diff($pgOnlyFks, array_keys($pgOnlyFkUsed)));
+    check(
+        $staleFkAllowlist === [],
+        'The PostgreSQL-only FK allowlist is not stale'
+        . ($staleFkAllowlist === [] ? '' : ' (stale: ' . implode(', ', $staleFkAllowlist) . ')')
+    );
     check(
         count($fkUpdateLegacy) >= 0,
         'Legacy NO ACTION update rules are confined to pre-047 tables ('
@@ -612,6 +643,12 @@ try {
         'approval_decisions.chk_approval_action' => 'a decision is approve, reject, achieved or not_achieved',
         'exam_attempts.exam_attempts_attempt_number_check' => 'a retake is numbered 2 or later (attempt 1 is the first sitting)',
         'transport_stops.transport_stops_sequence_no_check' => 'a stop sequence starts at 1 (MySQL expresses this as UNSIGNED)',
+        // The MySQL twins of 121 declare these value sets only in the service
+        // layer; PostgreSQL refuses an out-of-list value at the table.
+        'sync_changes.sync_changes_op_check' => 'a change is upsert or delete',
+        'sync_devices.sync_devices_platform_check' => 'a device is pwa, android or gateway',
+        'sync_operations.sync_operations_status_check' => 'status is accepted, rejected, conflicted or pending_review',
+        'sync_operations.sync_operations_resolution_check' => 'resolution is accept_local, keep_server or discard',
     ];
 
     $checkProblems = [];

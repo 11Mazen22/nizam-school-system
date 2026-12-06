@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Database;
 use App\Repositories\ClassRepository;
 use App\Repositories\EnrollmentRepository;
 use App\Repositories\HomeworkRepository;
@@ -634,6 +635,57 @@ final class HomeworkService
         usort($rows, static fn (array $a, array $b): int => $b['days_overdue'] <=> $a['days_overdue']);
 
         return array_slice($rows, 0, max(1, $limit));
+    }
+
+    /**
+     * One teacher's review queue: homework this teacher owns, already set to
+     * the class, whose outcome is still incomplete. The web portal shows only
+     * the overdue slice (`$overdueOnly`), while the mobile product needs the
+     * whole queue a teacher is expected to work through; both read this one
+     * query so the counts cannot disagree.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function reviewQueue(int $teacherId, int $yearId, bool $overdueOnly = false, ?string $today = null): array
+    {
+        $today = $today ?? date('Y-m-d');
+        $overdue = $overdueOnly ? ' AND ha.due_on < :today' : '';
+
+        // PostgreSQL resolves aliases in ORDER BY, not in HAVING, so the
+        // computed counts are filtered by an outer query. MySQL accepts the
+        // HAVING form and would hide this from the MySQL suite.
+        $stmt = Database::connection()->prepare(
+            "SELECT * FROM (
+                 SELECT ha.id, ha.title, ha.due_on, ha.status, ha.class_id, ha.teacher_id, c.name AS class_name,
+                        (SELECT COUNT(*) FROM student_enrollments se
+                          WHERE se.class_id = ha.class_id AND se.academic_year_id = ha.academic_year_id
+                            AND se.status IN ('active', 'repeated')) AS expected,
+                        (SELECT COUNT(*) FROM homework_submissions hs
+                          WHERE hs.assignment_id = ha.id AND hs.status <> 'pending') AS entered
+                 FROM homework_assignments ha
+                 JOIN classes c ON c.id = ha.class_id
+                 WHERE ha.academic_year_id = :year AND ha.teacher_id = :teacher
+                   AND ha.status = 'published'{$overdue}
+             ) AS queue
+             WHERE queue.expected > 0 AND queue.entered < queue.expected
+             ORDER BY queue.due_on ASC
+             LIMIT 25"
+        );
+        $params = ['year' => $yearId, 'teacher' => $teacherId];
+        if ($overdueOnly) {
+            $params['today'] = $today;
+        }
+        $stmt->execute($params);
+
+        $rows = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $row['unreviewed'] = max(0, (int) $row['expected'] - (int) $row['entered']);
+            $row['days_overdue'] = (int) (new DateTimeImmutable((string) $row['due_on']))
+                ->diff(new DateTimeImmutable($today))->days;
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     /**

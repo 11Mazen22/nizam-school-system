@@ -83,16 +83,17 @@ final class EnrollmentRepository
     /** A brand-new student's first enrollment (StudentController::store). */
     public function createInitial(int $studentId, int $academicYearId, int $gradeId, ?int $classId, string $enrollmentDate): int
     {
-        $pdo = Database::connection();
-        $stmt = $pdo->prepare(
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on student_enrollments corrupts the session's lastval().
+        return Database::insert(
+            Database::connection(),
             "INSERT INTO student_enrollments (student_id, academic_year_id, grade_id, class_id, enrollment_date, status)
-             VALUES (:sid, :year, :grade, :class, :date, 'active')"
+             VALUES (:sid, :year, :grade, :class, :date, 'active')",
+            [
+                'sid' => $studentId, 'year' => $academicYearId, 'grade' => $gradeId,
+                'class' => $classId, 'date' => $enrollmentDate,
+            ]
         );
-        $stmt->execute([
-            'sid' => $studentId, 'year' => $academicYearId, 'grade' => $gradeId,
-            'class' => $classId, 'date' => $enrollmentDate,
-        ]);
-        return (int) $pdo->lastInsertId();
     }
 
     /** §I.1 step 7: the promoted/repeated/graduated/transferred/withdrawn row this student's enrollment closes to. */
@@ -111,16 +112,15 @@ final class EnrollmentRepository
         int $previousEnrollmentId,
         string $enrollmentDate
     ): int {
-        $pdo = Database::connection();
-        $stmt = $pdo->prepare(
+        return Database::insert(
+            Database::connection(),
             "INSERT INTO student_enrollments (student_id, academic_year_id, grade_id, class_id, enrollment_date, status, previous_enrollment_id)
-             VALUES (:sid, :year, :grade, :class, :date, 'active', :prev)"
+             VALUES (:sid, :year, :grade, :class, :date, 'active', :prev)",
+            [
+                'sid' => $studentId, 'year' => $academicYearId, 'grade' => $gradeId, 'class' => $classId,
+                'date' => $enrollmentDate, 'prev' => $previousEnrollmentId,
+            ]
         );
-        $stmt->execute([
-            'sid' => $studentId, 'year' => $academicYearId, 'grade' => $gradeId, 'class' => $classId,
-            'date' => $enrollmentDate, 'prev' => $previousEnrollmentId,
-        ]);
-        return (int) $pdo->lastInsertId();
     }
 
     /** §I.9 reassignment: the only routine write to an active enrollment's class_id outside promotion. Composite FK (§S-1) rejects a cross-grade/year target at the database. */

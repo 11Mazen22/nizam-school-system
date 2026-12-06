@@ -26,6 +26,8 @@ $logoUrl = !empty($school['logo_path']) ? '/logo' : '/assets/img/hadaba-logo.png
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0d5c4a">
+<link rel="manifest" href="/manifest.json">
 <title><?= e(__('auth.activate.title')) ?> - <?= e($schoolName) ?></title>
 <?php if (currentDirection() === 'rtl'): ?>
   <link rel="stylesheet" href="/assets/vendor/bootstrap/css/bootstrap.rtl.min.css">

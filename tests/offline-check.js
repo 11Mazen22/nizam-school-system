@@ -125,7 +125,10 @@ function check(name, pass, detail) {
   await ctx.setOffline(false);
   await page.goto(`${BASE}/dashboard`, { waitUntil: 'load' }).catch(() => null);
   await page.waitForTimeout(600);
-  const before = await page.evaluate(async () => {
+
+  // Cache reads come from a separate probe page: clicking logout submits a
+  // form and navigates, which destroys the evaluating page's context.
+  const dynamicUrls = async (reader) => reader.evaluate(async () => {
     const keys = await caches.keys();
     const urls = [];
     for (const key of keys) {
@@ -135,6 +138,11 @@ function check(name, pass, detail) {
     }
     return urls;
   });
+
+  // Read from the same tab: after the logout navigation completes it sits on
+  // the network-only /login page, so evaluating here cannot itself inject a
+  // page into the dynamic cache.
+  const before = await dynamicUrls(page);
 
   const loggedOut = await page.evaluate(async () => {
     const trigger = document.querySelector('[data-bs-target="#logoutConfirm"]');
@@ -147,25 +155,23 @@ function check(name, pass, detail) {
     button.click();
     return true;
   });
-  await page.waitForTimeout(1800);
+  await page.waitForURL(/\/login/, { timeout: 20000 }).catch(() => null);
+  await page.waitForLoadState('domcontentloaded').catch(() => null);
 
-  const after = await page.evaluate(async () => {
-    const keys = await caches.keys();
-    const urls = [];
-    for (const key of keys) {
-      if (!key.includes('dynamic')) continue;
-      const cache = await caches.open(key);
-      for (const request of await cache.keys()) urls.push(new URL(request.url).pathname);
-    }
-    return urls;
-  });
+  const isPrivate = (url) => url !== '/login';
+  let after = await dynamicUrls(page);
+  const deadline = Date.now() + 10000;
+  while (after.filter(isPrivate).length > 0 && Date.now() < deadline) {
+    await page.waitForTimeout(200);
+    after = await dynamicUrls(page);
+  }
 
-  const privateBefore = before.filter((url) => url !== '/login');
-  const privateAfter = after.filter((url) => url !== '/login');
+  const privateBefore = before.filter(isPrivate);
+  const privateAfter = after.filter(isPrivate);
   check(
     'sign-out purges the previous user pages from the cache',
     loggedOut && privateBefore.length > 0 && privateAfter.length === 0,
-    `private pages before=${privateBefore.length} after=${privateAfter.length}`
+    `private pages before=${privateBefore.length} after=${privateAfter.length} remaining=${privateAfter.join(',')}`
   );
 
   await ctx.close();

@@ -64,17 +64,19 @@ final class ClassRepository
 
     public function create(int $gradeId, int $academicYearId, string $name, ?int $capacity): int
     {
-        $pdo = Database::connection();
-        $stmt = $pdo->prepare(
+        // Database::insert, not lastInsertId(): the PostgreSQL sync_capture
+        // trigger on classes advances the session's lastval() to the
+        // sync_changes row, so lastInsertId() returns the wrong id there.
+        return Database::insert(
+            Database::connection(),
             'INSERT INTO classes (school_id, grade_id, academic_year_id, name, capacity, is_active)
-             VALUES (:school, :grade, :year, :name, :capacity, 1)'
+             VALUES (:school, :grade, :year, :name, :capacity, 1)',
+            [
+                'school' => \App\Services\TenantContext::schoolId() ?? 1,
+                'grade' => $gradeId, 'year' => $academicYearId,
+                'name' => $name, 'capacity' => $capacity,
+            ]
         );
-        $stmt->execute([
-            'school' => \App\Services\TenantContext::schoolId() ?? 1,
-            'grade' => $gradeId, 'year' => $academicYearId,
-            'name' => $name, 'capacity' => $capacity,
-        ]);
-        return (int) $pdo->lastInsertId();
     }
 
     public function update(int $id, string $name, ?int $capacity): void
@@ -148,19 +150,16 @@ final class ClassRepository
         );
         $source->execute(['year' => $fromYearId]);
 
-        $insert = $pdo->prepare(
-            'INSERT INTO classes (school_id, grade_id, academic_year_id, name, capacity, is_active)
-             VALUES (:school, :grade, :year, :name, :capacity, 1)'
-        );
+        $insertSql = 'INSERT INTO classes (school_id, grade_id, academic_year_id, name, capacity, is_active)
+             VALUES (:school, :grade, :year, :name, :capacity, 1)';
 
         $map = [];
         foreach ($source->fetchAll() as $row) {
-            $insert->execute([
+            $map[(int) $row['id']] = Database::insert($pdo, $insertSql, [
                 'school' => \App\Services\TenantContext::schoolId() ?? 1,
                 'grade' => $row['grade_id'], 'year' => $toYearId,
                 'name' => $row['name'], 'capacity' => $row['capacity'],
             ]);
-            $map[(int) $row['id']] = (int) $pdo->lastInsertId();
         }
         return $map;
     }

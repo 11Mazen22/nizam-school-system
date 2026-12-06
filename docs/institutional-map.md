@@ -11,13 +11,13 @@ guarded nor declared.
 
 | Measure | Value |
 | --- | --- |
-| Capabilities (routed controllers) | 100 |
-| Processes (registered routes) | 692 |
-| GET processes | 262 |
-| POST processes | 430 |
-| Governed by a named permission | 624 |
-| Authenticated, no narrower permission | 33 |
-| Open by design (declared) | 29 |
+| Capabilities (routed controllers) | 103 |
+| Processes (registered routes) | 735 |
+| GET processes | 284 |
+| POST processes | 451 |
+| Governed by a named permission | 625 |
+| Authenticated, no narrower permission | 39 |
+| Open by design (declared) | 63 |
 
 ## Capability inventory
 
@@ -83,6 +83,8 @@ guarded nor declared.
 | Maintenance | `MaintenanceController` | 9 | `maintenance.manage`, `maintenance.view` | — |
 | Metric | `MetricController` | 1 | `reports.view` | — |
 | Mfa | `MfaController` | 4 | authenticated role | — |
+| Mission | `MissionController` | 1 | authenticated role | — |
+| Mobile Api | `MobileApiController` | 26 | authenticated role | — |
 | Module | `ModuleController` | 2 | `settings.manage` | — |
 | Notification | `NotificationController` | 6 | authenticated role | — |
 | Offboarding | `OffboardingController` | 7 | `offboarding.manage` | — |
@@ -113,6 +115,7 @@ guarded nor declared.
 | Student | `StudentController` | 12 | `students.archive`, `students.create`, `students.edit`, `students.restore`, `students.view` | — |
 | Student Exit | `StudentExitController` | 4 | `students.archive`, `students.view` | — |
 | Subject | `SubjectController` | 7 | `subjects.manage`, `subjects.view` | — |
+| Sync Api | `SyncApiController` | 16 | `settings.manage` | — |
 | Teacher | `TeacherController` | 10 | `teachers.archive`, `teachers.create`, `teachers.edit`, `teachers.view` | — |
 | Timetable | `TimetableController` | 8 | `timetable.manage`, `timetable.view` | `academics` |
 | Timetable Gap | `TimetableGapController` | 9 | `timetable.manage`, `timetable.view` | `academics` |
@@ -131,6 +134,40 @@ guarded nor declared.
 | `/activate` | single-use code redemption for a provisioned account, rate-limited and token-bound |
 | `/activate/cancel` | abandon a pending activation and return to sign-in |
 | `/activate/password` | the holder chooses their own password after the code is verified |
+| `/api/v1/admissions` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/admissions/{id}` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/admissions/{id}/decision` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/admissions/{id}/stage` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/auth/activate` | single-use activation code redemption for a provisioned account, rate-limited |
+| `/api/v1/auth/login` | device authentication entry point, rate-limited; issues the bearer token and lease |
+| `/api/v1/auth/logout` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/devices` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/devices/revoke` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/finance` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/finance/invoices` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/finance/invoices/{id}` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/finance/invoices/{id}/payments` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/homework/queue` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/homework/{id}/review` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/me` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/missions` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/notifications` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/notifications/read` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/recovery-queue` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/recovery-queue/{id}/approve` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/recovery-queue/{id}/reject` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/recovery-queue/{id}/verify` | device bearer API, guarded by DeviceAuthMiddleware and the lease permission revalidation |
+| `/api/v1/security` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/security/password` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/security/recovery-codes` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/sync/entity` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/sync/pull` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/sync/push` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/sync/reference` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/sync/relay` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/sync/resolve` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/sync/status` | device bearer API, guarded by DeviceAuthMiddleware |
+| `/api/v1/workspace` | device bearer API, guarded by DeviceAuthMiddleware |
 | `/backups/scheduled` | scheduled token endpoint, guarded by ScheduledTokenGuard |
 | `/login` | authentication entry point |
 | `/login/mfa` | second authentication factor |

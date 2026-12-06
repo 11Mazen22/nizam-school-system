@@ -3,6 +3,7 @@
 # credentials"). config.example.php (the template, no secrets) IS tracked.
 config/config.php
 config/config.supabase.php
+config/gateway.php
 config/*.local.php
 # The standalone Recovery Center carries its own restricted-account config.
 resources/recovery-center/config/config.php

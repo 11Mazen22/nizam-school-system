@@ -269,6 +269,7 @@ function navItems(): array
 
     $catalog = [
         ['key' => 'dashboard', 'href' => '/dashboard', 'label' => 'nav.dashboard', 'permission' => null, 'icon' => 'dashboard', 'group' => 'main', 'module' => 'core'],
+        ['key' => 'missions', 'href' => '/missions', 'label' => 'nav.missions', 'permission' => null, 'icon' => 'target', 'group' => 'main', 'module' => 'core'],
         ['key' => 'notifications', 'href' => '/notifications', 'label' => 'nav.notifications', 'permission' => null, 'icon' => 'bell', 'group' => 'main', 'module' => 'communication'],
         ['key' => 'help', 'href' => '/help', 'label' => 'nav.help', 'permission' => null, 'icon' => 'info', 'group' => 'main', 'module' => 'core'],
 

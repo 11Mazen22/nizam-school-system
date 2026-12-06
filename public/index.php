@@ -134,6 +134,7 @@ use App\Controllers\SafetyController;
 use App\Controllers\TripController;
 use App\Controllers\ReflectionController;
 use App\Controllers\PlatformController;
+use App\Controllers\MissionController;
 use App\Controllers\PortalController;
 use App\Controllers\ProjectController;
 use App\Controllers\PromotionController;
@@ -141,6 +142,8 @@ use App\Controllers\RecoveryController;
 use App\Controllers\RecoveryRequestController;
 use App\Controllers\RecoveryConsoleApiController;
 use App\Controllers\ReportController;
+use App\Controllers\MobileApiController;
+use App\Controllers\SyncApiController;
 use App\Controllers\RoleController;
 use App\Controllers\RubricController;
 use App\Controllers\RosterVerificationController;
@@ -177,6 +180,7 @@ use App\Controllers\ExecutiveDelegationController;
 use App\Middleware\AcademicYearContextMiddleware;
 use App\Middleware\ExecutiveAuthorityMiddleware;
 use App\Middleware\CsrfMiddleware;
+use App\Middleware\DeviceAuthMiddleware;
 use App\Middleware\ModuleGateMiddleware;
 use App\Controllers\AcademicConfigController;
 use App\Middleware\RoleGuardMiddleware;
@@ -299,6 +303,60 @@ $router->post('/recover/request', [RecoveryRequestController::class, 'submit'], 
 // Optional API mode for the portable Recovery Console (token-authenticated,
 // stateless). Exempt from the setup gate; see RecoveryConsoleApiController.
 $router->post('/recovery-console/api', [RecoveryConsoleApiController::class, 'handle'], []);
+
+// Unified sync engine (migration 121). Bearer door for the native app and
+// the school gateway; session+CSRF door for the installable PWA. Both reach
+// the same services -- see SyncApiController.
+$deviceAuth = new DeviceAuthMiddleware();
+$router->post('/api/v1/auth/login', [SyncApiController::class, 'login'], []);
+$router->post('/api/v1/auth/logout', [SyncApiController::class, 'logout'], [$deviceAuth]);
+$router->post('/api/v1/devices', [SyncApiController::class, 'devices'], [$deviceAuth]);
+$router->get('/api/v1/sync/pull', [SyncApiController::class, 'pull'], [$deviceAuth]);
+$router->post('/api/v1/sync/push', [SyncApiController::class, 'push'], [$deviceAuth]);
+$router->get('/api/v1/sync/status', [SyncApiController::class, 'status'], [$deviceAuth]);
+$router->post('/api/v1/sync/resolve', [SyncApiController::class, 'resolve'], [$deviceAuth]);
+// Gateway bridge doors (migration 122): full-row replication, reference
+// refresh and per-owner relay. Bearer + gateway platform + settings.manage,
+// enforced inside the controller.
+$router->get('/api/v1/sync/reference', [SyncApiController::class, 'reference'], [$deviceAuth]);
+$router->get('/api/v1/sync/entity', [SyncApiController::class, 'entity'], [$deviceAuth]);
+$router->post('/api/v1/sync/relay', [SyncApiController::class, 'relay'], [$deviceAuth]);
+// Mobile product API (Flutter client): identity-linked workspaces computed by
+// the same portal services as the web, notifications, and the online-only
+// security center. Bearer device auth; activation is stateless and cloud-only.
+$router->post('/api/v1/auth/activate', [MobileApiController::class, 'activate'], []);
+$router->get('/api/v1/me', [MobileApiController::class, 'me'], [$deviceAuth]);
+$router->get('/api/v1/workspace', [MobileApiController::class, 'workspace'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/missions', [MobileApiController::class, 'missions'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/homework/queue', [MobileApiController::class, 'homeworkQueue'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/homework/{id}/review', [MobileApiController::class, 'homeworkSheet'], [$deviceAuth, $yearContext]);
+$router->post('/api/v1/homework/{id}/review', [MobileApiController::class, 'homeworkReview'], [$deviceAuth, $yearContext]);
+// The web-only office destinations, served to the same permission holders.
+$router->get('/api/v1/admissions', [MobileApiController::class, 'admissionsQueue'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/admissions/{id}', [MobileApiController::class, 'admissionSheet'], [$deviceAuth, $yearContext]);
+$router->post('/api/v1/admissions/{id}/stage', [MobileApiController::class, 'admissionStage'], [$deviceAuth, $yearContext]);
+$router->post('/api/v1/admissions/{id}/decision', [MobileApiController::class, 'admissionDecision'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/recovery-queue', [MobileApiController::class, 'recoveryQueue'], [$deviceAuth]);
+$router->post('/api/v1/recovery-queue/{id}/verify', [MobileApiController::class, 'recoveryVerify'], [$deviceAuth]);
+$router->post('/api/v1/recovery-queue/{id}/approve', [MobileApiController::class, 'recoveryApprove'], [$deviceAuth]);
+$router->post('/api/v1/recovery-queue/{id}/reject', [MobileApiController::class, 'recoveryReject'], [$deviceAuth]);
+$router->get('/api/v1/finance', [MobileApiController::class, 'finance'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/finance/invoices', [MobileApiController::class, 'financeInvoices'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/finance/invoices/{id}', [MobileApiController::class, 'financeInvoice'], [$deviceAuth, $yearContext]);
+$router->post('/api/v1/finance/invoices/{id}/payments', [MobileApiController::class, 'financePayment'], [$deviceAuth, $yearContext]);
+$router->get('/api/v1/notifications', [MobileApiController::class, 'notifications'], [$deviceAuth]);
+$router->post('/api/v1/notifications/read', [MobileApiController::class, 'readNotifications'], [$deviceAuth]);
+$router->get('/api/v1/security', [MobileApiController::class, 'security'], [$deviceAuth]);
+$router->post('/api/v1/security/recovery-codes', [MobileApiController::class, 'recoveryCodes'], [$deviceAuth]);
+$router->post('/api/v1/security/password', [MobileApiController::class, 'changePassword'], [$deviceAuth]);
+$router->get('/api/v1/devices', [MobileApiController::class, 'devices'], [$deviceAuth]);
+$router->post('/api/v1/devices/revoke', [MobileApiController::class, 'revokeDevice'], [$deviceAuth]);
+$router->post('/sync/devices', [SyncApiController::class, 'devices'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->get('/sync/pull', [SyncApiController::class, 'pull'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->post('/sync/push', [SyncApiController::class, 'push'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->get('/sync/status', [SyncApiController::class, 'status'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
+$router->post('/sync/resolve', [SyncApiController::class, 'resolve'], [$session, $csrf, RoleGuardMiddleware::requiresPermission('settings.manage')]);
+$router->get('/sync/workspace', [SyncApiController::class, 'workspace'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
 
 // Forced/voluntary password change for a signed-in account.
 $router->get('/password/change', [PasswordController::class, 'show'], [$session, $csrf, RoleGuardMiddleware::requiresAuth()]);
@@ -1019,6 +1077,12 @@ $router->post('/library/reservations/{id}/fulfil', [LibraryController::class, 'f
 // One door to every workspace the account can open. Each card is filtered by
 // the same permission its route enforces, so the hub cannot advertise a door
 // the account would then be refused.
+// The mission center: one authenticated destination that projects the open
+// work each role already owns. Every mission links to the module's own action
+// and disappears when that record is completed; the service gates each
+// generator by the same permission its destination route enforces.
+$router->get('/missions', [MissionController::class, 'index'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresAuth()]);
+
 $router->get('/portal', [PortalController::class, 'hub'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresAuth()]);
 $router->get('/portal/teacher', [PortalController::class, 'teacher'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('portal.teacher')]);
 $router->get('/portal/teacher/student/{id}', [PortalController::class, 'teacherStudent'], [$session, $csrf, $yearContext, RoleGuardMiddleware::requiresPermission('teacher.insights.view')]);

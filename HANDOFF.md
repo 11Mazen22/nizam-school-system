@@ -1,8 +1,144 @@
 # Handoff - Nizam working state
 
+> **Mission center (2026-12-05, completed, branch `nizam/unified-platform-20261205`).**
+> Mandate §10 has one destination: `GET /missions`
+> (`MissionService` → `MissionController` → `views/missions/index.php`, sidebar
+> entry `nav.missions`, complete `missions.*` keys in Arabic and English).
+> Missions are **derived from live records**, never stored: pending homework,
+> overdue submission reviews, today's unrecorded attendance (own classes only),
+> verified children's pending homework, recovery/admissions/leave queues and
+> unpaid invoices. Completing the work removes the mission.
+>
+> The completion pass fixed the real defects the first pass carried: the
+> invented 85% attendance rule now uses `AttendancePolicyEngine` per learner
+> (advisory rules labelled provisional, no rule ⇒ no mission); teacher review
+> `overdue` is derived rather than hardcoded; guardian homework is one batched
+> statement instead of N+1; each section is failure-isolated with a visible
+> partial warning; the contract gained `type`, `status` and `entity`; the page
+> gained overdue/due-soon/other sections and a four-card summary; HR now needs
+> both `hr.view` (destination) and `hr.manage` (decision); finance requires a
+> non-zero authoritative balance. Priorities are one pure rule.
+>
+> Evidence: `tests/missions.php` **118/118**, `tests/missions-performance.php`
+> **2/2** (13–14 statements per account, p95 28 ms), full HTTP suite
+> **2243/2243**, `route-integrity` **7/7**, `architecture-contract` **16/16**,
+> `access-matrix` **14/14**, `i18n-parity` **5/5**, `dead-actions` **10/10**,
+> `docs-consistency` **26/26**. Browser acceptance (real Chromium, AR/EN
+> desktop, 390 px mobile, mixed priorities, completion loop, empty state) with
+> screenshots in `docs/release/screenshots/mission-center/`. No schema change,
+> no migration, no deploy; staging and production untouched. Record:
+> `docs/release/mission-center-2026-12-05.md`.
+
+> **Flutter Mission Center (2026-12-05, added).** The Android app now has the
+> same personal missions as the web, from the same backend service:
+> `GET /api/v1/missions[?locale=]` (device bearer auth, `no-store`) wraps
+> `MissionService` with the account's explicit grants, so bearer requests do
+> not depend on a PHP session. On the client: `MissionItem`/`MissionSummary`
+> models, a language-keyed offline cache, a five-tab shell with a Missions
+> branch, and a page with summary, overdue/due-soon/other sections, priority
+> and due chips, a details sheet, partial-failure and offline banners, empty
+> and error states. Only Attendance opens natively; other missions say the work
+> continues in the web portal rather than pushing a dead screen. Evidence:
+> `flutter analyze` clean, `flutter test` **52/52**, live integration
+> **2/2** (login→…→missions→…→logout), anonymous API **401**, live EN/AR
+> payloads verified, `php tests/missions.php` **118/118**, routes **7/7**,
+> architecture **16/16**, access matrix **14/14**, docs **26/26**. Release APK
+> built (42.3 MB, SHA-256 `4a5b68…a348`) but signed with the **debug**
+> certificate — no upload keystore exists, so there is no Play-ready artifact.
+> Record: `docs/release/flutter-mission-center-2026-12-05.md`. No deploy;
+> staging and production untouched.
+
+> **Flutter office & finance workflows (2026-12-05, local verification).** The
+> app now covers the staff destinations that previously pushed users to the
+> web: admissions (stage-filtered queue, file checklist, trail, offer /
+> waitlist / reject, stage moves), the recovery-request queue (verify, approve
+> with a one-time code, reasoned reject, independent-approver rule), and
+> finance (staff books, invoice register and detail, receipt recording;
+> learner/guardian balances scoped by the server). Twelve bearer-auth routes
+> were added to the mobile API reusing the same services, permissions and
+> module gates as the web routes; refused offers on incomplete files,
+> overpayments, settled/cancelled invoices and locked periods are refused by
+> the server, not only the form. Evidence: `tests/mobile-api.php` **69/69**,
+> `dart analyze lib test` clean, `flutter test` **67/67** (including the 2
+> live-server contract tests), new `test/office_finance_test.dart` 10/10. The
+> routes are **not on staging**; the phone test remains user-held. The debug
+> APK was rebuilt from this tree: `app-debug.apk`, 190,695,975 bytes, SHA-256
+> `b8cfb75f360f4f057686ba69aed81b13f75d3a198971f141aa30555292d72077` — it is
+> debug-signed and is **not** a Play artifact. Matrix:
+> `docs/release/outstanding-work-matrix-2026-12-05.md`; record:
+> `docs/release/mobile-office-finance-2026-12-05.md`. Production untouched.
+
+> **Deployment pass (2026-12-06).** Under the operator's explicit written
+> authorization, the unified platform was deployed to staging (`a15e14bb`)
+> and production (`a3920561`, source `c45aa8a`) after a verified scheduled
+> backup; migrations 121–124 are live on production PostgreSQL, gate
+> **126 migrations / 71 tables**, all probes green, previous deployment
+> `e7465283` retained for rollback. CI caught three real PG defects
+> (lastInsertId id-loss, sync-trigger `lastval()` corruption, lifecycle
+> enum) — all fixed and recorded in
+> `docs/release/deployment-2026-12-06-unified.md`. Release APK (60.4 MB,
+> SHA-256 `94e8df67…f330de`) bakes the production API base; it is a
+> sideload artifact, **not** a Play artifact, and physical-device
+> acceptance remains user-held. Play publication was not authorized and
+> did not happen.
+
+> **Acceptance pass (2026-12-05, same tree).** `tests/responsive-check.js`
+> **120/120** across Arabic and English at 1440–360 px; fresh dashboard
+> screenshots in `docs/release/screenshots/web-2026-12-05/`. The sweep exposed
+> 15 account/recovery activity types rendered as raw keys on the dashboard
+> feed; they now carry AR/EN labels, and `i18n-parity` is 5/5. The service
+> worker (`nizam-v1.8.1-localdata`) makes `/sync/pull` and `/sync/status`
+> network-only so a sync answer cannot outlive the sign-out cache purge;
+> offline **5/5**, sync **26/26**, PWA **23/23** afterwards. Full regression
+> table: matrix §5. No deploy; production untouched.
+
 Canonical architecture and measured inventory: `docs/developer_guide.md`; its
 counts are regenerated from the live tree and database by
 `tests/docs-consistency.php`.
+
+> **Unified offline platform (2026-12-05, STAGING ONLY).** The branch
+> `nizam/unified-platform-20261205` (head `934960e`) adds the school-local
+> edge gateway, the versioned mobile API, linear duplicate-person grouping, the
+> installable PWA with local data and background sync, and the native Flutter
+> Android app. It is deployed and verified on **staging only** —
+> deployment **`6eb366ae-f06f-450f-9350-6d46f4536d83`**, migration
+> **`123_sync_gateway_state_rls.sql`** applied once, contract **125 migrations
+> / 71 required tables / 8 seeds**, 10/10 unauthenticated probes green. The
+> first staging attempt (`205f0ec2`) failed the schema gate because the
+> manifest stopped at migration 120; the gate then named a second gap (the
+> gateway state table had no RLS), both fixed in `b66b39b`. The branch is
+> local: not pushed, no PR, **production unchanged** (last deployment
+> `e7465283`, merge `acac807`). Production needs written cutover authorization
+> (the scheduled-backup token was captured in the 2026-12-05 export below), so a
+> production deploy was not attempted. Full 25-item
+> deliverable: `docs/release/handover-2026-12-05-unified.md`; runtime record:
+> `docs/release/release-2026-12-05-unified.md`. Classification stays **B**.
+>
+> **This cut's acceptance:** HTTP 2243/2243, schema gate 11/11, parity 36/36,
+> gateway 28/28, backup 26/26, security 23/23, performance 29/29, PWA 23/23,
+> offline 5/5, sync client 26/26, Flutter 47/47 + 2 live. Debug APK
+> `mobile/build/app/outputs/flutter-apk/app-debug.apk` (SHA-256 `b0649184…`).
+> No signed AAB (upload keystore is institutional), no Play submission, no
+> physical-device run on this machine (by instruction the phone test is
+> user-held).
+>
+> **Railway export (2026-12-05).** Both environments were exported read-only:
+> production and staging PostgreSQL (custom dump, plain SQL, schema-only, plus a
+> `pg_basebackup` physical backup with its manifest), the whole `/data` volume of
+> each app service, every environment variable, and the service/domain/volume/
+> deployment configuration - 45 artifacts, 20,784,517 bytes, SHA-256 per file in
+> `manifest/manifest.json`. Both dumps were restored into a throwaway container to
+> prove it: exit 0, empty stderr, 194 tables / 1318 students and 198 tables / 125
+> migrations. Production holds **no uploaded files** (`storage/uploads` is empty
+> and every attachment table has 0 rows), ends at migration `120_...` (194 tables,
+> no sync tables), and its 23 scheduled backup archives were captured from the
+> volume. Live PHP session files (32 + 44) were deliberately excluded. The export
+> also recovered `SCHEDULED_BACKUP_TOKEN`, so the production pre-deploy backup no
+> longer needs a shell on the server; written cutover authorization is the only
+> remaining production gate. Bundle:
+> `C:\Users\mazen\Nizam-Railway-Export\2026-12-05\` (outside the repo, confidential).
+> Record: `docs/release/railway-export-2026-12-05.md`.
+
 
 > **Identity acceptance and batch onboarding (2026-12-04).** The report that
 > ordinary sign-in was failing was reproduced first, not assumed: the login
@@ -380,7 +516,7 @@ to resume from the first command in §4 without reading the conversation.
   third-secondary sections; 16 third-secondary learners await a school-confirmed
   class, and no C12 exists). **Read-only for
   this work.** Fixtures only in disposable DBs. The canonical, measured
-  inventory (137 permissions, 194 base tables, 101 controllers, 92 repositories,
+  inventory (137 permissions, 198 base tables, 101 controllers, 92 repositories,
   262 GET + 430 POST routes, 73 sidebar destinations, 20 roles) is generated by
   `tests/docs-consistency.php` into `docs/developer_guide.md`; quote that, never
   a copy.
@@ -392,7 +528,7 @@ to resume from the first command in §4 without reading the conversation.
 > migration totals) were true at that moment. The **current** measured state is:
 > register **253 VC / 0 IU / 9 BL / 0 NS over 262 rows**, HTTP suite **2 243
 > passed, 0 failed, 0 skipped**, 692 registered routes and the canonical
-> inventory in `docs/developer_guide.md` (137 permissions, 194 base tables,
+> inventory in `docs/developer_guide.md` (137 permissions, 198 base tables,
 > 101 controllers, 92 repositories). `tests/docs-consistency.php` and
 > `tests/implementation-status.php` fail if those documents drift.
 

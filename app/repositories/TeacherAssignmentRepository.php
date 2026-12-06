@@ -107,12 +107,12 @@ final class TeacherAssignmentRepository
     public function create(int $teacherId, int $subjectId, int $classId, int $academicYearId, int $weeklyPeriods): int
     {
         $pdo = Database::connection();
-        $stmt = $pdo->prepare(
+        return Database::insert(
+            $pdo,
             "INSERT INTO teacher_assignments (teacher_id, subject_id, class_id, academic_year_id, weekly_periods, weekly_periods_source, status)
-             VALUES (:t, :s, :c, :y, :w, 'manual', 'active')"
+             VALUES (:t, :s, :c, :y, :w, 'manual', 'active')",
+            ['t' => $teacherId, 's' => $subjectId, 'c' => $classId, 'y' => $academicYearId, 'w' => $weeklyPeriods]
         );
-        $stmt->execute(['t' => $teacherId, 's' => $subjectId, 'c' => $classId, 'y' => $academicYearId, 'w' => $weeklyPeriods]);
-        return (int) $pdo->lastInsertId();
     }
 
     public function update(int $id, int $weeklyPeriods): void

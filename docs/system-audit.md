@@ -24,22 +24,22 @@ The table is generated from the live tree and database by
 <!-- inventory:start -->
 | Measure | Value |
 | --- | --- |
-| Controllers | 101 |
+| Controllers | 104 |
 | Repositories | 92 |
-| Services | 149 |
-| View templates | 277 |
-| Test suites | 135 |
-| GET routes | 262 |
-| POST routes | 430 |
-| Registered routes | 692 |
-| Sidebar destinations | 73 |
+| Services | 156 |
+| View templates | 279 |
+| Test suites | 142 |
+| GET routes | 284 |
+| POST routes | 451 |
+| Registered routes | 735 |
+| Sidebar destinations | 74 |
 | Roles | 20 |
 | Permissions | 137 |
 | Permission modules | 41 |
-| MySQL migration files | 115 (highest 120; intentional gaps 037, 038, 039, 040, 060, 061, 118) |
-| PostgreSQL migration files | 122 (001-120) |
-| Base tables | 194 |
-| Language keys (per locale) | 7291 |
+| MySQL migration files | 118 (highest 124; intentional gaps 037, 038, 039, 040, 060, 061, 118, 123) |
+| PostgreSQL migration files | 126 (001-124) |
+| Base tables | 198 |
+| Language keys (per locale) | 7413 |
 <!-- inventory:end -->
 
 `tests/route-integrity.php` additionally asserts that each of the registered

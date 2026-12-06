@@ -108,7 +108,8 @@ require dirname(__DIR__) . '/layout/start.php';
     </div>
   </div>
 </div>
-<form method="post" action="/attendance" data-loading-submit>
+<form method="post" action="/attendance" data-loading-submit
+      data-offline-queue="off" data-sync-attendance data-year-id="<?= (int) $yearId ?>">
   <?= CsrfMiddleware::field() ?>
   <input type="hidden" name="class_id" value="<?= (int) $classId ?>">
   <input type="hidden" name="date"     value="<?= e($date) ?>">
@@ -150,10 +151,13 @@ require dirname(__DIR__) . '/layout/start.php';
               <td class="fw-semibold"><?= e($student['full_name']) ?></td>
               <td class="mono small"><?= e($student['student_code']) ?></td>
               <td style="min-width:220px;">
-                <div class="btn-group btn-group-sm attendance-toggle" role="group">
+                <?php $currentStatus = $rec ? $rec['status'] : 'present'; ?>
+                <div class="btn-group btn-group-sm attendance-toggle" role="group"
+                     data-student-id="<?= (int) $student['id'] ?>"
+                     data-initial-status="<?= e($currentStatus) ?>"
+                     data-initial-notes="<?= e($rec ? ($rec['notes'] ?? '') : '') ?>">
                   <?php foreach (['present','absent','late','excused'] as $st): ?>
                     <?php
-                      $currentStatus = $rec ? $rec['status'] : 'present';
                       $colorMap = ['present' => 'success', 'absent' => 'danger', 'late' => 'warning', 'excused' => 'info'];
                       $active = $currentStatus === $st ? '' : 'outline-';
                     ?>

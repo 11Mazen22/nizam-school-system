@@ -13,6 +13,7 @@
 <script src="<?= e(assetUrl('/assets/js/app.js')) ?>"></script>
 <script src="<?= e(assetUrl('/assets/js/confirm.js')) ?>"></script>
 <script src="<?= e(assetUrl('/assets/js/offline-queue.js')) ?>"></script>
+<script src="<?= e(assetUrl('/assets/js/sync-client.js')) ?>"></script>
 <script src="<?= e(assetUrl('/assets/js/document-export.js')) ?>"></script>
 
 <?php if (!empty($pageScripts)): ?>

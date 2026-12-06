@@ -43,8 +43,22 @@
     var form = document.querySelector('form[action="/logout"]');
     if (!form) return;
 
-    form.addEventListener('submit', function () {
+    form.addEventListener('submit', function (event) {
+      if (form.dataset.purging === '1') return;
+      // The local mirror deletion is asynchronous; navigating immediately
+      // would abandon it mid-flight and leave the leaving member's data on
+      // the machine. Hold the submit until the purge settles (bounded).
+      event.preventDefault();
+      form.dataset.purging = '1';
+
+      var purge = Promise.resolve();
       try {
+        if (window.NizamSync && typeof window.NizamSync.purge === 'function') {
+          purge = window.NizamSync.purge();
+        }
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ action: 'clearSyncData' });
+        }
         if ('caches' in window) {
           caches.keys().then(function (keys) {
             keys.forEach(function (key) {
@@ -64,6 +78,15 @@
       } catch (error) {
         // Cache purging is a privacy nicety; it must never block sign-out.
       }
+
+      var submitted = false;
+      function go() {
+        if (submitted) return;
+        submitted = true;
+        form.submit();
+      }
+      purge.then(go, go);
+      window.setTimeout(go, 1200); // sign-out must never hang on storage
     });
   }
 

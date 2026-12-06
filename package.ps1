@@ -25,6 +25,10 @@ Write-Host "Cleaning development artifacts..."
 if (Test-Path "$dst\config\config.php") {
     Remove-Item "$dst\config\config.php"
 }
+# The gateway link holds a one-time bearer token -- never ship it.
+if (Test-Path "$dst\config\gateway.php") {
+    Remove-Item "$dst\config\gateway.php"
+}
 
 # Remove test backups
 if (Test-Path "$dst\database\backups") {
