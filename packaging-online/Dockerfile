@@ -58,7 +58,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/render/browsers
 RUN npx playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
-FROM php:8.3-apache-bookworm@sha256:a14446c32a3c8aeb9b4dac7fb73b03dfd8006e670d9b43ea7947e4030d3cbae6 AS php-base
+FROM php:8.3-apache-bookworm@sha256:353569a793b80b5e7e90bd750f5939e21b9f2a96b22cf77d6fa86cb0fc23570f AS php-base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libpq-dev \
